@@ -1,0 +1,115 @@
+# Ear Licker Services - Changelog
+
+## v1.1.3
+
+**Release name:** Ear Licker Services v1.1.3
+
+### Changed
+- Whispers are shorter and friendlier. They no longer mention your level or the priority you picked.
+- "Ratings from others" on the Status tab is now "People I've rated" and shows only the stars you gave.
+- The Service switch now shows only for mages and warlocks.
+
+## v1.1.2
+
+**Release name:** Ear Licker Services v1.1.2
+
+### New
+- Warlocks have a "Call for portal help" button on the Status tab. It yells to players nearby, asking for people to click your summoning portal.
+
+### Changed
+- "Service" and "Ear Licker whispers to me" are now one switch. Turn Service off and Ear Licker users can't send you requests. If you had either one off, Service starts off.
+- "Customers I rated", "Comments I left" and "Clear my comments" now show only for mages and warlocks.
+- The helper tracker is now only for warlocks.
+
+## v1.1.1
+
+**Release name:** Ear Licker Services v1.1.1
+
+### Changed
+- The Sleeping Bag list now shows only your own faction's starting location.
+
+## v1.1.0
+
+**Release name:** Ear Licker Services v1.1.0
+
+### Fixed
+- Water and food now always search the zone you are in. Before, they searched the last place you clicked on the map.
+- The pop-up for rating a customer now says correctly who the rating is shared with: other Ear Licker users, anonymously.
+
+## v1.0.9
+
+**Release name:** Ear Licker Services v1.0.9
+
+### New
+- Reputation for everyone. Customers rate mages and warlocks, and mages and warlocks rate customers. When you meet someone, you see their overall rating from other people. You never see what a particular person rated you, and ratings never show who gave them.
+- Comments on low ratings. If you give 3 stars or fewer, you can leave an optional short comment. The next mage, warlock or player who meets that person sees it.
+- Decline option for mages and warlocks. When a customer asks for help, a card shows their rating and any comments. Press Decline and the customer's addon moves straight on to the next person.
+- Your Status tab now lists the customers you rated and the comments you left, with a "Clear my comments" button.
+
+### Changed
+- Your own rating is shown on the Status tab only once at least 3 people have rated you.
+- The low-rating reply feature from v1.0.8 was removed. Comments replace it.
+- Request cards only appear for mages and warlocks, and only for whispers that are really requests.
+
+## v1.0.8
+
+**Release name:** Ear Licker Services v1.0.8
+
+### New
+- Mages and warlocks can now rate their customers. When a port, summon, water or food job is done, a pop-up lets the helper give the customer 1 to 5 stars. Only that customer can see it, in the new "Ratings from helpers" list on the Status tab.
+- Low ratings can be answered. If someone gives you 1 or 2 stars, you get a message in chat and a Reply button on the Status tab. Your answer goes to the person who rated you.
+- Ratings from other people are now anonymous. Cards and the Status tab show averages and counts, never who gave which rating.
+
+### Changed
+- Status tab buttons moved down to make room.
+
+## v1.0.7
+
+**Release name:** Ear Licker Services v1.0.7
+
+### New
+- Rating pop-up: after a port or summon, when you arrive (or the helper leaves your group), a pop-up asks you to rate them 1 to 5 stars. It also appears after a finished water or food trade.
+- New version notice: if a player nearby has a newer Ear Licker Services, you get a message in your chat window. It repeats once each time you log in until you update.
+
+### Changed
+- Escape now closes the window without using the game's built-in close list.
+
+## v1.0.6
+
+**Release name:** Ear Licker Services v1.0.6
+
+### New
+- Small waiting window: when you close the main window between whispers, a small draggable window shows who you last whispered and a countdown to the next person. It has Open and Stop buttons, and an X to hide it.
+- Normal, High and Urgent now explain what each is for. Hover a level, or pick one, to read its description.
+
+## v1.0.5
+
+**Release name:** Ear Licker Services v1.0.5
+
+### New
+- Sleeping Bag button on the main map screen: pick a step of the quest chain and ask a warlock for a summon there.
+- Three priority levels (Normal 1g, High 3g, Urgent 5g). Clicking one fills in the price automatically. Typing your own offer still works.
+
+### Changed
+- Star ratings now appear only after the job is done: when a port or summon helper joins your group, or a water/food trade finishes. People you only whispered are no longer shown for rating.
+- The Sleeping Bag tab under Status was removed. It now lives on the map screen.
+
+## v1.0.4
+
+**Release name:** Ear Licker Services v1.0.4
+
+### New
+- Version number now shows in the bottom right corner of the window.
+- The addon no longer offers anyone who is already in a group or on a flight path. Other Ear Licker users share this automatically, and the addon also skips anyone in your own party.
+- New "Service: IN SERVICE / OUT OF SERVICE" switch on the Status tab. While out of service, other Ear Licker users skip you.
+- New Sleeping Bag tab: pick a step of the Cozy Sleeping Bag quest chain and ask a warlock for a summon there.
+- Mages and warlocks get a 10 minute break after being whispered.
+- Whispers to people without the addon now end with a friendly note about switching them off.
+
+### Changed
+- Map markers are smaller and cleaner.
+- Dungeon markers that overlapped capital cities were removed.
+- The helper tracker only appears for the person you asked for a port, water or food, and can be turned off on the Status tab.
+
+### Known limits
+- Flight path, group and out-of-service checks only work for players who also have Ear Licker Services.
