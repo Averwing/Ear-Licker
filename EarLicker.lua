@@ -1575,11 +1575,12 @@ for i, info in ipairs({ { "water", "Water" }, { "food", "Food" }, { "port", "Por
   kindButtons[i] = b
 end
 portButton, summonButton = kindButtons[3], kindButtons[4]
--- picking a place while on Water or Food means I want to go there: a mage port for a city, a warlock summon for the rest
+-- picking a place means I want to go there: a mage port for a city, a warlock summon for the rest
+-- (for a summon to a city, click Summon after picking it)
 function portButton.auto()
-  if selected > 2 then return end
+  if selected == (destCity and 3 or 4) then return end
   if not destCity then choose(4)
-  elseif not lanes.MAGE.service then choose(3)
+  elseif (lanes.MAGE.service or 3) == 3 then choose(3)
   else -- a port would cancel the water or food I'm still waiting for
     status:SetText("Still waiting on a mage for " .. kinds[lanes.MAGE.service]:lower() .. ". Click Portal if you want to go to " .. destName .. " instead.")
   end

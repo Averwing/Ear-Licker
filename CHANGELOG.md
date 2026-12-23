@@ -1,5 +1,14 @@
 # Ear Licker Services - Changelog
 
+## v1.2.9
+
+**Release name:** Ear Licker Services v1.2.9
+
+**Updating from v1.2.5 or older? Close WoW completely and start it again**, or the newest pictures may not show.
+
+### Fixed
+- Clicking a city on the map now always switches to Portal. Before, it stayed on Summon if Summon was already picked. If you'd rather be summoned to a city, click the city first and then Summon.
+
 ## v1.2.8
 
 **Release name:** Ear Licker Services v1.2.8
