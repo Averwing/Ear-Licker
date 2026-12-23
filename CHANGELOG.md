@@ -1,5 +1,12 @@
 # Ear Licker Services - Changelog
 
+## v1.1.7
+
+**Release name:** Ear Licker Services v1.1.7
+
+### Changed
+- Pressing Stop no longer leaves the Whisper button blocked for the full 2 minutes. You can use it again after 10 seconds at most, in case you pressed Stop by mistake.
+
 ## v1.1.6
 
 **Release name:** Ear Licker Services v1.1.6

@@ -1110,6 +1110,7 @@ local function restoreWho()
 end
 
 local waitDismissed, pendingLane, cardName, cardLane
+local readyAt = {} -- when Whisper can be used again: mages share one timer, warlocks have one for each destination
 local function hideCard()
   cardName, cardLane = nil, nil
   popup:Hide()
@@ -1123,6 +1124,7 @@ local function stop(lane, why)
 end
 local function stopAll(why)
   for _, lane in pairs(lanes) do stop(lane) end
+  for key, at in pairs(readyAt) do readyAt[key] = math.min(at, GetTime() + 10) end -- Stop may have been a misclick
   status:SetText(why)
 end
 
@@ -1195,8 +1197,6 @@ end
 -- /who search
 
 local whisperButton
--- mages share one timer; warlocks have one for each destination
-local readyAt = {}
 local function coolKey() return selected == 4 and "WARLOCK " .. (destName or "") or "MAGE" end
 local function coolLeft() -- the game also needs a few seconds between any two searches
   return math.ceil(math.max(readyAt[coolKey()] or 0, lastSearch > 0 and lastSearch + 6 or 0) - GetTime())
