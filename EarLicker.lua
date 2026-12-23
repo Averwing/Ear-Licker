@@ -594,6 +594,11 @@ local function partyHas(name)
 end
 local serving = {}
 function checkGroup()
+  for _, list in ipairs({ db.served, db.requested }) do
+    for name, job in pairs(list) do
+      if job.met == false and time() - job.at < 3600 and partyHas(name) then job.met = true end
+    end
+  end
   for name, info in pairs(db.requested) do -- people who whispered me for a port or summon
     if time() - info.at < 1800 then
       if partyHas(name) then
@@ -672,6 +677,14 @@ trade:SetScript("OnEvent", function(_, event, mine, theirs)
   if event == "TRADE_SHOW" then
     tradeWith, tradeOK, closedAt = UnitName("NPC"), false, nil
     if issecretvalue and issecretvalue(tradeWith) then tradeWith = nil end
+    for _, list in ipairs({ db.served, db.requested }) do
+      for name, job in pairs(list) do -- if the game hides the name, any open water or food request may be the one
+        if job.met == false and time() - job.at < 3600 then
+          if tradeWith then job.met = name == tradeWith or name:find(tradeWith .. " ", 1, true) == 1
+          else job.met = job.kind == nil or job.kind == "Water" or job.kind == "Food" end
+        end
+      end
+    end
     return
   elseif event == "TRADE_ACCEPT_UPDATE" then
     if tradeOK ~= "complete" then tradeOK = mine == 1 and theirs == 1 end
@@ -715,6 +728,7 @@ local asked, peers, notices = {}, {}, {}
 -- a helper rates a customer (shared as reputation, never shown to that customer by name)
 function saveCustomer(name, raw, n)
   db.custRatings[who(name)] = { stars = n, when = time() }
+  if db.requested[name] then db.requested[name].rated, db.requested[name].done = true, true end
   if n <= LOW then openComment("c", name, n) else clearNote("c", name) end
   if rated then rated(who(name)) end
   status:SetText("Rated " .. who(name) .. " " .. n .. " stars.")
@@ -1216,7 +1230,7 @@ local function offerNext(lane)
     send(message(lane, person.tier, name), "WHISPER", nil, name)
     noteAsked(name, "me")
     db.helpers[who(name)] = lane.service <= 3 and time() or nil
-    db.served[who(name)] = { at = time(), kind = kinds[lane.service] }
+    db.served[who(name)] = { at = time(), kind = kinds[lane.service], met = false } -- met: they wrote back, grouped or traded
     tellPeers(name)
     tried[name], lane.asked[name], lane.last, db.last = true, true, name, name
     db.jobDone = nil
@@ -1550,7 +1564,7 @@ local function sheetList(f, title, y)
   rule:SetColorTexture(0.54, 0.4, 0.19); rule:SetHeight(1)
   rule:SetPoint("TOPLEFT", 18, y - 26); rule:SetPoint("TOPRIGHT", -18, y - 26)
   local lines = {}
-  return function(rows) -- row = { left text, right text } or { left text, stars = n }
+  return function(rows) -- row = { left text, right text }, { left text, stars = n } or { left text, rate = function }
     for i = 1, math.max(#rows, #lines) do
       local line, row = lines[i], rows[i]
       if not line then
@@ -1565,11 +1579,16 @@ local function sheetList(f, title, y)
           line.stars[n] = ns.put(line, "star_off", "ARTWORK", 14)
           line.stars[n]:SetPoint("RIGHT", (n - 5) * 15, 0)
         end
+        line.rate = ns.button(line, "Rate", 54, 21, 0, 0, function() line.onRate() end, "btn", 13)
+        line.rate:ClearAllPoints()
+        line.rate:SetPoint("RIGHT", 2, 0)
         lines[i] = line
       end
       line:SetShown(row ~= nil)
       if row then
         line.l:SetText(row[1]); line.r:SetText(row[2] or "")
+        line.onRate = row.rate
+        line.rate:SetShown(row.rate ~= nil)
         for n, star in ipairs(line.stars) do
           star:SetShown(row.stars ~= nil)
           if row.stars then ns.art(star, n <= row.stars and "star_on" or "star_off") end
@@ -1665,10 +1684,31 @@ function fillStats()
   cards[3].big:SetText(count.Food or 0)
   cards[4].big:SetText(votes >= 3 and math.floor(total / votes + 0.5) or "-")
   local short = { ["Mage port"] = "Portal", ["Warlock summon"] = "Summon" }
-  local rows = {}
-  for i = 1, math.min(10, #db.history) do
+  -- the last day's services without stars yet, newest first, so a missed pop-up can be made up for
+  local function unrated(list, most, line)
+    local found, out = {}, {}
+    for name, job in pairs(list) do
+      if job.met ~= false and not job.counted and not job.rated and time() - job.at < 86400 then
+        found[#found + 1] = { name = name, job = job }
+      end
+    end
+    table.sort(found, function(a, b)
+      if a.job.at ~= b.job.at then return a.job.at > b.job.at end
+      return a.name < b.name
+    end)
+    for i = 1, math.min(most, #found) do out[i] = line(found[i].name, found[i].job) end
+    return out
+  end
+  local rows = unrated(db.served, 4, function(name, job)
+    return { cut((short[job.kind] or job.kind) .. ", " .. name, helper and 24 or 40), rate = function()
+      job.done = true -- so the pop-up doesn't ask a second time
+      setRate(name)
+      showRatePop(name, "helper")
+    end }
+  end)
+  for i = 1, math.min(10 - #rows, #db.history) do
     local h = db.history[i]
-    rows[i] = { cut((short[h.kind] or h.kind) .. ", " .. h.name, helper and 26 or 44), date("%b %d", h.when) }
+    rows[#rows + 1] = { cut((short[h.kind] or h.kind) .. ", " .. h.name, helper and 26 or 44), date("%b %d", h.when) }
   end
   if #rows == 0 then rows[1] = { "Nothing yet." } end
   sheets.recent(rows)
@@ -1684,7 +1724,20 @@ function fillStats()
     return out
   end
   sheets.rated(byDate(db.ratings, 10))
-  sheets.customers(byDate(db.custRatings, 4))
+  for name, job in pairs(db.requested) do -- rated before the add-on kept track of it here
+    local r = db.custRatings[name]
+    if r and (r.when or 0) >= job.at then job.rated = true end
+  end
+  local buyers = unrated(helper and db.requested or {}, 2, function(name, job)
+    return { cut(name, 24), rate = function()
+      job.done = true
+      showRatePop(name, "customer", job.raw)
+    end }
+  end)
+  for _, row in ipairs(byDate(db.custRatings, 4 - #buyers)) do
+    if row.stars or #buyers == 0 then buyers[#buyers + 1] = row end
+  end
+  sheets.customers(buyers)
   local mine = {}
   for _, targets in pairs(db.notes) do
     for target, raters in pairs(targets) do
@@ -1696,6 +1749,8 @@ function fillStats()
   if #mine == 0 then mine[1] = { "None yet." } end
   sheets.comments(mine)
 end
+
+ratePop:SetScript("OnHide", function() if stats:IsShown() then fillStats() end end)
 
 local function showPage(i)
   book:SetShown(i == 1)
@@ -1786,6 +1841,8 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     showResults()
   elseif event == "CHAT_MSG_WHISPER" then
     if issecretvalue and (issecretvalue(sender) or issecretvalue(name)) then return end
+    local job = db.served[who(sender)]
+    if job then job.met = true end
     -- someone asked me through the addon (their whisper carries its name, or I know them as a user)
     local _, class = UnitClass("player")
     local low = name:lower()
@@ -1793,7 +1850,7 @@ win:SetScript("OnEvent", function(_, event, name, sender)
       or low:find("water", 1, true) or low:find("food", 1, true)
     if (class == "MAGE" or class == "WARLOCK") and looksLikeRequest
       and (name:find("Ear Licker", 1, true) or db.users[Ambiguate(sender, "none")]) then
-      db.requested[Ambiguate(sender, "none")] = { at = time(), raw = sender }
+      db.requested[Ambiguate(sender, "none")] = { at = time(), raw = sender, met = false }
       if not db.outOfService then showRequest(Ambiguate(sender, "none"), sender) end
     end
     for _, lane in pairs(lanes) do

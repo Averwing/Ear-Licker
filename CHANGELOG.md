@@ -1,5 +1,14 @@
 # Ear Licker Services - Changelog
 
+## v1.2.2
+
+**Release name:** Ear Licker Services v1.2.2
+
+### New
+- Rate someone yourself if the rating pop-up didn't show or you skipped it. On the Ratings/Settings page, Recent services now lists anyone from the last day you haven't rated yet, with a Rate button.
+- Mages and warlocks get the same button for their customers.
+- Only people who wrote back, joined your group or traded with you are listed, so nobody gets rated just for not answering.
+
 ## v1.2.1
 
 **Release name:** Ear Licker Services v1.2.1
