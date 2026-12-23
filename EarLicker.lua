@@ -445,7 +445,22 @@ local summonNote = label(14, ns.RED, 564, -414, 408)
 summonNote:SetText("Summons start at 2g because the warlock has to find extra people to help.")
 summonNote:Hide()
 local currentTier
-local function tierPrice(i) return tiers3[i][selected == 4 and 5 or 3] end
+-- food and water cost less for lower levels: from this level, Normal, High and Urgent in silver
+local drinkPrices = { { 55, 100, 300, 500 }, { 45, 75, 150, 300 }, { 35, 50, 100, 200 }, { 25, 25, 50, 100 }, { 15, 10, 25, 50 }, { 0, 5, 10, 20 } }
+local function tierPrice(i) -- gold, silver, and how it reads on the button
+  local price = tiers3[i][selected == 4 and 5 or 3] * 100
+  if selected <= 2 then
+    local level = UnitLevel("player") or 0
+    for _, row in ipairs(drinkPrices) do
+      if level >= row[1] then price = row[i + 1] break end
+    end
+  end
+  local g, sv = math.floor(price / 100), price % 100
+  local label = {}
+  if g > 0 then label[1] = g .. " " .. ns.icon("coin_g", 16) end
+  if sv > 0 then label[#label + 1] = sv .. " " .. ns.icon("coin_s", 16) end
+  return g, sv, table.concat(label, " ")
+end
 local tierButtons = {}
 local function pickTier(i, silent)
   currentTier = i
@@ -453,21 +468,22 @@ local function pickTier(i, silent)
     ns.choose(b, n == i)
   end
   if i then
-    gold:SetText(tostring(tierPrice(i)))
-    silver:SetText("0")
+    local g, sv = tierPrice(i)
+    gold:SetText(tostring(g))
+    silver:SetText(tostring(sv))
   end
   tierText:SetText(i and tiers3[i][4] or "Pick a level for a ready-made offer, or type your own.")
   if db and not silent then db.tier = i end
 end
 for i, t in ipairs(tiers3) do
-  tierButtons[i] = ns.button(book, tierPrice(i) .. " " .. ns.icon("coin_g", 16) .. "\n" .. t[1], 130, 52, 564 + (i - 1) * 139, -266, function() pickTier(i) end, "lite", 15)
+  tierButtons[i] = ns.button(book, select(3, tierPrice(i)) .. "\n" .. t[1], 130, 52, 564 + (i - 1) * 139, -266, function() pickTier(i) end, "lite", 15)
   tierButtons[i]:SetScript("OnEnter", function() tierText:SetText(t[4]) end)
   tierButtons[i]:SetScript("OnLeave", function()
     tierText:SetText(currentTier and tiers3[currentTier][4] or "Pick a level for a ready-made offer, or type your own.")
   end)
 end
 local function refreshTiers() -- after switching service: right prices on the buttons and in the offer
-  for i, b in ipairs(tierButtons) do b:SetText(tierPrice(i) .. " " .. ns.icon("coin_g", 16) .. "\n" .. tiers3[i][1]) end
+  for i, b in ipairs(tierButtons) do b:SetText(select(3, tierPrice(i)) .. "\n" .. tiers3[i][1]) end
   if currentTier then pickTier(currentTier, true) end
   summonNote:SetShown(selected == 4)
 end
@@ -1840,7 +1856,7 @@ end
 
 local function toggle()
   if InCombatLockdown() then print("Ear Licker Services: can't open or close during combat.") return end
-  if win:IsShown() then win:Hide() else win:Show(); openWorld(); showPage(1) end
+  if win:IsShown() then win:Hide() else win:Show(); refreshTiers(); openWorld(); showPage(1) end -- prices follow my level
 end
 mini:SetScript("OnClick", toggle)
 mini:RegisterForDrag("LeftButton")

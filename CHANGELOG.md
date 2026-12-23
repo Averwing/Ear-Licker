@@ -10,6 +10,7 @@
 - Say thank you: when a service is done and the rating window comes up, the addon whispers a thank you to the other person. Mages and warlocks thank their customers the same way.
 
 ### Changed
+- Food and water prices now go by your level, so lower levels aren't asked to offer gold they don't have. Normal, High and Urgent start at 5s, 10s and 20s, and reach 1g, 3g and 5g at level 55. Portals and summons cost the same as before, and you can still type your own offer.
 - "Send whisper" now waits up to 4 seconds for the other person's addon to answer. If they have Ear Licker Services too, they get the shorter message.
 
 ## v1.2.5
