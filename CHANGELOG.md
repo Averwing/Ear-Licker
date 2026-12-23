@@ -4,6 +4,8 @@
 
 **Release name:** Ear Licker Services v1.2.3
 
+**After updating, close WoW completely and start it again.** This version has new files and pictures, and /reload may not load them.
+
 ### New
 - Dungeons and raids: when there's a mage in your group, a little mascot welcomes you and offers to ask for water and food. Every dungeon and raid has its own mascot with its own name, such as Patches the pirate rat in the Deadmines.
 - Tick water, food or both, and your mage gets a single whisper. Warriors and rogues don't need water, so they just get a button to ask for food.
