@@ -80,13 +80,18 @@ function ns.nine(f, key, cap, layer)
     p[#p + 1] = t
   end end
   local skin = {}
-  function skin:Set(k)
+  function skin:Set(k, side) -- side = a hanging tab turned to stick out to the right
     local q = R[k]
     local c = cap * q[3] / q[5]
     local xs, ys = { q[1], q[1] + c, q[1] + q[3] - c, q[1] + q[3] }, { q[2], q[2] + c, q[2] + q[4] - c, q[2] + q[4] }
     for i, t in ipairs(p) do
       local col, row = (i - 1) % 3 + 1, math.floor((i - 1) / 3) + 1
-      t:SetTexCoord(xs[col] / 1024, xs[col + 1] / 1024, ys[row] / 1024, ys[row + 1] / 1024)
+      local top, bottom = ys[row], ys[row + 1]
+      if side then
+        col = math.max(col, 2)
+        if row == 1 then top, bottom = ys[4], ys[3] end
+      end
+      t:SetTexCoord(xs[col] / 1024, xs[col + 1] / 1024, top / 1024, bottom / 1024)
     end
   end
   skin:Set(key)

@@ -1,5 +1,18 @@
 # Ear Licker Services - Changelog
 
+## v1.2.0
+
+**Release name:** Ear Licker Services v1.2.0
+
+### Changed
+- The Map and Ratings/Settings buttons are now on the right side of the Ratings/Settings page instead of the bottom.
+
+### Fixed
+- The rating pop-up no longer appears while you are still on your way to the mage or warlock. Walking into a new zone used to set it off. It now waits until you have taken the portal or been summoned.
+- If a mage or warlock leaves your group before ever reaching you, you are no longer asked to rate them.
+- The stars on the Ratings/Settings page now line up with the names.
+- One rating now reads "1 rating" instead of "1 ratings".
+
 ## v1.1.9
 
 **Release name:** Ear Licker Services v1.1.9

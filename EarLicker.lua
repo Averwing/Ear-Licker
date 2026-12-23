@@ -576,8 +576,9 @@ local function jobDone(name) -- asks once per request; whispering them again sta
   status:SetText("Job done! Rate " .. who(name) .. " with the stars below.")
 end
 
--- port or summon: in a group with the helper, then done once you arrive (or they leave)
+-- port or summon: in a group with the helper, then done once you have really been moved (or they leave)
 local pendingJob, lastX, lastY, lastInst
+-- returns their party unit, or nil
 local function partyHas(name)
   local first = name:match("^(%S+)")
   for i = 1, 4 do
@@ -586,7 +587,7 @@ local function partyHas(name)
       local n = UnitName(unit)
       if n and not (issecretvalue and issecretvalue(n))
         and (n == name or n == first or name:find(n .. " ", 1, true) == 1) then
-        return true
+        return unit
       end
     end
   end
@@ -606,39 +607,55 @@ function checkGroup()
   end
   if pendingJob then
     if not partyHas(pendingJob.name) then
-      local n = pendingJob.name
+      local job = pendingJob
       pendingJob = nil
-      jobDone(n)
+      -- they left without ever being close to me: nothing was done, so nothing to rate
+      if job.met or not job.seen then jobDone(job.name) end
     end
     return
   end
   for name, info in pairs(db.served) do
     if (info.kind == "Mage port" or info.kind == "Warlock summon")
       and not info.done and time() - info.at < 1800 and partyHas(name) then
-      pendingJob = { name = name, at = GetTime() }
+      pendingJob = { name = name, at = GetTime(), summon = info.kind == "Warlock summon" }
+      lastX = nil
       status:SetText("Grouped with " .. who(name) .. ". You can rate them once you arrive.")
       return
     end
   end
 end
-local function arrived()
-  if pendingJob and GetTime() - pendingJob.at > 3 then
-    local n = pendingJob.name
-    pendingJob = nil
-    jobDone(n)
-  end
-end
-local landing = CreateFrame("Frame")
-landing:RegisterEvent("ZONE_CHANGED_NEW_AREA")
-landing:RegisterEvent("PLAYER_ENTERING_WORLD")
-landing:SetScript("OnEvent", function() if db then arrived() end end)
-C_Timer.NewTicker(0.5, function() -- a big sudden jump in position means a portal or summon
+-- Walking over a zone border is not a service. A portal is: near the mage, then a sudden jump somewhere else.
+-- A summon is: a sudden jump that ends next to the warlock.
+C_Timer.NewTicker(0.5, function()
   if not (db and pendingJob) then lastX = nil return end
-  if GetTime() - pendingJob.at > 1200 then pendingJob = nil return end
-  local y, x, _, inst = UnitPosition("player")
-  if not (y and x) or (issecretvalue and (issecretvalue(y) or issecretvalue(x))) then lastX = nil return end
-  if lastX and inst == lastInst and (y - lastY) ^ 2 + (x - lastX) ^ 2 > 150 ^ 2 then arrived() end
+  local job, NEAR = pendingJob, 60 -- yards
+  if GetTime() - job.at > 1200 then pendingJob = nil return end
+  local function spot(unit)
+    if not unit then return end
+    local y, x, _, inst = UnitPosition(unit)
+    if issecretvalue and (issecretvalue(y) or issecretvalue(x) or issecretvalue(inst)) then return end
+    if y and x then return y, x, inst end
+  end
+  local y, x, inst = spot("player")
+  if not y then return end -- loading screen or a dungeon: keep the last known place
+  if lastX and (inst ~= lastInst or (y - lastY) ^ 2 + (x - lastX) ^ 2 > 150 ^ 2) and not IsInInstance() then
+    job.jumped = GetTime()
+  end
   lastX, lastY, lastInst = x, y, inst
+  local done = job.jumped and job.met and not job.summon
+  local hy, hx, hinst = spot(partyHas(job.name))
+  if hy then
+    job.seen = true
+    if hinst == inst and (hy - y) ^ 2 + (hx - x) ^ 2 <= NEAR ^ 2 then
+      job.met = true
+      if job.summon and job.jumped and GetTime() - job.jumped < 15 then done = true end
+    end
+  end
+  if not done and not job.summon then job.jumped = nil end -- moved before meeting the mage: not their portal
+  if done then
+    pendingJob = nil
+    jobDone(job.name)
+  end
 end)
 
 do -- own block, to stay under Lua's limit of 200 locals per file
@@ -805,7 +822,7 @@ local function showRequest(name, raw)
     lines[2] = "No ratings yet"
   else
     local icons = ns.icon("star_on", 16):rep(math.floor(avg + 0.5))
-    lines[2] = ("%s %d (%d ratings)"):format(icons, math.floor(avg + 0.5), n)
+    lines[2] = ("%s %d (%d rating%s)"):format(icons, math.floor(avg + 0.5), n, n == 1 and "" or "s")
   end
   for _, line in ipairs(commentsFor("c", name)) do lines[#lines + 1] = line end
   reqText:SetText(table.concat(lines, "\n"))
@@ -1046,7 +1063,7 @@ local function showCard(name, level, what, send, skip)
     lines[2] = "No ratings yet"
   else
     local icons = ns.icon("star_on", 16):rep(math.floor(avg + 0.5))
-    lines[2] = ("%s %d (%d ratings)"):format(icons, math.floor(avg + 0.5), n)
+    lines[2] = ("%s %d (%d rating%s)"):format(icons, math.floor(avg + 0.5), n, n == 1 and "" or "s")
     local mine = db.ratings[who(name)]
     if mine then lines[#lines + 1] = "You: " .. mine.stars .. " stars" end
   end
@@ -1511,19 +1528,40 @@ for i, info in ipairs({ { "sq_port", "Rides taken" }, { "sq_water", "Water" }, {
   local t = ns.text(c, 14, { 0.9, 0.8, 0.6 }); t:SetPoint("TOPLEFT", 74, -46); t:SetText(info[2])
   cards[i] = c
 end
--- three sheets of parchment; each holds a heading and two columns of lines
+-- three sheets of parchment; each holds a heading and lines with something on the left and right
 local sheets = {}
 local function sheetList(f, title, y)
   local h = ns.text(f, 21, ns.RED, true); h:SetPoint("TOPLEFT", 18, y); h:SetText(title)
   local rule = f:CreateTexture(nil, "ARTWORK")
   rule:SetColorTexture(0.54, 0.4, 0.19); rule:SetHeight(1)
   rule:SetPoint("TOPLEFT", 18, y - 26); rule:SetPoint("TOPRIGHT", -18, y - 26)
-  local l = ns.text(f, 14, ns.INK); l:SetPoint("TOPLEFT", 18, y - 36); l:SetSpacing(7)
-  local r = ns.text(f, 14, ns.BROWN); r:SetPoint("TOPRIGHT", -18, y - 36); r:SetSpacing(7); r:SetJustifyH("RIGHT")
-  return function(rows)
-    local a, b = {}, {}
-    for i, row in ipairs(rows) do a[i], b[i] = row[1], row[2] or "" end
-    l:SetText(table.concat(a, "\n")); r:SetText(table.concat(b, "\n"))
+  local lines = {}
+  return function(rows) -- row = { left text, right text } or { left text, stars = n }
+    for i = 1, math.max(#rows, #lines) do
+      local line, row = lines[i], rows[i]
+      if not line then
+        line = CreateFrame("Frame", nil, f)
+        line:SetHeight(22)
+        line:SetPoint("TOPLEFT", 18, y - 32 - (i - 1) * 22)
+        line:SetPoint("TOPRIGHT", -18, y - 32 - (i - 1) * 22)
+        line.l = ns.text(line, 14, ns.INK); line.l:SetPoint("LEFT")
+        line.r = ns.text(line, 14, ns.BROWN); line.r:SetPoint("RIGHT")
+        line.stars = {}
+        for n = 1, 5 do
+          line.stars[n] = ns.put(line, "star_off", "ARTWORK", 14)
+          line.stars[n]:SetPoint("RIGHT", (n - 5) * 15, 0)
+        end
+        lines[i] = line
+      end
+      line:SetShown(row ~= nil)
+      if row then
+        line.l:SetText(row[1]); line.r:SetText(row[2] or "")
+        for n, star in ipairs(line.stars) do
+          star:SetShown(row.stars ~= nil)
+          if row.stars then ns.art(star, n <= row.stars and "star_on" or "star_off") end
+        end
+      end
+    end
   end
 end
 for i = 1, 3 do
@@ -1588,7 +1626,6 @@ end)
 helpButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 local function cut(text, n) return #text > n and text:sub(1, n - 2) .. ".." or text end
-local function starRow(n) return ns.icon("star_on", 13):rep(n) .. ns.icon("star_off", 13):rep(5 - n) end
 function fillStats()
   serviceButton:Tick(not db.outOfService)
   trackButton:Tick(not db.noTracker)
@@ -1628,7 +1665,7 @@ function fillStats()
       if a[3] ~= b[3] then return a[3] > b[3] end
       return a[1] < b[1]
     end)
-    for i = 1, math.min(most, #list) do out[i] = { cut(list[i][1], helper and 20 or 36), starRow(list[i][2]) } end
+    for i = 1, math.min(most, #list) do out[i] = { cut(list[i][1], helper and 20 or 36), stars = list[i][2] } end
     if #out == 0 then out[1] = { "None yet." } end
     return out
   end
@@ -1651,25 +1688,25 @@ local function showPage(i)
   stats:SetShown(i == 2)
   if i == 2 then fillStats() end
 end
-do -- bookmarks on the book, tabs under the board
+do -- bookmarks on the book, tabs on the right side of the board
   local function mark(parent, text, on, w, h, x, y, page, isTab)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(w, h)
     b:SetPoint("TOPLEFT", x, y)
-    if isTab then ns.nine(b, on and "tab_on" or "tab_off", 10) else
+    if isTab then ns.nine(b, on and "tab_on" or "tab_off", 10):Set(on and "tab_on" or "tab_off", true) else
       local t = ns.art(b:CreateTexture(nil, "BACKGROUND"), on and "rib_on" or "rib_off")
       t:SetAllPoints()
     end
-    local f = ns.text(b, isTab and 17 or 15, on and ns.GOLD or ns.CREAM)
-    f:SetPoint("CENTER", isTab and 0 or -6, 0)
+    local f = ns.text(b, isTab and 16 or 15, on and ns.GOLD or ns.CREAM)
+    f:SetPoint("CENTER", isTab and 2 or -6, 0)
     f:SetJustifyH("CENTER")
     f:SetText(text)
     b:SetScript("OnClick", function() showPage(page) end)
   end
   mark(book, "Map", true, 84, 50, 996, -124, 1)
   mark(book, "Ratings/\nSettings", false, 84, 60, 996, -184, 2)
-  mark(stats, "Map", false, 116, 46, 100, -692, 1, true)
-  mark(stats, "Ratings/Settings", true, 172, 46, 224, -692, 2, true)
+  mark(stats, "Map", false, 104, 50, 932, -126, 1, true)
+  mark(stats, "Ratings/\nSettings", true, 104, 60, 932, -186, 2, true)
   local getMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
   local version = "v" .. (getMeta and getMeta("EarLicker", "Version") or "?")
   local v = ns.text(book, 13, ns.BROWN); v:SetPoint("TOPLEFT", 62, -630); v:SetText(version)
