@@ -1,4 +1,4 @@
--- Party finder (warlocks only): an arrow and distance for each party member
+-- Party finder: an arrow and distance for each party member
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local hidden, wasGrouped = false, false
 
@@ -93,13 +93,11 @@ local function isHelper(unit)
   return false
 end
 
-local function isWarlock() return select(2, UnitClass("player")) == "WARLOCK" end
-
 local function refresh()
   local grouped = IsInGroup() and not IsInRaid()
   if grouped and not wasGrouped then hidden = false end -- new party, show again
   wasGrouped = grouped
-  if not grouped or not isWarlock() or hidden or IsInInstance() or (EarLickerDB and EarLickerDB.noTracker) then clearPin() box:Hide() return end
+  if not grouped or hidden or IsInInstance() or (EarLickerDB and EarLickerDB.noTracker) then clearPin() box:Hide() return end
   if not (target and UnitExists(target) and isHelper(target)) then target = nil end
   local n = 0
   for i = 1, 4 do

@@ -1,5 +1,13 @@
 # Ear Licker Services - Changelog
 
+## v1.1.8
+
+**Release name:** Ear Licker Services v1.1.8
+
+### Fixed
+- The rating pop-up no longer appears a second time when the person leaves your group. You are asked once per service. The same goes for mages and warlocks rating their customers.
+- The helper tracker shows again for every class when a mage you asked for a port, water or food joins your group. Since v1.1.2 it only worked for warlocks. The on/off switch is back on the Status tab for everyone.
+
 ## v1.1.7
 
 **Release name:** Ear Licker Services v1.1.7

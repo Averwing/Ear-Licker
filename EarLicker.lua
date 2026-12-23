@@ -596,7 +596,12 @@ local function showRatePop(name, mode, raw)
   ratePop:Show()
 end
 
-local function jobDone(name)
+local function jobDone(name) -- asks once per request; whispering them again starts a new one
+  local job = db.served[name]
+  if job then
+    if job.done then return end
+    job.done = true
+  end
   setRate(name)
   db.jobDone = true
   showRatePop(name, "helper")
@@ -626,7 +631,8 @@ function checkGroup()
         serving[name] = true
       elseif serving[name] then
         serving[name] = nil
-        showRatePop(name, "customer", info.raw)
+        if not info.done then showRatePop(name, "customer", info.raw) end
+        info.done = true
       end
     end
   end
@@ -640,7 +646,7 @@ function checkGroup()
   end
   for name, info in pairs(db.served) do
     if (info.kind == "Mage port" or info.kind == "Warlock summon")
-      and time() - info.at < 1800 and partyHas(name) then
+      and not info.done and time() - info.at < 1800 and partyHas(name) then
       pendingJob = { name = name, at = GetTime() }
       status:SetText("Grouped with " .. who(name) .. ". You can rate them once you arrive.")
       return
@@ -691,7 +697,8 @@ trade:SetScript("OnEvent", function(_, event, mine, theirs)
     end
     for name, info in pairs(db.requested) do -- I was the one serving
       if time() - info.at < 1800 and (name == tradeWith or name:find(tradeWith .. " ", 1, true) == 1) then
-        showRatePop(name, "customer", info.raw)
+        if not info.done then showRatePop(name, "customer", info.raw) end
+        info.done = true
         break
       end
     end
@@ -1504,7 +1511,6 @@ local clearButton = button(stats, "Clear my comments", 200, 320, -540, function(
   fillStats()
 end)
 
--- warlocks only
 local trackButton
 local function paintTrack()
   trackButton:SetText(db.noTracker and "Helper tracker: OFF" or "Helper tracker: ON")
@@ -1513,7 +1519,7 @@ trackButton = button(stats, "", 280, 18, -575, function()
   db.noTracker = not db.noTracker or nil
   paintTrack()
 end)
-local helpButton
+local helpButton -- warlocks only
 local function helpCooldown(left)
   helpButton:SetEnabled(left <= 0)
   helpButton:SetText(left > 0 and ("Called (" .. left .. "s)") or "Call for portal help")
@@ -1550,7 +1556,6 @@ function fillStats()
   custText:SetShown(helper)
   noteText:SetShown(helper)
   clearButton:SetShown(helper)
-  trackButton:SetShown(class == "WARLOCK")
   helpButton:SetShown(class == "WARLOCK")
   local count = {}
   for _, h in ipairs(db.history) do count[h.kind] = (count[h.kind] or 0) + 1 end
