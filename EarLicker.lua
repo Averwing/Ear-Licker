@@ -659,18 +659,32 @@ C_Timer.NewTicker(0.5, function()
 end)
 
 do -- own block, to stay under Lua's limit of 200 locals per file
-local tradeWith, tradeOK
+-- The game only reports "both accepted" when I accept last, so its "Trade complete." message is what counts.
+-- That message can come just before or just after the window closes.
+local tradeWith, tradeOK, closedAt
 local trade = CreateFrame("Frame")
 trade:RegisterEvent("TRADE_SHOW")
 trade:RegisterEvent("TRADE_ACCEPT_UPDATE")
 trade:RegisterEvent("TRADE_CLOSED")
+trade:RegisterEvent("UI_INFO_MESSAGE")
 trade:SetScript("OnEvent", function(_, event, mine, theirs)
   if not db then return end
   if event == "TRADE_SHOW" then
-    tradeWith, tradeOK = UnitName("NPC"), false
+    tradeWith, tradeOK, closedAt = UnitName("NPC"), false, nil
+    if issecretvalue and issecretvalue(tradeWith) then tradeWith = nil end
+    return
   elseif event == "TRADE_ACCEPT_UPDATE" then
-    if mine == 1 and theirs == 1 then tradeOK = true end
-  elseif tradeOK and tradeWith then
+    if tradeOK ~= "complete" then tradeOK = mine == 1 and theirs == 1 end
+    return
+  elseif event == "UI_INFO_MESSAGE" then -- mine = message number, theirs = its text
+    if not tradeWith or (issecretvalue and issecretvalue(theirs)) then return end
+    if not ERR_TRADE_COMPLETE or theirs ~= ERR_TRADE_COMPLETE then return end
+    tradeOK = "complete"
+  else
+    closedAt = GetTime()
+  end
+  if closedAt and GetTime() - closedAt > 5 then tradeWith, tradeOK = nil, false end -- too late to be this trade
+  if closedAt and tradeOK and tradeWith then
     do
       for name, at in pairs(db.helpers) do
         local job = db.served[name]

@@ -1,5 +1,12 @@
 # Ear Licker Services - Changelog
 
+## v1.2.1
+
+**Release name:** Ear Licker Services v1.2.1
+
+### Fixed
+- The rating pop-up now appears after every finished water or food trade. Before, it was missed if you accepted the trade first. Mages rating a customer after a trade had the same problem.
+
 ## v1.2.0
 
 **Release name:** Ear Licker Services v1.2.0
