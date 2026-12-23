@@ -5,7 +5,7 @@
 **Release name:** Ear Licker Services v1.2.3
 
 ### New
-- Dungeons and raids: when there's a mage in your group, a little mascot welcomes you and offers to ask for water and food. Every dungeon and raid has its own mascot.
+- Dungeons and raids: when there's a mage in your group, a little mascot welcomes you and offers to ask for water and food. Every dungeon and raid has its own mascot with its own name, such as Patches the pirate rat in the Deadmines.
 - Tick water, food or both, and your mage gets a single whisper. Warriors and rogues are only offered food.
 - After the last boss, the mascot asks where you want to go next, with the city portals your mage can open. In a dungeon it asks in party chat, so the whole group knows.
 - No costs: asking your own group is always free.

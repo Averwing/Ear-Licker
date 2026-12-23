@@ -18,6 +18,16 @@ local LAST = {
 local EXACT = { ["hakkar"] = true } -- the Sunken Temple has an Avatar of Hakkar
 -- mascots, in the order they are drawn in Textures/Mascots.tga (8 in a row)
 local ORDER = { "cave", "banner", "ragefire", "wailing", "deadmines", "shadowfang", "blackfathom", "stockade", "gnomeregan", "kraul", "downs", "scarlet", "uldaman", "farrak", "maraudon", "sunken", "depths", "spire", "diremaul", "scholo", "stratholme", "onyxia", "molten", "blackwing", "gurub", "ruins", "ahnqiraj", "naxx", "thanes", "lordaeron", "excavation", "dalaran", "drowned", "krolok", "alcaz", "blackmaw", "shaper", "barrow", "hyjal" }
+local NAMES = {
+  cave = "Lantern Lou", banner = "Captain Mane", ragefire = "Cinder", wailing = "Snoozle", deadmines = "Patches",
+  shadowfang = "Howie", blackfathom = "Bubbles", stockade = "Bandit", gnomeregan = "Sprocket", kraul = "Bramble",
+  downs = "Rattles", scarlet = "Rosie", uldaman = "Pebble", farrak = "Dusty", maraudon = "Gemma",
+  sunken = "Dozer", depths = "Digsby", spire = "Smokey", diremaul = "Paige", scholo = "Professor Flap",
+  stratholme = "Wick", onyxia = "Shelly", molten = "Bloop", blackwing = "Prism", gurub = "Stripes",
+  ruins = "Goldie", ahnqiraj = "Blinky", naxx = "Frostina", thanes = "Grumbeard", lordaeron = "King Caw",
+  excavation = "Hopsworth", dalaran = "Whiskerwand", drowned = "Inky", krolok = "Meatball", alcaz = "Pinchy",
+  blackmaw = "Bumble", shaper = "Chomper", barrow = "Luna", hyjal = "Clover",
+}
 local MASCOT = {} -- by the game's number for the place, so it works in every language
 for id, key in pairs({ [389] = "ragefire", [43] = "wailing", [36] = "deadmines", [33] = "shadowfang", [48] = "blackfathom",
   [34] = "stockade", [90] = "gnomeregan", [47] = "kraul", [129] = "downs", [189] = "scarlet", [1001] = "scarlet", [1004] = "scarlet",
@@ -44,7 +54,7 @@ local function open(v) if not (issecretvalue and issecretvalue(v)) then return v
 local function DB() return EarLickerDB end
 
 local box = CreateFrame("Frame", "EarLickerDungeonBox", UIParent)
-box:SetSize(476, 196)
+box:SetSize(476, 222)
 box:SetPoint("CENTER", 0, -40)
 ns.nine(box, "panel", 12)
 box:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -58,10 +68,12 @@ box:Hide()
 local badge = ns.map(box:CreateTexture(nil, "ARTWORK"), "Mascots")
 badge:SetTexCoord(0.75, 1, 0.75, 1)
 badge:SetSize(112, 112)
-badge:SetPoint("TOPLEFT", 14, -34)
+badge:SetPoint("TOPLEFT", 14, -38)
 local pet = ns.map(box:CreateTexture(nil, "OVERLAY"), "Mascots")
 pet:SetSize(104, 104)
 pet:SetPoint("CENTER", badge, 0, 4)
+local tag = ns.text(box, 16, ns.GOLD, true)
+tag:SetPoint("TOP", badge, "BOTTOM", 0, -8)
 local title = ns.text(box, 19, ns.GOLD)
 title:SetPoint("TOPLEFT", 138, -20)
 title:SetWidth(320)
@@ -74,7 +86,7 @@ text:SetSpacing(3)
 
 local cities, ticks = {}, {} -- the last page and the first page
 for i = 1, 3 do
-  cities[i] = ns.button(box, "", 102, 28, 138 + (i - 1) * 108, -120, function(self) self.pick() end, "btn", 13)
+  cities[i] = ns.button(box, "", 102, 28, 138 + (i - 1) * 108, -146, function(self) self.pick() end, "btn", 13)
 end
 local askButton
 local function paintTicks()
@@ -86,11 +98,11 @@ local function paintTicks()
   askButton:SetEnabled(any and true or false)
 end
 for i, name in ipairs({ "Water", "Food" }) do
-  ticks[i] = ns.button(box, name, 102, 28, 138, -120, function(self) self.on = not self.on; paintTicks() end, "btn", 14)
+  ticks[i] = ns.button(box, name, 102, 28, 138, -146, function(self) self.on = not self.on; paintTicks() end, "btn", 14)
   ticks[i].name = name
 end
-askButton = ns.button(box, "Ask my mage", 150, 26, 138, -156, function() box.ask() end, "btn", 14)
-ns.button(box, "No thanks", 102, 26, 354, -156, function() box.answered() end, "btn", 14)
+askButton = ns.button(box, "Ask my mage", 150, 26, 138, -182, function() box.ask() end, "btn", 14)
+ns.button(box, "No thanks", 102, 26, 354, -182, function() box.answered() end, "btn", 14)
 
 local place = {} -- name and mascot of the dungeon or raid I'm in
 local function look4place()
@@ -116,6 +128,7 @@ local function show(heading, body, answered)
       pet:SetTexCoord(x, x + 0.125, y, y + 0.125)
     end
   end
+  tag:SetText(NAMES[key])
   title:SetText(heading)
   text:SetText(body)
   box.answered = function() answered() box:Hide() end
@@ -194,7 +207,7 @@ local function offerDrinks(mage)
     b.on = can and true or false
     b:SetShown(b.on)
     b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", x, -120)
+    b:SetPoint("TOPLEFT", x, -146)
     if b.on then x = x + 108 end
   end
   for _, b in ipairs(cities) do b:Hide() end
@@ -212,12 +225,12 @@ local function offerDrinks(mage)
       box.answered()
     end
   end
-  local _, name = look4place()
+  local key, name = look4place()
   name = (name or ""):gsub("^The ", "the ")
   for _, start in ipairs(THE) do if name:find(start) then name = "the " .. name break end end
   local avg, n = core.score(mage.name)
-  show("Welcome to " .. name .. "!", "Your mage is " .. mage.name .. (n > 0 and " " .. ns.icon("star_on", 13):rep(math.floor(avg + 0.5)) or "")
-    .. ".\nWant me to ask for some " .. (water and food and "food or water" or water and "water" or "food") .. "?", function() run.asked[mage.name] = true end)
+  show("Welcome to " .. name .. "!", "Hi, my name is " .. NAMES[key] .. "! Your mage is " .. mage.name .. (n > 0 and " " .. ns.icon("star_on", 13):rep(math.floor(avg + 0.5)) or "")
+    .. ". Would you like me to ask for some " .. (water and food and "food or water" or water and "water" or "food") .. "?", function() run.asked[mage.name] = true end)
   return true
 end
 
