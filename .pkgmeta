@@ -1,9 +1,10 @@
 package-as: EarLicker
 
 manual-changelog:
-  filename: CHANGELOG.md
+  filename: RELEASE_NOTES.md
   markup-type: markdown
 
 ignore:
+  - RELEASE_NOTES.md
   - README.md
   - art

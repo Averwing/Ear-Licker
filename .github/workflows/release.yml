@@ -45,6 +45,23 @@ jobs:
           fi
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
+      - name: Take only this version's notes
+        if: steps.check.outputs.tag != ''
+        env:
+          TAG: ${{ steps.check.outputs.tag }}
+        run: |
+          # everything under this version's heading, up to the next version, without the "Release name" line
+          awk -v tag="$TAG" '
+            { sub(/\r$/, "") }
+            /^## / { on = ($2 == tag); next }
+            on && /^\*\*Release name:/ { next }
+            on && (started || NF) { started = 1; print }
+          ' CHANGELOG.md > RELEASE_NOTES.md
+          if ! grep -q '[^[:space:]]' RELEASE_NOTES.md; then
+            echo "::error::The notes for $TAG are empty"; exit 1
+          fi
+          cat RELEASE_NOTES.md
+
       - name: Upload to CurseForge
         if: steps.check.outputs.tag != ''
         env:
