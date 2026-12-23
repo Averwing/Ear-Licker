@@ -1,5 +1,12 @@
 # Ear Licker Services - Changelog
 
+## v1.1.6
+
+**Release name:** Ear Licker Services v1.1.6
+
+### Changed
+- The whisper to players without the addon now says they can turn these messages off once the addon is installed.
+
 ## v1.1.5
 
 **Release name:** Ear Licker Services v1.1.5
