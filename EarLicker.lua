@@ -116,6 +116,7 @@ local function setDest(name, zone)
   if #shown > 28 then ns.setFont(destText, 18, plain) end
   clearRows()
   paintDots()
+  if portButton and name then portButton.auto() end
 end
 
 -- the chosen place gets a ring: blue for a mage port, purple for a warlock
@@ -1466,6 +1467,15 @@ for i, info in ipairs({ { "water", "Water" }, { "food", "Food" }, { "port", "Por
   kindButtons[i] = b
 end
 portButton, summonButton = kindButtons[3], kindButtons[4]
+-- picking a place while on Water or Food means I want to go there: a mage port for a city, a warlock summon for the rest
+function portButton.auto()
+  if selected > 2 then return end
+  if not destCity then choose(4)
+  elseif not lanes.MAGE.service then choose(3)
+  else -- a port would cancel the water or food I'm still waiting for
+    status:SetText("Still waiting on a mage for " .. kinds[lanes.MAGE.service]:lower() .. ". Click Portal if you want to go to " .. destName .. " instead.")
+  end
+end
 
 -- Sleeping Bag quest chain: pick a step and ask a warlock for a summon there
 do -- kept in its own block: Lua allows 200 locals per file

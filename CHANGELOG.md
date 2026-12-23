@@ -1,5 +1,13 @@
 # Ear Licker Services - Changelog
 
+## v1.2.5
+
+**Release name:** Ear Licker Services v1.2.5
+
+### Changed
+- Clicking a place on the map while Water or Food is picked now switches for you: to Portal for a city, or to Summon for anywhere else. The same goes for picking a Sleeping Bag step.
+- If you're still waiting on a mage for water or food, clicking a city won't switch, so your request isn't cancelled. Click Portal yourself if you want to go there instead.
+
 ## v1.2.4
 
 **Release name:** Ear Licker Services v1.2.4
