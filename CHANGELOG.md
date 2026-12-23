@@ -4,6 +4,8 @@
 
 **Release name:** Ear Licker Services v1.2.5
 
+**Updating from v1.2.2 or older? Close WoW completely and start it again**, or the dungeon mascots may not show.
+
 ### Changed
 - Clicking a place on the map while Water or Food is picked now switches for you: to Portal for a city, or to Summon for anywhere else. The same goes for picking a Sleeping Bag step.
 - If you're still waiting on a mage for water or food, clicking a city won't switch, so your request isn't cancelled. Click Portal yourself if you want to go there instead.
