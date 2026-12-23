@@ -614,7 +614,11 @@ for n = 1, 5 do
     ratePop:Hide()
   end)
 end
-button(ratePop, "Skip", 60, 130, -80, function() ratePop:Hide() end)
+button(ratePop, "Skip", 60, 130, -80, function()
+  local job = ratePop.byHand and (ratePop.mode == "customer" and db.requested or db.served)[ratePop.target]
+  if job then job.rated = true end -- skipped from the list: take them off it
+  ratePop:Hide()
+end)
 -- once per service, the moment the rating window comes up, so it says nothing about the stars
 function ratePop.thank(name, mode, raw, tries)
   local job = (mode == "customer" and db.requested or db.served)[name]
@@ -629,8 +633,8 @@ function ratePop.thank(name, mode, raw, tries)
   send(mode == "customer" and "Thank you, and safe travels! :)" or "Thank you so much for your help! :)", "WHISPER", nil, raw or name)
 end
 
-local function showRatePop(name, mode, raw)
-  ratePop.mode, ratePop.target, ratePop.raw = mode, name, raw
+local function showRatePop(name, mode, raw, byHand)
+  ratePop.mode, ratePop.target, ratePop.raw, ratePop.byHand = mode, name, raw, byHand
   if mode == "customer" then
     ratePopText:SetText("Job done! How was " .. who(name) .. " as a customer?\nShared anonymously with Ear Licker users.")
   else
@@ -672,7 +676,7 @@ local serving = {}
 function checkGroup()
   for _, list in ipairs({ db.served, db.requested }) do
     for name, job in pairs(list) do
-      if job.met == false and time() - job.at < 3600 and partyHas(name) then job.met = true end
+      if job.met == false and not job.grouped and time() - job.at < 3600 and partyHas(name) then job.met = true end
     end
   end
   for name, info in pairs(db.requested) do -- people who whispered me for a port or summon
@@ -690,6 +694,7 @@ function checkGroup()
     if not partyHas(pendingJob.name) then
       local job = pendingJob
       pendingJob = nil
+      if db.served[job.name] then db.served[job.name].met = false end -- only counts if jobDone says so below
       -- they left without ever being close to me: nothing was done, so nothing to rate
       -- a summon asked for in my own group only counts once it really happened
       if (job.met or not job.seen) and not (job.summon and job.grouped) then jobDone(job.name) end
@@ -760,21 +765,27 @@ trade:SetScript("OnEvent", function(_, event, mine, theirs)
   if event == "TRADE_SHOW" then
     tradeWith, tradeOK, closedAt = UnitName("NPC"), false, nil
     if issecretvalue and issecretvalue(tradeWith) then tradeWith = nil end
-    for _, list in ipairs({ db.served, db.requested }) do
-      for name, job in pairs(list) do -- if the game hides the name, any open water or food request may be the one
-        if job.met == false and time() - job.at < 3600 then
-          if tradeWith then job.met = name == tradeWith or name:find(tradeWith .. " ", 1, true) == 1
-          else job.met = job.kind == nil or job.kind == "Water" or job.kind == "Food" end
-        end
-      end
-    end
     return
   elseif event == "TRADE_ACCEPT_UPDATE" then
     if tradeOK ~= "complete" then tradeOK = mine == 1 and theirs == 1 end
     return
   elseif event == "UI_INFO_MESSAGE" then -- mine = message number, theirs = its text
-    if not tradeWith or (issecretvalue and issecretvalue(theirs)) then return end
+    if issecretvalue and issecretvalue(theirs) then return end
     if not ERR_TRADE_COMPLETE or theirs ~= ERR_TRADE_COMPLETE then return end
+    local newest -- if the game hides their name, it was most likely the last one asked for water or food
+    for _, list in ipairs({ db.served, db.requested }) do
+      for name, job in pairs(list) do
+        if job.met == false and time() - job.at < 3600 then
+          if tradeWith then
+            if name == tradeWith or name:find(tradeWith .. " ", 1, true) == 1 then job.met = true end
+          elseif (job.kind == nil or job.kind == "Water" or job.kind == "Food") and (not newest or job.at > newest.at) then
+            newest = job
+          end
+        end
+      end
+    end
+    if newest then newest.met = true end
+    if not tradeWith then return end
     tradeOK = "complete"
   else
     closedAt = GetTime()
@@ -1327,7 +1338,7 @@ local function offerNext(lane)
     send(message(lane, person.tier, name), "WHISPER", nil, name)
     noteAsked(name, "me")
     db.helpers[who(name)] = lane.service <= 3 and time() or nil
-    db.served[who(name)] = { at = time(), kind = kinds[lane.service], met = false } -- met: they wrote back, grouped or traded
+    db.served[who(name)] = { at = time(), kind = kinds[lane.service], met = false } -- met: we grouped up or finished a trade; a reply alone could be a "no"
     tellPeers(name)
     tried[name], lane.asked[name], lane.last, db.last = true, true, name, name
     db.jobDone = nil
@@ -1801,7 +1812,7 @@ function fillStats()
   local function unrated(list, most, line)
     local found, out = {}, {}
     for name, job in pairs(list) do
-      if job.met ~= false and not job.counted and not job.rated and time() - job.at < 86400 then
+      if (job.met or job.done) and not job.counted and not job.rated and time() - job.at < 86400 then
         found[#found + 1] = { name = name, job = job }
       end
     end
@@ -1816,7 +1827,7 @@ function fillStats()
     return { cut((short[job.kind] or job.kind) .. ", " .. name, helper and 24 or 40), rate = function()
       job.done = true -- so the pop-up doesn't ask a second time
       setRate(name)
-      showRatePop(name, "helper")
+      showRatePop(name, "helper", nil, true)
     end }
   end)
   for i = 1, math.min(10 - #rows, #db.history) do
@@ -1844,7 +1855,7 @@ function fillStats()
   local buyers = unrated(helper and db.requested or {}, 2, function(name, job)
     return { cut(name, 24), rate = function()
       job.done = true
-      showRatePop(name, "customer", job.raw)
+      showRatePop(name, "customer", job.raw, true)
     end }
   end)
   for _, row in ipairs(byDate(db.custRatings, 4 - #buyers)) do
@@ -1940,6 +1951,15 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     db.helpers, db.served = db.helpers or {}, db.served or {}
     db.requested, db.custRatings = db.requested or {}, db.custRatings or {}
     db.heardCust, db.notes = db.heardCust or {}, db.notes or {}
+    if not db.metFixed then -- before 1.2.7 any reply put someone on the Rate list, so start that list clean
+      for _, list in ipairs({ db.served, db.requested }) do
+        for _, job in pairs(list) do
+          job.met = false
+          if job.done and not job.counted then job.rated = true end
+        end
+      end
+      db.metFixed = true
+    end
     db.notes.h, db.notes.c = db.notes.h or {}, db.notes.c or {}
     db.fromHelpers, db.lowRatings, db.replies = nil, nil, nil -- removed in 1.0.9
     if db.optOut then db.outOfService, db.optOut = true, nil end -- the two switches became one in 1.1.2
@@ -1963,8 +1983,6 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     showResults()
   elseif event == "CHAT_MSG_WHISPER" then
     if issecretvalue and (issecretvalue(sender) or issecretvalue(name)) then return end
-    local job = db.served[who(sender)]
-    if job then job.met = true end
     -- someone asked me through the addon (their whisper carries its name, or I know them as a user)
     local _, class = UnitClass("player")
     local low = name:lower()

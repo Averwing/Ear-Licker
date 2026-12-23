@@ -10,6 +10,13 @@
 - It's much easier to see where you are on the map. A bright arrow turns the way you're facing, with a pulsing ring and a "You are here" sign that stays on top of the other markers. It moves along as you walk.
 - "Find me" button on the map: jumps to your continent and zooms in on you.
 
+### Changed
+- Pressing Rate in Recent services and then Skip now takes that person off the list.
+
+### Fixed
+- Recent services no longer asks you to rate people who only wrote back, such as "sorry, busy". Someone is listed only if you grouped up with them or finished a trade. The same goes for asking a mage or warlock in your dungeon group.
+- Names already waiting to be rated are cleared once, since the add-on can't tell which of them really helped you.
+
 ## v1.2.6
 
 **Release name:** Ear Licker Services v1.2.6

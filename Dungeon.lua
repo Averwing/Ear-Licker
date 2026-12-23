@@ -197,7 +197,7 @@ local function note(mage, kind, also, city)
     for _, k in ipairs(old.also or {}) do also[#also + 1] = k end
   end
   db.helpers[mage.name] = time()
-  db.served[mage.name] = { at = time(), kind = kind, also = also, met = true, grouped = true, city = city }
+  db.served[mage.name] = { at = time(), kind = kind, also = also, met = false, grouped = true, city = city }
   if kind ~= "Warlock summon" then db.run.helper = mage.name end
 end
 
