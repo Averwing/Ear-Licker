@@ -619,14 +619,16 @@ function checkGroup()
       local job = pendingJob
       pendingJob = nil
       -- they left without ever being close to me: nothing was done, so nothing to rate
-      if job.met or not job.seen then jobDone(job.name) end
+      -- a summon asked for in my own group only counts once it really happened
+      if (job.met or not job.seen) and not (job.summon and job.grouped) then jobDone(job.name) end
     end
     return
   end
   for name, info in pairs(db.served) do
     if (info.kind == "Mage port" or info.kind == "Warlock summon")
       and not info.done and time() - info.at < 1800 and partyHas(name) then
-      pendingJob = { name = name, at = GetTime(), summon = info.kind == "Warlock summon", met = info.grouped, city = info.city }
+      pendingJob = { name = name, at = GetTime(), summon = info.kind == "Warlock summon", grouped = info.grouped, city = info.city,
+        met = info.grouped and info.kind ~= "Warlock summon" }
       lastX = nil
       status:SetText("Grouped with " .. who(name) .. ". You can rate them once you arrive.")
       return
@@ -1639,7 +1641,7 @@ local trackButton = ns.check(settings, "Helper tracker", "Shows an arrow to the 
   db.noTracker = not db.noTracker or nil
   self:Tick(not db.noTracker)
 end)
-local dungeonButton = ns.check(settings, "Dungeon pop-ups", "Offers water, food and a portal when a mage is in your group.", 18, -96, function(self)
+local dungeonButton = ns.check(settings, "Dungeon pop-ups", "Offers food, water, portals and summons from your own group.", 18, -96, function(self)
   db.noDungeon = not db.noDungeon or nil
   self:Tick(not db.noDungeon)
 end)
@@ -1681,10 +1683,9 @@ function fillStats()
   clearButton:SetShown(helper)
   helpButton:SetShown(class == "WARLOCK")
   dungeonButton:Tick(not db.noDungeon)
-  dungeonButton:SetShown(class ~= "MAGE")
-  serviceButton:SetPoint("TOPLEFT", 18, class == "WARLOCK" and -40 or -46)
-  trackButton:SetPoint("TOPLEFT", 18, class == "WARLOCK" and -82 or class == "MAGE" and -96 or -46)
-  dungeonButton:SetPoint("TOPLEFT", 18, class == "WARLOCK" and -124 or -96)
+  serviceButton:SetPoint("TOPLEFT", 18, helper and -40 or -46)
+  trackButton:SetPoint("TOPLEFT", 18, helper and -82 or -46)
+  dungeonButton:SetPoint("TOPLEFT", 18, helper and -124 or -96)
   sheets[3]:SetShown(helper)
   for i = 1, 3 do
     sheets[i]:SetSize(helper and 280 or 426, 294)
@@ -1825,7 +1826,7 @@ end
 -- for Dungeon.lua
 ns.core = {
   who = who, score = score, partyHas = partyHas, noteAsked = noteAsked, bestTier = bestTier, jobDone = jobDone,
-  checkGroup = function() checkGroup() end,
+  checkGroup = function() checkGroup() end, entrances = { dungeons, raids },
 }
 
 win:RegisterEvent("ADDON_LOADED")

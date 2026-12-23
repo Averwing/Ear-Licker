@@ -2,7 +2,7 @@ local _, ns = ...
 local core = ns.core -- shared with EarLicker.lua
 
 -- In a dungeon or raid with a mage in the group, a little mascot offers water and food at the start,
--- and a portal after the last boss. Always free: they are your group.
+-- and a portal after the last boss. When a warlock got there first and I am far away, it offers to ask for a summon. Always free: they are your group.
 -- Any of these names in the boss's name means the dungeon (or that wing) is finished.
 local LAST = {
   "bazzalan", "edwin vancleef", "mutanus", "archmage arugal", "bazil thredd", "aku'mai", "thermaplugg", "bloodmage thalnos",
@@ -41,7 +41,7 @@ local BY_NAME = { -- the new places, and a second way to find the old ones
   { "dire maul", "diremaul" }, { "scholomance", "scholo" }, { "stratholme" }, { "onyxia" }, { "molten" }, { "blackwing" },
   { "gurub" }, { "ruins of ahn", "ruins" }, { "ahn'qiraj", "ahnqiraj" }, { "naxxramas", "naxx" }, { "thanes" }, { "lordaeron" },
   { "excavation" }, { "dalaran" }, { "drowned" }, { "krol'dok", "krolok" }, { "alcaz" }, { "blackmaw" }, { "shaper", "shaper" },
-  { "barrow" }, { "hyjal" },
+  { "barrow" }, { "hyjal summit", "hyjal" },
 }
 -- city, its zone name, mage level needed for the portal
 local CITIES = {
@@ -104,6 +104,11 @@ end
 askButton = ns.button(box, "Ask my mage", 150, 26, 138, -182, function() box.ask() end, "btn", 14)
 ns.button(box, "No thanks", 102, 26, 354, -182, function() box.answered() end, "btn", 14)
 
+local function petFor(name)
+  for _, e in ipairs(BY_NAME) do
+    if name:lower():find(e[1], 1, true) then return e[2] or e[1] end
+  end
+end
 local place = {} -- name and mascot of the dungeon or raid I'm in
 local function look4place()
   local name, kind, _, _, _, _, _, id = GetInstanceInfo()
@@ -111,17 +116,17 @@ local function look4place()
   if not name or not IsInInstance() then return "cave" end
   if place.name ~= name then
     place.name, place.pet = name, MASCOT[id]
-    for _, e in ipairs(BY_NAME) do
-      if place.pet then break end
-      if name:lower():find(e[1], 1, true) then place.pet = e[2] or e[1] end
-    end
-    place.pet = place.pet or (kind == "raid" and "banner" or "cave")
+    place.pet = place.pet or petFor(name) or (kind == "raid" and "banner" or "cave")
   end
   return place.pet, name
 end
 local THE = { "^Deadmines", "^Stockade", "^Drowned", "^Barrow", "^Ruins of", "^Temple of", "^City of", "^Hall of", "^Excavation" }
-local function show(heading, body, answered)
-  local key = look4place()
+local function nice(name) -- "The Stockade" and "Stockade" both read as "the Stockade"
+  name = name:gsub("^The ", "the ")
+  for _, start in ipairs(THE) do if name:find(start) then return "the " .. name end end
+  return name
+end
+local function show(key, heading, body, answered)
   for i, k in ipairs(ORDER) do
     if k == key then
       local x, y = (i - 1) % 8 / 8, math.floor((i - 1) / 8) / 8
@@ -135,17 +140,17 @@ local function show(heading, body, answered)
   box:Show()
 end
 
--- mages in my group, best rated first; in a raid everyone gets one by turn, so nobody gets all the whispers
-local function mages()
+-- mages (or warlocks) in my group, best rated first; in a raid everyone gets one by turn, so nobody gets all the whispers
+local function helpers(wanted, test)
   local list, raid = {}, IsInRaid()
   for i = 1, raid and 40 or 4 do
     local unit = (raid and "raid" or "party") .. i
     if UnitExists(unit) and UnitIsConnected(unit) then
       local _, class = UnitClass(unit)
       local name, level = open(GetUnitName(unit, true)), open(UnitLevel(unit))
-      if open(class) == "MAGE" and name and level then
+      if open(class) == wanted and name and level and (not test or test(unit, level)) then
         name = core.who(name)
-        if not DB().off[name] then list[#list + 1] = { name = name, level = level } end -- off: they aren't taking requests
+        if not DB().off[name] then list[#list + 1] = { name = name, level = level, unit = unit } end -- off: they aren't taking requests
       end
     end
   end
@@ -193,7 +198,7 @@ local function note(mage, kind, also, city)
   end
   db.helpers[mage.name] = time()
   db.served[mage.name] = { at = time(), kind = kind, also = also, met = true, grouped = true, city = city }
-  db.run.helper = mage.name
+  if kind ~= "Warlock summon" then db.run.helper = mage.name end
 end
 
 local function offerDrinks(mage)
@@ -226,17 +231,15 @@ local function offerDrinks(mage)
     end
   end
   local key, name = look4place()
-  name = (name or ""):gsub("^The ", "the ")
-  for _, start in ipairs(THE) do if name:find(start) then name = "the " .. name break end end
   askButton:SetText("Ask " .. mage.name:match("^[^%s%-]+"))
-  show("Welcome to " .. name .. "!", "Hi, my name is " .. NAMES[key] .. "! I've noticed that you have a mage friend with you. Would you like me to ask for some "
+  show(key, "Welcome to " .. nice(name or "the dungeon") .. "!", "Hi, my name is " .. NAMES[key] .. "! I've noticed that you have a mage friend with you. Would you like me to ask for some "
     .. (water and food and "food or water" or water and "water" or "food") .. "?", function() run.asked[mage.name] = true end)
   return true
 end
 
 local outside -- the zone I was in before the dungeon: no need for a portal back to it
 local function offerPortal()
-  for _, mage in ipairs(mages()) do
+  for _, mage in ipairs(helpers("MAGE")) do
     local list = {}
     for _, c in ipairs(CITIES[UnitFactionGroup("player")] or {}) do
       if mage.level >= c[3] and c[2] ~= outside then list[#list + 1] = c end
@@ -265,13 +268,111 @@ local function offerPortal()
       end
       for _, b in ipairs(ticks) do b:Hide() end
       askButton:Hide()
-      show("Congratulations!", "I hope you had a fun time. Would you like to ask your mage for a destination?",
+      show((look4place()), "Congratulations!", "I hope you had a fun time. Would you like to ask your mage for a destination?",
         function() if DB().run then DB().run.portal = true end end)
       return true
     end
   end
 end
 ns.offerPortal = offerPortal -- /earlicker portal
+
+-- a warlock is already at the dungeon or raid, and I'm not
+local FAR = 500 -- yards
+local IN_ZONE = { -- places whose entrance isn't on my map: being in that zone is close enough
+  ragefire = { "Orgrimmar" }, stockade = { "Stormwind City" }, thanes = { "Ironforge" }, lordaeron = { "Undercity" },
+  depths = { "Burning Steppes", "Searing Gorge", "Blackrock Mountain" }, spire = { "Burning Steppes", "Searing Gorge", "Blackrock Mountain" },
+  molten = { "Burning Steppes", "Searing Gorge", "Blackrock Mountain" }, blackwing = { "Burning Steppes", "Searing Gorge", "Blackrock Mountain" },
+  gurub = { "Stranglethorn Vale" }, ruins = { "Silithus" }, ahnqiraj = { "Silithus" }, naxx = { "Eastern Plaguelands" },
+}
+local function spot(unit) -- world position: only given outdoors
+  local y, x, _, inst = UnitPosition(unit)
+  y, x, inst = open(y), open(x), open(inst)
+  return y, x, inst
+end
+local function onMap(unit) -- zone name, position on its map, and the size of that map in yards
+  local map = open(C_Map.GetBestMapForUnit(unit))
+  local info = map and C_Map.GetMapInfo(map)
+  if not info then return end
+  local pos = C_Map.GetPlayerMapPosition(map, unit)
+  local x, y
+  if pos then x, y = pos:GetXY() end
+  local w, h
+  if C_Map.GetMapWorldSize then w, h = C_Map.GetMapWorldSize(map) end
+  if not (w and w > 0) then w, h = 4500, 3000 end
+  return info.name, open(x), open(y), w, h
+end
+local function toEntrance(unit, key) -- yards to the nearest entrance in the zone they're in, and its name
+  local zone, x, y, w, h = onMap(unit)
+  local best, name
+  if not (zone and x and y) then return end
+  for _, list in ipairs(core.entrances) do
+    for _, e in ipairs(list) do
+      if e[2] == zone and (not key or petFor(e[1]) == key or (e[1] == "Blackrock Mountain" and IN_ZONE[key] and IN_ZONE[key][3] == e[1])) then
+        local d = math.sqrt(((e[3] - x) * w) ^ 2 + ((e[4] - y) * h) ^ 2)
+        if not best or d < best then best, name = d, e[1] end
+      end
+    end
+  end
+  return best, name
+end
+local function dungeonOf(unit) -- mascot and name of the dungeon they're in, or standing at the door of
+  local full = open(GetUnitName(unit, true))
+  local zone
+  for i = 1, GetRaidRosterInfo and GetNumGroupMembers() or 0 do
+    local name, _, _, _, _, _, where = GetRaidRosterInfo(i)
+    if full and open(name) == full then zone = open(where) end
+  end
+  local _, _, inst = spot(unit)
+  local map = onMap(unit)
+  if MASCOT[inst] then return MASCOT[inst], zone or map end
+  if zone and petFor(zone) then return petFor(zone), zone end
+  if map and petFor(map) then return petFor(map), map end
+  local yards, name = toEntrance(unit)
+  if yards and yards < 150 then return petFor(name) or "cave", name end
+end
+local function amFar(unit, key)
+  local y, x, inst = spot("player")
+  local hy, hx, hinst = spot(unit)
+  if y and hy and (inst == 0 or inst == 1) and (hinst == 0 or hinst == 1) then
+    return inst ~= hinst or (y - hy) ^ 2 + (x - hx) ^ 2 > FAR ^ 2
+  end
+  local yards = toEntrance("player", key) -- they're inside: how far am I from the door?
+  if yards then return yards > FAR end
+  for _, zone in ipairs(IN_ZONE[key] or {}) do if zone == GetRealZoneText() then return false end end
+  return true
+end
+local function summoner() -- the warlock to ask, with the place
+  local key, name
+  local list = helpers("WARLOCK", function(unit, level)
+    if level < 20 then return end -- too low to know the spell
+    local k, n = dungeonOf(unit)
+    if not (k and n and amFar(unit, k)) then return end
+    key, name = k, n
+    return true
+  end)
+  if #list == 0 then return end
+  key, name = dungeonOf(list[1].unit)
+  return list[1], key, name
+end
+local offered -- when the game last asked me to accept a summon
+local function offerSummon(lock, key, name)
+  for _, b in ipairs(cities) do b:Hide() end
+  for _, b in ipairs(ticks) do b:Hide() end
+  askButton:SetText("Ask " .. lock.name:match("^[^%s%-]+"))
+  askButton:SetEnabled(true)
+  askButton:Show()
+  box.ask = function()
+    if whisper(lock, "a summon to " .. nice(name)) then
+      offered = nil
+      note(lock, "Warlock summon")
+      core.checkGroup()
+      DB().lock = lock.name
+      box.answered()
+    end
+  end
+  show(key, "Need a summon?", "Hi, my name is " .. NAMES[key] .. "! I've noticed that your warlock friend is already at " .. nice(name)
+    .. ", and you're still far away. Would you like me to ask for a summon?", function() DB().summons[lock.name .. key] = time() end)
+end
 
 local function isLast(name)
   name = open(name)
@@ -294,9 +395,10 @@ local function finish()
 end
 
 local events = CreateFrame("Frame")
-for _, e in ipairs({ "ENCOUNTER_END", "BOSS_KILL", "LFG_COMPLETION_REWARD" }) do pcall(events.RegisterEvent, events, e) end
+for _, e in ipairs({ "ENCOUNTER_END", "BOSS_KILL", "LFG_COMPLETION_REWARD", "CONFIRM_SUMMON" }) do pcall(events.RegisterEvent, events, e) end
 events:SetScript("OnEvent", function(_, event, _, name, _, _, success)
-  if event == "LFG_COMPLETION_REWARD" then finish()
+  if event == "CONFIRM_SUMMON" then offered = GetTime()
+  elseif event == "LFG_COMPLETION_REWARD" then finish()
   elseif isLast(name) and (event == "BOSS_KILL" or open(success) == 1) then finish() end
 end)
 
@@ -319,16 +421,34 @@ local function look()
       core.jobDone(run.helper)
     end
   end
+  local job = db.lock and db.served[db.lock]
+  if job and dungeon and offered and GetTime() - offered < 180 and not job.done then -- summoned straight inside
+    offered = nil
+    core.jobDone(db.lock)
+  end
   if not dungeon then
     if not inside then outside = GetRealZoneText() end
-    if shownFor then box:Hide() shownFor = nil end
+    if shownFor and shownFor ~= "summon" then box:Hide() shownFor = nil end
+    db.summons = db.summons or {}
+    if run and run.done then db.summons.done, db.summons.doneAt = run.pet or "", time() end
+    local lock, key, name
+    if not inside and not db.noDungeon and IsInGroup() and not UnitOnTaxi("player") then lock, key, name = summoner() end
+    local asked = lock and db.summons[lock.name .. key]
+    if not lock or (asked and time() - asked < 7200)
+      or (db.summons.done == key and time() - db.summons.doneAt < 3600) then -- I just finished it myself
+      if shownFor == "summon" then box:Hide() shownFor = nil end
+    elseif not box:IsShown() then
+      offerSummon(lock, key, name)
+      shownFor = "summon"
+    end
     if run and (run.done or not IsInGroup()) then db.run = nil end
     return
   end
+  if shownFor == "summon" then box:Hide() shownFor = nil end
   local key = open(GetInstanceInfo())
   if not key then return end
   if not run or run.key ~= key or time() - run.at > 21600 then
-    run = { key = key, at = time(), asked = {} }
+    run = { key = key, at = time(), asked = {}, pet = (look4place()) }
     db.run = run
     if shownFor then box:Hide() shownFor = nil end
   end
@@ -346,7 +466,7 @@ local function look()
     if not run.portal and not box:IsShown() and time() - run.doneAt >= 5 and time() - run.doneAt < 900 and offerPortal() then shownFor = "portal" end
   elseif not box:IsShown() then
     shownFor = nil
-    for _, mage in ipairs(mages()) do
+    for _, mage in ipairs(helpers("MAGE")) do
       if run.asked[mage.name] then break end -- one offer is enough, even with two mages
       if offerDrinks(mage) then shownFor = "drinks" break end
     end

@@ -8,6 +8,7 @@
 - Dungeons and raids: when there's a mage in your group, a little mascot welcomes you and offers to ask for water and food. Every dungeon and raid has its own mascot with its own name, such as Patches the pirate rat in the Deadmines.
 - Tick water, food or both, and your mage gets a single whisper. Warriors and rogues are only offered food.
 - After the last boss, the mascot asks where you want to go next, with the city portals your mage can open. In a dungeon it asks in party chat, so the whole group knows.
+- Summons: if a warlock in your group is already at the dungeon or raid and you're still far away, the mascot offers to ask them for a summon.
 - No costs: asking your own group is always free.
 - In raids with more than one mage, players are shared out between them so nobody gets all the whispers.
 - The rating pop-up follows after the trade, once you arrive in the city, or when you leave.
