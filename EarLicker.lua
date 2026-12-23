@@ -1632,6 +1632,58 @@ end)
 ns.button(book, ns.icon("bag", 28) .. " Sleeping Bag", 154, 44, 304, -580, function() picker:SetShown(not picker:IsShown()) end, "lite", 15)
 end
 
+-- a reload or logging out doesn't reset anything: the whisper timer, the 10 minute breaks and the request go on
+function ns.saveTimers()
+  local now, t = GetTime(), { at = time(), me = UnitName("player"), ready = {}, asked = {}, lanes = {} }
+  for key, at in pairs(readyAt) do
+    local left = whispered[key] and at - now or math.min(at - now, 10) -- nothing sent yet: only a short wait
+    if left > 0 then t.ready[key] = { at = t.at + left, sent = whispered[key] } end
+  end
+  for name in pairs(asked) do
+    if timesAsked(name) > 0 then t.asked[name] = asked[name] end
+  end
+  for class, lane in pairs(lanes) do
+    if lane.service and lane.nextAt then
+      t.lanes[class] = { service = lane.service, dest = lane.dest, offer = lane.offer, key = lane.key, last = lane.last,
+        asked = lane.asked, queue = lane.queue, at = t.at + lane.nextAt - now }
+      t.selected, t.dest, t.zone = selected, destName, destZone
+    end
+  end
+  db.timers = t
+end
+function ns.loadTimers()
+  local t = db.timers
+  db.timers = nil
+  if not t then return end
+  local now = GetTime()
+  for key, r in pairs(t.ready) do
+    local left = math.min(r.at - time(), 120) -- in case the computer's clock was changed
+    if left > 0 then readyAt[key], whispered[key] = now + left, r.sent end
+  end
+  for name, list in pairs(t.asked) do
+    for _, entry in ipairs(list) do entry.at = math.min(entry.at, time()) end
+    asked[name] = list
+  end
+  if t.me ~= UnitName("player") or not next(t.lanes) then return end -- another character starts its own request
+  local live
+  for _, saved in pairs(t.lanes) do if saved.at - time() > -60 then live = true end end
+  if not live then return end -- away for longer: that request is over
+  if t.dest then setDest(t.dest, t.zone) end
+  if t.selected then choose(t.selected) end
+  for class, saved in pairs(t.lanes) do
+    local left = math.min(saved.at - time(), 120)
+    if left > -60 then
+      local lane = lanes[class]
+      for _, k in ipairs({ "service", "dest", "offer", "key", "last", "asked", "queue" }) do lane[k] = saved[k] end
+      for name in pairs(lane.asked) do tried[name] = true end
+      left = math.max(left, 5)
+      lane.nextAt = now + left
+      lane.ticker = C_Timer.NewTimer(left, function() offerNext(lane) end)
+      status:SetText("Whispered " .. who(lane.last) .. ". Next person shows when the timer runs out, unless they reply.")
+    end
+  end
+end
+
 whisperButton = CreateFrame("Button", "EarLickerWhisperButton", book, "SecureActionButtonTemplate")
 ns.dress(whisperButton, "btn", 20)
 whisperButton:SetSize(314, 46)
@@ -2056,6 +2108,7 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     gold:SetText(db.gold or "1")
     silver:SetText(db.silver or "0")
     if db.tier then pickTier(db.tier, true) end
+    ns.loadTimers()
     place()
     C_Timer.After(12, function() if IsInGuild() then shareVersion("GUILD") end end)
     C_Timer.After(8, function() -- remind at login if a newer version was seen before
@@ -2100,5 +2153,6 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     shareGroup()
   elseif event == "PLAYER_LOGOUT" and db then
     db.gold, db.silver = gold:GetText(), silver:GetText()
+    ns.saveTimers()
   end
 end)
