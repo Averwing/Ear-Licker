@@ -511,7 +511,11 @@ local function saveRating(i)
   if db.rateKind and not db.counted then
     table.insert(db.history, 1, { name = db.rate, kind = db.rateKind, when = time() })
     db.counted = true
-    if db.served[db.rate] then db.served[db.rate].counted = true end
+    local job = db.served[db.rate]
+    if job then
+      job.counted = true
+      for _, kind in ipairs(job.also or {}) do table.insert(db.history, 2, { name = db.rate, kind = kind, when = time() }) end
+    end
   end
   setRate(db.rate)
   if rated then rated(db.rate) end
@@ -622,7 +626,7 @@ function checkGroup()
   for name, info in pairs(db.served) do
     if (info.kind == "Mage port" or info.kind == "Warlock summon")
       and not info.done and time() - info.at < 1800 and partyHas(name) then
-      pendingJob = { name = name, at = GetTime(), summon = info.kind == "Warlock summon" }
+      pendingJob = { name = name, at = GetTime(), summon = info.kind == "Warlock summon", met = info.grouped, city = info.city }
       lastX = nil
       status:SetText("Grouped with " .. who(name) .. ". You can rate them once you arrive.")
       return
@@ -640,6 +644,11 @@ C_Timer.NewTicker(0.5, function()
     local y, x, _, inst = UnitPosition(unit)
     if issecretvalue and (issecretvalue(y) or issecretvalue(x) or issecretvalue(inst)) then return end
     if y and x then return y, x, inst end
+  end
+  if job.city and not IsInInstance() and GetRealZoneText() == job.city then -- asked in a dungeon, now in that city
+    pendingJob = nil
+    jobDone(job.name)
+    return
   end
   local y, x, inst = spot("player")
   if not y then return end -- loading screen or a dungeon: keep the last known place
@@ -1630,6 +1639,10 @@ local trackButton = ns.check(settings, "Helper tracker", "Shows an arrow to the 
   db.noTracker = not db.noTracker or nil
   self:Tick(not db.noTracker)
 end)
+local dungeonButton = ns.check(settings, "Dungeon pop-ups", "Offers water, food and a portal when a mage is in your group.", 18, -96, function(self)
+  db.noDungeon = not db.noDungeon or nil
+  self:Tick(not db.noDungeon)
+end)
 -- mages and warlocks only
 local clearButton = ns.button(settings, "Clear my comments", 250, 44, 596, -98, function()
   for _, targets in pairs(db.notes) do
@@ -1667,7 +1680,11 @@ function fillStats()
   serviceButton:SetShown(helper)
   clearButton:SetShown(helper)
   helpButton:SetShown(class == "WARLOCK")
-  trackButton:SetPoint("TOPLEFT", 18, helper and -96 or -54)
+  dungeonButton:Tick(not db.noDungeon)
+  dungeonButton:SetShown(class ~= "MAGE")
+  serviceButton:SetPoint("TOPLEFT", 18, class == "WARLOCK" and -40 or -46)
+  trackButton:SetPoint("TOPLEFT", 18, class == "WARLOCK" and -82 or class == "MAGE" and -96 or -46)
+  dungeonButton:SetPoint("TOPLEFT", 18, class == "WARLOCK" and -124 or -96)
   sheets[3]:SetShown(helper)
   for i = 1, 3 do
     sheets[i]:SetSize(helper and 280 or 426, 294)
@@ -1800,7 +1817,16 @@ end)
 mini:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
 
 SLASH_EARLICKER1 = "/earlicker"
-SlashCmdList.EARLICKER = toggle
+SlashCmdList.EARLICKER = function(text)
+  if strtrim(text or ""):lower() ~= "portal" then return toggle() end
+  if not ns.offerPortal() then print("|cffffb84dEar Licker Services:|r there's no mage in your group who can open a city portal.") end
+end
+
+-- for Dungeon.lua
+ns.core = {
+  who = who, score = score, partyHas = partyHas, noteAsked = noteAsked, bestTier = bestTier, jobDone = jobDone,
+  checkGroup = function() checkGroup() end,
+}
 
 win:RegisterEvent("ADDON_LOADED")
 win:RegisterEvent("WHO_LIST_UPDATE")

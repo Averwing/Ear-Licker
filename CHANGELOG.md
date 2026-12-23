@@ -1,5 +1,16 @@
 # Ear Licker Services - Changelog
 
+## v1.2.3
+
+**Release name:** Ear Licker Services v1.2.3
+
+### New
+- Dungeons: when there's a mage in your group, a small window offers to whisper them for water, food or both as you start. Warriors and rogues are only offered food. It's free by default, and you can add a tip.
+- After the last boss, a window asks where you want to go next, with the city portals your group's mage can open.
+- The rating pop-up follows after the trade, once you arrive in the city, or when you leave the dungeon.
+- Type /earlicker portal to open the portal window yourself at any time with a mage in your group.
+- New setting: Dungeon pop-ups, to turn the dungeon windows off.
+
 ## v1.2.2
 
 **Release name:** Ear Licker Services v1.2.2
