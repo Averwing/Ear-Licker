@@ -59,6 +59,56 @@ end
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
 
+-- "Mark with a star": the game's own marker over their head, which needs no nameplates. Addons may not place it
+-- by themselves, only through a real click on a button like this one. The "insecure" kind of button works outside
+-- of combat only, but leaves the compass free to open, close and move during a fight.
+local mark
+do
+  local ok, b = pcall(CreateFrame, "Button", "EarLickerMarkButton", box, "InsecureActionButtonTemplate")
+  if ok and b then
+    mark = b
+    ns.dress(b, "btn", 13)
+    b:SetSize(290, 24)
+    b:SetPoint("TOPLEFT", 14, -124)
+    b:RegisterForClicks("LeftButtonUp")
+    b:SetAttribute("useOnKeyDown", false)
+    b:SetAttribute("type", "macro")
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+      GameTooltip:SetText("Star above their head")
+      GameTooltip:AddLine("Makes your mage easy to spot. Everyone in your party sees it. Click again to take it off.", 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:HookScript("PostClick", function(self)
+      local unit, had = self.unit, self.starred
+      C_Timer.After(1.5, function()
+        local now = unit and UnitExists(unit) and GetRaidTargetIndex(unit)
+        if unit and not secret(now) and not had and now ~= 1 then
+          print("Ear Licker Services: the game didn't place the star. You can right-click their portrait and pick a marker there.")
+        end
+      end)
+    end)
+  end
+end
+-- only for a mage the addon found for me, not one I asked in a dungeon or raid group
+local function showMark(unit, job)
+  if not mark then return false end
+  local on = job ~= nil and not job.grouped
+  mark:SetShown(on)
+  if not on then return false end
+  if mark.unit ~= unit then
+    mark.unit = unit
+    mark:SetAttribute("macrotext", "/tm [@" .. unit .. "] 1")
+  end
+  local index = GetRaidTargetIndex(unit)
+  mark.starred = not secret(index) and index == 1
+  mark:SetText(mark.starred and "Take off the star" or "Mark with a star")
+  mark:SetEnabled(not InCombatLockdown())
+  mark:SetAlpha(InCombatLockdown() and 0.5 or 1)
+  return true
+end
+
 -- returns yards and arrow angle, or nil if the game won't say
 local function locate(unit)
   local y1, x1, _, map1 = UnitPosition("player")
@@ -251,6 +301,7 @@ local function refresh()
   for _, f in ipairs(found) do if f.unit == target then main = f end end
   target = main.unit
   paint(main.unit, main.name, main.job)
+  local room = showMark(main.unit, main.job) and 27 or 0 -- the button sits above the other names
   local n = 0
   for _, f in ipairs(found) do
     if f ~= main then
@@ -258,11 +309,12 @@ local function refresh()
       local yards = UnitIsConnected(f.unit) and locate(f.unit)
       rows[n].unit = f.unit
       rows[n]:SetText(f.name .. (yards and (" - " .. math.floor(yards + 0.5) .. " yards") or ""))
+      rows[n]:SetPoint("TOPLEFT", 14, -124 - room - (n - 1) * 27)
       rows[n]:Show()
     end
   end
   for i = n + 1, 3 do rows[i]:Hide() end
-  box:SetHeight(134 + (n > 0 and n * 27 or 0))
+  box:SetHeight(134 + room + n * 27)
   box:Show()
 end
 

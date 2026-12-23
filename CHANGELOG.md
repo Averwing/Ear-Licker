@@ -1,5 +1,13 @@
 # Ear Licker Services - Changelog
 
+## v1.3.2
+
+**Release name:** Ear Licker Services v1.3.2
+
+### New
+- "Mark with a star" button on the compass. It puts the game's star marker above your mage's head, so you can spot them without nameplates. Everyone in your party sees it. Click again to take it off.
+- The button is only for mages the add-on found for you, not ones you asked in a dungeon or raid group. It can't be used during combat.
+
 ## v1.3.1
 
 **Release name:** Ear Licker Services v1.3.1
