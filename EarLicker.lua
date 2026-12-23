@@ -566,6 +566,7 @@ local function saveRating(i)
   if not db.rate then return end
   if i <= 3 then openComment("h", db.rate, i) else clearNote("h", db.rate) end
   db.ratings[db.rate] = { stars = i, when = time() }
+  db.taken.h[db.rate] = nil
   if db.rateKind and not db.counted then
     table.insert(db.history, 1, { name = db.rate, kind = db.rateKind, when = time() })
     db.counted = true
@@ -822,6 +823,7 @@ local asked, peers, notices = {}, {}, {}
 -- a helper rates a customer (shared as reputation, never shown to that customer by name)
 function saveCustomer(name, raw, n)
   db.custRatings[who(name)] = { stars = n, when = time() }
+  db.taken.c[who(name)] = nil
   if db.requested[name] then db.requested[name].rated, db.requested[name].done = true, true end
   if n <= LOW then openComment("c", name, n) else clearNote("c", name) end
   if rated then rated(who(name)) end
@@ -1012,8 +1014,9 @@ local function myState()
   return "on"
 end
 
-local function pairsText(tbl, them, cap)
+local function pairsText(tbl, them, cap, taken)
   local list, out = {}, ""
+  for target, at in pairs(taken) do list[#list + 1] = { target, 0, at } end -- 0: I took my rating back
   for target, r in pairs(tbl) do list[#list + 1] = { target, r.stars, r.when } end
   table.sort(list, function(a, b)
     if (a[1] == them) ~= (b[1] == them) then return a[1] == them end
@@ -1029,8 +1032,8 @@ end
 
 local function ratingPayload(to)
   local them = who(to)
-  return "~" .. myState() .. ";v=" .. myVersion .. ";" .. pairsText(db.ratings, them, 100)
-    .. "C;" .. pairsText(db.custRatings, them, 100)
+  return "~" .. myState() .. ";v=" .. myVersion .. ";" .. pairsText(db.ratings, them, 100, db.taken.h)
+    .. "C;" .. pairsText(db.custRatings, them, 100, db.taken.c)
 end
 
 C_Timer.NewTicker(1.5, function() -- paced so the game doesn't throttle us
@@ -1141,18 +1144,21 @@ share:SetScript("OnEvent", function(_, event, arg1, text, dist, sender)
     local cut = text:find(";C;", 1, true) -- helper ratings first, then customer ratings
     local helperPart = cut and text:sub(1, cut) or text
     local custPart = cut and text:sub(cut + 3) or ""
-    for name, n in helperPart:gmatch("([^:;]+):([1-5]);") do
-      if name ~= from then -- no rating yourself
-        db.heard[name] = db.heard[name] or {}
-        db.heard[name][from] = tonumber(n)
+    local function take(part, heard, notes)
+      for name, n in part:gmatch("([^:;]+):([0-5]);") do
+        if name ~= from then -- no rating yourself
+          heard[name] = heard[name] or {}
+          if n ~= "0" then heard[name][from] = tonumber(n)
+          else -- taken back, and the comment with it
+            heard[name][from] = nil
+            if not next(heard[name]) then heard[name] = nil end
+            if notes[name] then notes[name][from] = nil end
+          end
+        end
       end
     end
-    for name, n in custPart:gmatch("([^:;]+):([1-5]);") do
-      if name ~= from then
-        db.heardCust[name] = db.heardCust[name] or {}
-        db.heardCust[name][from] = tonumber(n)
-      end
-    end
+    take(helperPart, db.heard, db.notes.h)
+    take(custPart, db.heardCust, db.notes.c)
     ping(sender) -- answer with ours (at most once per 10 minutes)
     if recheckCard then recheckCard() end
   elseif UnitIsPlayer(arg1) and UnitIsFriend("player", arg1) and not UnitIsUnit(arg1, "player") then
@@ -1681,7 +1687,7 @@ local function sheetList(f, title, y)
   rule:SetColorTexture(0.54, 0.4, 0.19); rule:SetHeight(1)
   rule:SetPoint("TOPLEFT", 18, y - 26); rule:SetPoint("TOPRIGHT", -18, y - 26)
   local lines = {}
-  return function(rows) -- row = { left text, right text }, { left text, stars = n } or { left text, rate = function }
+  return function(rows) -- row = { left text, right text }, { left text, stars = n, take = function } or { left text, rate = function }
     for i = 1, math.max(#rows, #lines) do
       local line, row = lines[i], rows[i]
       if not line then
@@ -1694,8 +1700,31 @@ local function sheetList(f, title, y)
         line.stars = {}
         for n = 1, 5 do
           line.stars[n] = ns.put(line, "star_off", "ARTWORK", 14)
-          line.stars[n]:SetPoint("RIGHT", (n - 5) * 15, 0)
+          line.stars[n]:SetPoint("RIGHT", (n - 5) * 15 - 24, 0)
         end
+        line.take = ns.button(line, "X", 21, 21, 0, 0, function(self)
+          if self.sure then line.onTake() return end
+          self.sure = true -- a second click, so a slip of the mouse doesn't lose a real rating
+          self:SetText("Sure?")
+          self:SetWidth(60)
+          for _, star in ipairs(line.stars) do star:Hide() end
+        end, "btn", 12)
+        line.take:ClearAllPoints()
+        line.take:SetPoint("RIGHT", 2, 0)
+        line.take:SetScript("OnEnter", function(self)
+          GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+          GameTooltip:SetText("Take back this rating")
+          GameTooltip:AddLine("Removes your stars and your comment, and takes the service off your count.", 1, 1, 1, true)
+          GameTooltip:Show()
+        end)
+        line.take:SetScript("OnLeave", function(self) -- changed my mind
+          GameTooltip:Hide()
+          if not self.sure then return end
+          self.sure = nil
+          self:SetText("X")
+          self:SetWidth(21)
+          for _, star in ipairs(line.stars) do star:Show() end
+        end)
         line.rate = ns.button(line, "Rate", 54, 21, 0, 0, function() line.onRate() end, "btn", 13)
         line.rate:ClearAllPoints()
         line.rate:SetPoint("RIGHT", 2, 0)
@@ -1706,6 +1735,10 @@ local function sheetList(f, title, y)
         line.l:SetText(row[1]); line.r:SetText(row[2] or "")
         line.onRate = row.rate
         line.rate:SetShown(row.rate ~= nil)
+        line.onTake, line.take.sure = row.take, nil
+        line.take:SetText("X")
+        line.take:SetWidth(21)
+        line.take:SetShown(row.take ~= nil)
         for n, star in ipairs(line.stars) do
           star:SetShown(row.stars ~= nil)
           if row.stars then ns.art(star, n <= row.stars and "star_on" or "star_off") end
@@ -1722,6 +1755,17 @@ sheets.recent = sheetList(sheets[1], "Recent services", -16)
 sheets.rated = sheetList(sheets[2], "People I've rated", -16)
 sheets.customers = sheetList(sheets[3], "Customers I rated", -16)
 sheets.comments = sheetList(sheets[3], "Comments I left", -158)
+sheets.from, sheets.pages = { h = 0, c = 0 }, {} -- mouse wheel: how far down each list of ratings is
+for role, info in pairs({ h = { 2, -20 }, c = { 3, -20 } }) do
+  local t = ns.text(sheets[info[1]], 12, ns.BROWN)
+  t:SetPoint("TOPRIGHT", -18, info[2])
+  sheets.pages[role] = t
+  sheets[info[1]]:EnableMouseWheel(true)
+  sheets[info[1]]:SetScript("OnMouseWheel", function(_, delta)
+    sheets.from[role] = math.max(0, sheets.from[role] - delta)
+    sheets.fill()
+  end)
+end
 
 local fillStats
 local settings = CreateFrame("Frame", nil, stats)
@@ -1778,6 +1822,31 @@ helpButton:SetScript("OnEnter", function(self)
   GameTooltip:Show()
 end)
 helpButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+-- a rating given by accident: gone here, off the count, and other players' addons are told to drop it
+function sheets.takeBack(role, name)
+  local mine = role == "c" and db.custRatings or db.ratings
+  if not mine[name] then return end
+  mine[name] = nil
+  db.taken[role][name] = time()
+  clearNote(role, name)
+  local job = (role == "c" and db.requested or db.served)[name]
+  if job then job.rated, job.done = true, true end -- don't ask about it again
+  if role == "h" then
+    local when
+    for i = #db.history, 1, -1 do -- newest first in the list; one rating can cover water and a portal
+      if db.history[i].name == name and (not when or db.history[i].when > when) then when = db.history[i].when end
+    end
+    for i = #db.history, 1, -1 do
+      if db.history[i].name == name and db.history[i].when == when then table.remove(db.history, i) end
+    end
+    if db.rate == name then db.jobDone = nil setRate(nil) end
+  end
+  sheets.telling = (sheets.telling or 0) + 1
+  local turn = sheets.telling
+  C_Timer.After(5, function() if turn == sheets.telling then tellState() end end) -- once, after the last one
+  sheets.fill()
+end
 
 local function cut(text, n) return #text > n and text:sub(1, n - 2) .. ".." or text end
 function fillStats()
@@ -1836,18 +1905,24 @@ function fillStats()
   end
   if #rows == 0 then rows[1] = { "Nothing yet." } end
   sheets.recent(rows)
-  local function byDate(ratings, most) -- newest first
+  local function byDate(ratings, most, role) -- newest first
     local list, out = {}, {}
     for name, r in pairs(ratings) do list[#list + 1] = { name, r.stars, r.when or 0 } end
     table.sort(list, function(a, b)
       if a[3] ~= b[3] then return a[3] > b[3] end
       return a[1] < b[1]
     end)
-    for i = 1, math.min(most, #list) do out[i] = { cut(list[i][1], helper and 20 or 36), stars = list[i][2] } end
+    local from = math.max(0, math.min(sheets.from[role], #list - most))
+    sheets.from[role] = from
+    for i = 1, math.min(most, #list) do
+      local name = list[from + i][1]
+      out[i] = { cut(name, helper and 17 or 34), stars = list[from + i][2], take = function() sheets.takeBack(role, name) end }
+    end
+    sheets.pages[role]:SetText(#list > most and ("%d-%d of %d"):format(from + 1, from + most, #list) or "")
     if #out == 0 then out[1] = { "None yet." } end
     return out
   end
-  sheets.rated(byDate(db.ratings, 10))
+  sheets.rated(byDate(db.ratings, 10, "h"))
   for name, job in pairs(db.requested) do -- rated before the add-on kept track of it here
     local r = db.custRatings[name]
     if r and (r.when or 0) >= job.at then job.rated = true end
@@ -1858,7 +1933,7 @@ function fillStats()
       showRatePop(name, "customer", job.raw, true)
     end }
   end)
-  for _, row in ipairs(byDate(db.custRatings, 4 - #buyers)) do
+  for _, row in ipairs(byDate(db.custRatings, 4 - #buyers, "c")) do
     if row.stars or #buyers == 0 then buyers[#buyers + 1] = row end
   end
   sheets.customers(buyers)
@@ -1874,6 +1949,7 @@ function fillStats()
   sheets.comments(mine)
 end
 
+sheets.fill = fillStats
 ratePop:SetScript("OnHide", function() if stats:IsShown() then fillStats() end end)
 
 local function showPage(i)
@@ -1951,6 +2027,10 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     db.helpers, db.served = db.helpers or {}, db.served or {}
     db.requested, db.custRatings = db.requested or {}, db.custRatings or {}
     db.heardCust, db.notes = db.heardCust or {}, db.notes or {}
+    db.taken = db.taken or { h = {}, c = {} } -- ratings I took back, so others drop them when we meet
+    for _, list in pairs(db.taken) do
+      for name, at in pairs(list) do if time() - at > 60 * 86400 then list[name] = nil end end
+    end
     if not db.metFixed then -- before 1.2.7 any reply put someone on the Rate list, so start that list clean
       for _, list in ipairs({ db.served, db.requested }) do
         for _, job in pairs(list) do

@@ -1,5 +1,16 @@
 # Ear Licker Services - Changelog
 
+## v1.2.8
+
+**Release name:** Ear Licker Services v1.2.8
+
+**Updating from v1.2.5 or older? Close WoW completely and start it again**, or the newest pictures may not show.
+
+### New
+- Take back a rating you gave by accident. On the Ratings/Settings page, click the X next to a name under "People I've rated", then "Sure?". Your stars and comment are removed and the service comes off your count. Mages and warlocks can do the same for their customers.
+- Other players' add-ons drop the rating too, the next time they hear from yours. They need v1.2.8 or newer for that.
+- Scroll the mouse wheel over your ratings to see the older ones.
+
 ## v1.2.7
 
 **Release name:** Ear Licker Services v1.2.7
