@@ -4,8 +4,6 @@
 
 **Release name:** Ear Licker Services v1.2.9
 
-**Updating from v1.2.5 or older? Close WoW completely and start it again**, or the newest pictures may not show.
-
 ### Fixed
 - Clicking a city on the map now always switches to Portal. Before, it stayed on Summon if Summon was already picked. If you'd rather be summoned to a city, click the city first and then Summon.
 - If the window was open when you typed /reload, it now opens again by itself on the same page. The small waiting window also stays closed if you had closed it.
