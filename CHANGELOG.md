@@ -1,5 +1,13 @@
 # Ear Licker Services - Changelog
 
+## v1.3.0
+
+**Release name:** Ear Licker Services v1.3.0
+
+### Fixed
+- Leaving the party no longer takes away the Rate button for your mage or warlock. Anyone you grouped up with stays under Recent services for a day, until you rate or skip them.
+- If you typed /reload while you were with your mage or warlock, the add-on forgot you had met them, so the rating window might not show. It now remembers.
+
 ## v1.2.9
 
 **Release name:** Ear Licker Services v1.2.9

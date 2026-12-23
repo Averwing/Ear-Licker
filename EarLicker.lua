@@ -701,7 +701,7 @@ function checkGroup()
     if not partyHas(pendingJob.name) then
       local job = pendingJob
       pendingJob = nil
-      if db.served[job.name] then db.served[job.name].met = false end -- only counts if jobDone says so below
+      -- they stay on the Rate list either way: only I know whether the service happened
       -- they left without ever being close to me: nothing was done, so nothing to rate
       -- a summon asked for in my own group only counts once it really happened
       if (job.met or not job.seen) and not (job.summon and job.grouped) then jobDone(job.name) end
@@ -712,7 +712,7 @@ function checkGroup()
     if (info.kind == "Mage port" or info.kind == "Warlock summon")
       and not info.done and time() - info.at < 1800 and partyHas(name) then
       pendingJob = { name = name, at = GetTime(), summon = info.kind == "Warlock summon", grouped = info.grouped, city = info.city,
-        met = info.grouped and info.kind ~= "Warlock summon" }
+        met = info.near or info.grouped and info.kind ~= "Warlock summon" }
       lastX = nil
       status:SetText("Grouped with " .. who(name) .. ". You can rate them once you arrive.")
       return
@@ -748,6 +748,7 @@ C_Timer.NewTicker(0.5, function()
     job.seen = true
     if hinst == inst and (hy - y) ^ 2 + (hx - x) ^ 2 <= NEAR ^ 2 then
       job.met = true
+      if db.served[job.name] then db.served[job.name].near = true end -- remembered, in case of a reload
       if job.summon and job.jumped and GetTime() - job.jumped < 15 then done = true end
     end
   end
