@@ -1,5 +1,14 @@
 # Ear Licker Services - Changelog
 
+## v1.1.5
+
+**Release name:** Ear Licker Services v1.1.5
+
+### Changed
+- Warlock summons now start at 2g, because the warlock has to find extra people to help. The levels for a summon are Normal 2g, High 4g and Urgent 6g. Ports, water and food keep their prices.
+- Picking Warlock summon shows a note that explains the higher price.
+- Summon requests under 2g are not sent. The window asks you to raise your offer first.
+
 ## v1.1.4
 
 **Release name:** Ear Licker Services v1.1.4

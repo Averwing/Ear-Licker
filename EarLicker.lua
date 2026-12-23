@@ -20,7 +20,7 @@ local function panel(f, r, g, b, a)
 end
 -- Main window
 local win = CreateFrame("Frame", "EarLickerFrame", UIParent, "BackdropTemplate")
-win:SetSize(624, 672)
+win:SetSize(624, 690)
 win:SetClampedToScreen(true)
 win:SetPoint("CENTER")
 panel(win, 0.055, 0.045, 0.042, 0.97)
@@ -466,15 +466,20 @@ local status = label("", 18, -506)
 status:SetWidth(590)
 
 -- three priority levels; clicking one fills in its price, typing your own clears it
+-- third value: usual price; fifth: price for a summon, where the warlock has to find extra people
 local tiers3 = {
-  { "Normal", "normal priority", 1, "No rush. You're happy to wait a few minutes for whoever is free. A small, fair tip." },
-  { "High", "high priority", 3, "You'd like to be helped soon. A bigger tip so a busy mage or warlock puts you first." },
-  { "Urgent", "urgent request", 5, "You need it right now, such as a group waiting on you. The best offer for the fastest help." },
+  { "Normal", "normal priority", 1, "No rush. You're happy to wait a few minutes for whoever is free. A small, fair tip.", 2 },
+  { "High", "high priority", 3, "You'd like to be helped soon. A bigger tip so a busy mage or warlock puts you first.", 4 },
+  { "Urgent", "urgent request", 5, "You need it right now, such as a group waiting on you. The best offer for the fastest help.", 6 },
 }
 local tierText = label("Hover a level to see what it means.", 18, -556)
 tierText:SetWidth(590)
 tierText:SetTextColor(0.85, 0.78, 0.68)
+local summonNote = label("Summons start at 2g because the warlock has to find extra people to help.", 18, -576)
+summonNote:SetTextColor(1, 0.6, 0.2)
+summonNote:Hide()
 local currentTier
+local function tierPrice(i) return tiers3[i][selected == 4 and 5 or 3] end
 local tierButtons = {}
 local function pickTier(i, silent)
   currentTier = i
@@ -482,18 +487,23 @@ local function pickTier(i, silent)
     if n == i then b:LockHighlight() else b:UnlockHighlight() end
   end
   if i then
-    gold:SetText(tostring(tiers3[i][3]))
+    gold:SetText(tostring(tierPrice(i)))
     silver:SetText("0")
   end
   tierText:SetText(i and tiers3[i][4] or "Pick a level for a ready-made offer, or type your own below.")
   if db and not silent then db.tier = i end
 end
 for i, t in ipairs(tiers3) do
-  tierButtons[i] = button(win, ("%s  %dg"):format(t[1], t[3]), 140, 14 + (i - 1) * 146, -530, function() pickTier(i) end)
+  tierButtons[i] = button(win, ("%s  %dg"):format(t[1], tierPrice(i)), 140, 14 + (i - 1) * 146, -530, function() pickTier(i) end)
   tierButtons[i]:SetScript("OnEnter", function() tierText:SetText(t[4]) end)
   tierButtons[i]:SetScript("OnLeave", function()
     tierText:SetText(currentTier and tiers3[currentTier][4] or "Pick a level for a ready-made offer, or type your own below.")
   end)
+end
+local function refreshTiers() -- after switching service: right prices on the buttons and in the offer
+  for i, b in ipairs(tierButtons) do b:SetText(("%s  %dg"):format(tiers3[i][1], tierPrice(i))) end
+  if currentTier then pickTier(currentTier, true) end
+  summonNote:SetShown(selected == 4)
 end
 label("or type your own offer", 452, -534)
 for _, box in ipairs({ gold, silver }) do
@@ -518,7 +528,7 @@ local function score(name, role) -- role "c": how helpers rated a customer; othe
 end
 
 local rateText = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-rateText:SetPoint("TOPLEFT", 18, -622)
+rateText:SetPoint("TOPLEFT", 18, -640)
 local stars = {}
 local rated, checkGroup
 local function setRate(name)
@@ -548,7 +558,7 @@ local function saveRating(i)
   status:SetText(("Saved %d stars for %s. Their average: %d from %d rating(s)."):format(i, db.rate, math.floor(avg + 0.5), n))
 end
 for i = 1, 5 do
-  stars[i] = button(win, tostring(i), 30, 400 + (i - 1) * 34, -618, function() saveRating(i) end)
+  stars[i] = button(win, tostring(i), 30, 400 + (i - 1) * 34, -636, function() saveRating(i) end)
   stars[i]:Hide()
 end
 
@@ -1205,6 +1215,10 @@ local function search(self)
   if InCombatLockdown() then return end
   self:SetAttribute("macrotext", "")
   if coolLeft() > 0 then return end
+  if selected == 4 and (tonumber(gold:GetText()) or 0) < tiers3[1][5] then
+    status:SetText("Summons start at " .. tiers3[1][5] .. "g. Pick a level or raise your offer.")
+    return
+  end
   if not destName and selected >= 3 then
     status:SetText("Click a place on the map first.")
     return
@@ -1314,7 +1328,7 @@ waitNext:SetPoint("TOPLEFT", 10, -46)
 button(wait, "X", 20, 284, -4, function() waitDismissed = true; wait:Hide() end)
 button(wait, "Open", 70, 10, -66, function() if not win:IsShown() and not InCombatLockdown() then win:Show() end end)
 button(wait, "Stop", 70, 86, -66, function() stopAll("Stopped.") end)
-local waitMain = label("", 18, -648)
+local waitMain = label("", 18, -666)
 C_Timer.NewTicker(0.5, function()
   local lines, short = {}, {}
   for _, class in ipairs({ "MAGE", "WARLOCK" }) do
@@ -1337,6 +1351,7 @@ end
 local kindButtons = {}
 local function choose(i)
   selected = i
+  refreshTiers()
   for n, b in ipairs(kindButtons) do
     if n == i then b:LockHighlight() else b:UnlockHighlight() end
   end
@@ -1399,14 +1414,14 @@ end
 whisperButton = CreateFrame("Button", "EarLickerWhisperButton", win, "SecureActionButtonTemplate")
 style(whisperButton)
 whisperButton:SetSize(160, 22)
-whisperButton:SetPoint("TOPLEFT", 160, -584)
+whisperButton:SetPoint("TOPLEFT", 160, -602)
 whisperButton:SetText("Whisper")
 whisperButton:RegisterForClicks("LeftButtonUp")
 whisperButton:SetAttribute("type", "macro")
 whisperButton:SetAttribute("useOnKeyDown", false)
 whisperButton:SetScript("PreClick", search)
 whisperButton:SetScript("PostClick", function() if started then started = false; paintWhisper() end end)
-button(win, "Stop", 80, 330, -584, function() stopAll("Stopped.") end)
+button(win, "Stop", 80, 330, -602, function() stopAll("Stopped.") end)
 
 -- Minimap button
 local mini = CreateFrame("Button", "EarLickerMinimapButton", Minimap)
