@@ -145,7 +145,7 @@ local function helpers(wanted, test)
   local list, raid = {}, IsInRaid()
   for i = 1, raid and 40 or 4 do
     local unit = (raid and "raid" or "party") .. i
-    if UnitExists(unit) and UnitIsConnected(unit) then
+    if UnitExists(unit) and UnitIsConnected(unit) and not open(UnitIsUnit(unit, "player")) then -- never myself (a raid lists me too)
       local _, class = UnitClass(unit)
       local name, level = open(GetUnitName(unit, true)), open(UnitLevel(unit))
       if open(class) == wanted and name and level and (not test or test(unit, level)) then
@@ -359,6 +359,7 @@ local function amFar(unit, key)
   return true
 end
 local function summoner() -- the warlock to ask, with the place
+  if select(2, UnitClass("player")) == "WARLOCK" then return end -- summons are my own job
   local key, name
   local list = helpers("WARLOCK", function(unit, level)
     if level < 20 then return end -- too low to know the spell
