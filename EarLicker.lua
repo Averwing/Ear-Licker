@@ -552,27 +552,24 @@ local ratePopText = ratePop:CreateFontString(nil, "OVERLAY", "GameFontHighlight"
 ratePopText:SetPoint("TOP", 0, -17)
 for n = 1, 5 do
   button(ratePop, n .. " " .. ns.icon("star_on", 13), 42, 34 + (n - 1) * 52, -50, function()
-    ratePop.thank()
     if ratePop.mode == "customer" then saveCustomer(ratePop.target, ratePop.raw, n)
     else setRate(ratePop.target) saveRating(n) end
     ratePop:Hide()
   end)
 end
-ratePop.skip = button(ratePop, "Skip", 60, 130, -80, function() ratePop:Hide() end)
--- a thank-you goes out with any number of stars, so it never gives the rating away
-ratePop.tick = button(ratePop, "", 136, 60, -80, function() db.noThanks = not db.noThanks or nil; ratePop.paint() end)
-function ratePop.paint()
-  ratePop.tick:SetText(ns.icon(db.noThanks and "check_off" or "check_on", 16) .. " Say thank you")
-end
-function ratePop.job() return (ratePop.mode == "customer" and db.requested or db.served)[ratePop.target] end
-function ratePop.thank()
-  local job = ratePop.job()
-  if db.noThanks or not ratePop.tick:IsShown() or not job or job.thanked then return end
-  if InCombatLockdown() or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()) then return end
+button(ratePop, "Skip", 60, 130, -80, function() ratePop:Hide() end)
+-- once per service, the moment the rating window comes up, so it says nothing about the stars
+function ratePop.thank(name, mode, raw, tries)
+  local job = (mode == "customer" and db.requested or db.served)[name]
+  if not job or job.thanked or time() - job.at > 7200 then return end -- too late to thank someone for yesterday
+  if InCombatLockdown() or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()) then
+    if (tries or 0) < 24 then C_Timer.After(5, function() ratePop.thank(name, mode, raw, (tries or 0) + 1) end) end -- after the fight
+    return
+  end
   job.thanked = true
   local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
   -- must not name the service: the other side's addon would take it for a new request
-  send(ratePop.mode == "customer" and "Thank you, and safe travels! :)" or "Thank you so much for your help! :)", "WHISPER", nil, ratePop.raw or ratePop.target)
+  send(mode == "customer" and "Thank you, and safe travels! :)" or "Thank you so much for your help! :)", "WHISPER", nil, raw or name)
 end
 
 local function showRatePop(name, mode, raw)
@@ -582,12 +579,7 @@ local function showRatePop(name, mode, raw)
   else
     ratePopText:SetText("Thanks for using Ear Licker!\nHow was " .. who(name) .. "'s service?")
   end
-  local job = ratePop.job()
-  local fresh = job and not job.thanked and time() - job.at < 7200 -- too late to thank someone for yesterday
-  ratePop.tick:SetShown(fresh and true or false)
-  ratePop.skip:ClearAllPoints()
-  ratePop.skip:SetPoint("TOPLEFT", fresh and 202 or 130, -80)
-  ratePop.paint()
+  ratePop.thank(name, mode, raw)
   ratePop:Show()
 end
 

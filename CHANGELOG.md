@@ -7,7 +7,7 @@
 **Updating from v1.2.2 or older? Close WoW completely and start it again**, or the dungeon mascots may not show.
 
 ### New
-- Say thank you: when you rate someone after a service, the addon also whispers them a thank you. It goes out with any number of stars, so it never gives your rating away. Untick "Say thank you" in the rating window if you'd rather not.
+- Say thank you: when a service is done and the rating window comes up, the addon whispers a thank you to the other person. Mages and warlocks thank their customers the same way.
 
 ### Changed
 - "Send whisper" now waits up to 4 seconds for the other person's addon to answer. If they have Ear Licker Services too, they get the shorter message.
