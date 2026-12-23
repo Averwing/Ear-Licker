@@ -585,8 +585,8 @@ local pendingJob, lastX, lastY, lastInst
 -- returns their party unit, or nil
 local function partyHas(name)
   local first = name:match("^(%S+)")
-  for i = 1, 4 do
-    local unit = "party" .. i
+  for i = 1, IsInRaid() and 40 or 4 do
+    local unit = (IsInRaid() and "raid" or "party") .. i
     if UnitExists(unit) then
       local n = UnitName(unit)
       if n and not (issecretvalue and issecretvalue(n))

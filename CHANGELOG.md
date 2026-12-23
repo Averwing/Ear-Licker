@@ -5,11 +5,14 @@
 **Release name:** Ear Licker Services v1.2.3
 
 ### New
-- Dungeons: when there's a mage in your group, a small window offers to whisper them for water, food or both as you start. Warriors and rogues are only offered food. It's free by default, and you can add a tip.
-- After the last boss, a window asks where you want to go next, with the city portals your group's mage can open.
-- The rating pop-up follows after the trade, once you arrive in the city, or when you leave the dungeon.
+- Dungeons and raids: when there's a mage in your group, a little mascot welcomes you and offers to ask for water and food. Every dungeon and raid has its own mascot.
+- Tick water, food or both, and your mage gets a single whisper. Warriors and rogues are only offered food.
+- After the last boss, the mascot asks where you want to go next, with the city portals your mage can open. In a dungeon it asks in party chat, so the whole group knows.
+- No costs: asking your own group is always free.
+- In raids with more than one mage, players are shared out between them so nobody gets all the whispers.
+- The rating pop-up follows after the trade, once you arrive in the city, or when you leave.
 - Type /earlicker portal to open the portal window yourself at any time with a mage in your group.
-- New setting: Dungeon pop-ups, to turn the dungeon windows off.
+- New setting: Dungeon pop-ups, to turn these windows off.
 
 ## v1.2.2
 

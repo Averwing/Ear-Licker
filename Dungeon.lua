@@ -1,7 +1,8 @@
 local _, ns = ...
 local core = ns.core -- shared with EarLicker.lua
 
--- In a dungeon with a mage in the group: offer water and food at the start, and a portal after the last boss.
+-- In a dungeon or raid with a mage in the group, a little mascot offers water and food at the start,
+-- and a portal after the last boss. Always free: they are your group.
 -- Any of these names in the boss's name means the dungeon (or that wing) is finished.
 local LAST = {
   "bazzalan", "edwin vancleef", "mutanus", "archmage arugal", "bazil thredd", "aku'mai", "thermaplugg", "bloodmage thalnos",
@@ -11,6 +12,26 @@ local LAST = {
   -- new in World of Warcraft: Forever
   "durgen dirgehammer", "rath'mael", "relic guardian", "shade of the archmage", "min'loth", "overlord mugg", "blazeroar",
   "varrox bleakhoof", "nanaya",
+  -- raids
+  "onyxia", "ragnaros", "nefarian", "ossirian", "c'thun", "kel'thuzad", "wild king", "valdrus blackthorne", "sonya darkhallow",
+}
+local EXACT = { ["hakkar"] = true } -- the Sunken Temple has an Avatar of Hakkar
+-- mascots, in the order they are drawn in Textures/Mascots.tga (8 in a row)
+local ORDER = { "cave", "banner", "ragefire", "wailing", "deadmines", "shadowfang", "blackfathom", "stockade", "gnomeregan", "kraul", "downs", "scarlet", "uldaman", "farrak", "maraudon", "sunken", "depths", "spire", "diremaul", "scholo", "stratholme", "onyxia", "molten", "blackwing", "gurub", "ruins", "ahnqiraj", "naxx", "thanes", "lordaeron", "excavation", "dalaran", "drowned", "krolok", "alcaz", "blackmaw", "shaper", "barrow", "hyjal" }
+local MASCOT = {} -- by the game's number for the place, so it works in every language
+for id, key in pairs({ [389] = "ragefire", [43] = "wailing", [36] = "deadmines", [33] = "shadowfang", [48] = "blackfathom",
+  [34] = "stockade", [90] = "gnomeregan", [47] = "kraul", [129] = "downs", [189] = "scarlet", [1001] = "scarlet", [1004] = "scarlet",
+  [70] = "uldaman", [209] = "farrak", [349] = "maraudon", [109] = "sunken", [230] = "depths", [229] = "spire", [429] = "diremaul",
+  [289] = "scholo", [1007] = "scholo", [329] = "stratholme", [249] = "onyxia", [409] = "molten", [469] = "blackwing",
+  [309] = "gurub", [509] = "ruins", [531] = "ahnqiraj", [533] = "naxx" }) do MASCOT[id] = key end
+local BY_NAME = { -- the new places, and a second way to find the old ones
+  { "ragefire" }, { "wailing" }, { "deadmines" }, { "shadowfang" }, { "blackfathom" }, { "stockade" }, { "gnomeregan" },
+  { "razorfen kraul", "kraul" }, { "razorfen downs", "downs" }, { "scarlet" }, { "uldaman" }, { "zul'farrak", "farrak" },
+  { "maraudon" }, { "sunken" }, { "atal'hakkar", "sunken" }, { "blackrock depths", "depths" }, { "blackrock spire", "spire" },
+  { "dire maul", "diremaul" }, { "scholomance", "scholo" }, { "stratholme" }, { "onyxia" }, { "molten" }, { "blackwing" },
+  { "gurub" }, { "ruins of ahn", "ruins" }, { "ahn'qiraj", "ahnqiraj" }, { "naxxramas", "naxx" }, { "thanes" }, { "lordaeron" },
+  { "excavation" }, { "dalaran" }, { "drowned" }, { "krol'dok", "krolok" }, { "alcaz" }, { "blackmaw" }, { "shaper", "shaper" },
+  { "barrow" }, { "hyjal" },
 }
 -- city, its zone name, mage level needed for the portal
 local CITIES = {
@@ -18,13 +39,12 @@ local CITIES = {
   Horde = { { "Orgrimmar", "Orgrimmar", 40 }, { "Undercity", "Undercity", 40 }, { "Thunder Bluff", "Thunder Bluff", 50 } },
 }
 local NO_MANA = { WARRIOR = true, ROGUE = true, DEATHKNIGHT = true, DEMONHUNTER = true }
-local TIPS = { "", "1g", "3g", "5g" }
 
 local function open(v) if not (issecretvalue and issecretvalue(v)) then return v end end -- nil when the game hides it
 local function DB() return EarLickerDB end
 
 local box = CreateFrame("Frame", "EarLickerDungeonBox", UIParent)
-box:SetSize(372, 170)
+box:SetSize(476, 196)
 box:SetPoint("CENTER", 0, -40)
 ns.nine(box, "panel", 12)
 box:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -35,47 +55,78 @@ box:RegisterForDrag("LeftButton")
 box:SetScript("OnDragStart", box.StartMoving)
 box:SetScript("OnDragStop", box.StopMovingOrSizing)
 box:Hide()
-local text = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-text:SetPoint("TOP", 0, -18)
-text:SetSpacing(4)
-local choices, tip = {}, 1
-for i = 1, 3 do
-  choices[i] = ns.button(box, "", 104, 26, 0, 0, function(self) self.pick() end, "btn", 13)
-end
-local tipButton
-tipButton = ns.button(box, "Tip: none", 104, 24, 20, -130, function()
-  tip = tip % #TIPS + 1
-  tipButton:SetText("Tip: " .. (TIPS[tip] == "" and "none" or TIPS[tip]))
-end)
-local closeButton = ns.button(box, "No thanks", 104, 24, 248, -130, function() box.answered() end)
+local badge = ns.map(box:CreateTexture(nil, "ARTWORK"), "Mascots")
+badge:SetTexCoord(0.75, 1, 0.75, 1)
+badge:SetSize(112, 112)
+badge:SetPoint("TOPLEFT", 14, -34)
+local pet = ns.map(box:CreateTexture(nil, "OVERLAY"), "Mascots")
+pet:SetSize(104, 104)
+pet:SetPoint("CENTER", badge, 0, 4)
+local title = ns.text(box, 19, ns.GOLD)
+title:SetPoint("TOPLEFT", 138, -20)
+title:SetWidth(320)
+title:SetJustifyH("LEFT")
+local text = ns.text(box, 15, ns.CREAM)
+text:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
+text:SetWidth(320)
+text:SetJustifyH("LEFT")
+text:SetSpacing(3)
 
-local function show(mage, title, question, list, answered)
-  local avg, n = core.score(mage.name)
-  local line = mage.name
-  if n > 0 then line = line .. "  " .. ns.icon("star_on", 14):rep(math.floor(avg + 0.5)) end
-  text:SetText("|cffffb84d" .. title .. "|r\n" .. line .. "\n" .. question)
-  local left = (372 - #list * 104 - (#list - 1) * 10) / 2
-  for i, b in ipairs(choices) do
-    local c = list[i]
-    b:SetShown(c ~= nil)
-    if c then
-      b:SetText(c[1])
-      b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", left + (i - 1) * 114, -88)
-      b.pick = function() if c[2]() then answered() box:Hide() end end
+local cities, ticks = {}, {} -- the last page and the first page
+for i = 1, 3 do
+  cities[i] = ns.button(box, "", 102, 28, 138 + (i - 1) * 108, -120, function(self) self.pick() end, "btn", 13)
+end
+local askButton
+local function paintTicks()
+  local any
+  for _, b in ipairs(ticks) do
+    b:SetText(ns.icon(b.on and "check_on" or "check_off", 18) .. " " .. b.name)
+    any = any or (b.on and b:IsShown())
+  end
+  askButton:SetEnabled(any and true or false)
+end
+for i, name in ipairs({ "Water", "Food" }) do
+  ticks[i] = ns.button(box, name, 102, 28, 138, -120, function(self) self.on = not self.on; paintTicks() end, "btn", 14)
+  ticks[i].name = name
+end
+askButton = ns.button(box, "Ask my mage", 150, 26, 138, -156, function() box.ask() end, "btn", 14)
+ns.button(box, "No thanks", 102, 26, 354, -156, function() box.answered() end, "btn", 14)
+
+local place = {} -- name and mascot of the dungeon or raid I'm in
+local function look4place()
+  local name, kind, _, _, _, _, _, id = GetInstanceInfo()
+  name, id = open(name), open(id)
+  if not name or not IsInInstance() then return "cave" end
+  if place.name ~= name then
+    place.name, place.pet = name, MASCOT[id]
+    for _, e in ipairs(BY_NAME) do
+      if place.pet then break end
+      if name:lower():find(e[1], 1, true) then place.pet = e[2] or e[1] end
+    end
+    place.pet = place.pet or (kind == "raid" and "banner" or "cave")
+  end
+  return place.pet, name
+end
+local THE = { "^Deadmines", "^Stockade", "^Drowned", "^Barrow", "^Ruins of", "^Temple of", "^City of", "^Hall of", "^Excavation" }
+local function show(heading, body, answered)
+  local key = look4place()
+  for i, k in ipairs(ORDER) do
+    if k == key then
+      local x, y = (i - 1) % 8 / 8, math.floor((i - 1) / 8) / 8
+      pet:SetTexCoord(x, x + 0.125, y, y + 0.125)
     end
   end
-  tip = 1
-  tipButton:SetText("Tip: none")
+  title:SetText(heading)
+  text:SetText(body)
   box.answered = function() answered() box:Hide() end
   box:Show()
 end
 
--- mages in my group, best rated first
+-- mages in my group, best rated first; in a raid everyone gets one by turn, so nobody gets all the whispers
 local function mages()
-  local list = {}
-  for i = 1, 4 do
-    local unit = "party" .. i
+  local list, raid = {}, IsInRaid()
+  for i = 1, raid and 40 or 4 do
+    local unit = (raid and "raid" or "party") .. i
     if UnitExists(unit) and UnitIsConnected(unit) then
       local _, class = UnitClass(unit)
       local name, level = open(GetUnitName(unit, true)), open(UnitLevel(unit))
@@ -86,27 +137,37 @@ local function mages()
     end
   end
   table.sort(list, function(a, b)
-    local ra, rb = core.score(a.name), core.score(b.name)
-    if ra ~= rb then return ra > rb end
+    if not raid then
+      local ra, rb = core.score(a.name), core.score(b.name)
+      if ra ~= rb then return ra > rb end
+    end
     if a.level ~= b.level then return a.level > b.level end
     return a.name < b.name
   end)
+  if raid and #list > 1 then
+    for _ = 1, (UnitInRaid("player") or 0) % #list do table.insert(list, table.remove(list, 1)) end
+  end
   return list
 end
 
-local function whisper(mage, ask)
+local function say(text, channel, name)
   if InCombatLockdown() or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()) then
-    print("|cffffb84dEar Licker Services:|r the game isn't letting add-ons whisper right now. Try again in a moment.")
+    print("|cffffb84dEar Licker Services:|r the game isn't letting add-ons talk right now. Try again in a moment.")
     return
   end
-  local msg = "Hey, could I get " .. ask .. "? We're in the same group."
-  if TIPS[tip] ~= "" then msg = msg .. " I can tip " .. TIPS[tip] .. "." end
+  local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+  send(text, channel, nil, name)
+  return true
+end
+-- food and water are just for me, so that is a whisper
+local function whisper(mage, ask)
+  local msg = "Hey, could I get " .. ask .. ", please? We're in the same group."
   -- the add-on's name has to stay in: the mage's add-on looks for it to spot a request
   if not DB().users[mage.name] then msg = msg .. " I'm using the Ear Licker Services addon, which also lets you turn these messages off once installed." end
-  local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-  send(msg .. " Thanks :)", "WHISPER", nil, mage.name)
-  core.noteAsked(mage.name, "me")
-  return true
+  if say(msg .. " Thanks :)", "WHISPER", mage.name) then
+    core.noteAsked(mage.name, "me")
+    return true
+  end
 end
 
 -- remember the request, so the rating window can follow
@@ -125,21 +186,38 @@ end
 local function offerDrinks(mage)
   local water = not NO_MANA[select(2, UnitClass("player"))] and core.bestTier(1, mage.level)
   local food = core.bestTier(2, mage.level)
-  local list = {}
-  local function add(label, ask, kind, also)
-    list[#list + 1] = { label, function()
-      if whisper(mage, ask) then note(mage, kind, also) return true end
-    end }
-  end
-  if water then add("Water", ("some level %d water"):format(water), "Water") end
-  if food then add("Food", ("some level %d food"):format(food), "Food") end
-  if water and food then
-    add("Both", water == food and ("some level %d water and food"):format(water)
-      or ("some level %d water and level %d food"):format(water, food), "Water", { "Food" })
-  end
-  if #list == 0 then return end
+  if not (water or food) then return end
   local run = DB().run
-  show(mage, "There's a mage in your group", "Need anything before you start?", list, function() run.asked[mage.name] = true end)
+  local x = 138
+  for i, can in ipairs({ water or false, food or false }) do
+    local b = ticks[i]
+    b.on = can and true or false
+    b:SetShown(b.on)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", x, -120)
+    if b.on then x = x + 108 end
+  end
+  for _, b in ipairs(cities) do b:Hide() end
+  askButton:Show()
+  paintTicks()
+  box.ask = function() -- one whisper for everything that's ticked
+    local w, f = ticks[1].on and water, ticks[2].on and food
+    local ask
+    if w and f then
+      ask = w == f and ("some level %d water and food"):format(w) or ("some level %d water and level %d food"):format(w, f)
+    elseif w then ask = ("some level %d water"):format(w)
+    elseif f then ask = ("some level %d food"):format(f) end
+    if ask and whisper(mage, ask) then
+      note(mage, w and "Water" or "Food", w and f and { "Food" } or nil)
+      box.answered()
+    end
+  end
+  local _, name = look4place()
+  name = (name or ""):gsub("^The ", "the ")
+  for _, start in ipairs(THE) do if name:find(start) then name = "the " .. name break end end
+  local avg, n = core.score(mage.name)
+  show("Welcome to " .. name .. "!", "Your mage is " .. mage.name .. (n > 0 and " " .. ns.icon("star_on", 13):rep(math.floor(avg + 0.5)) or "")
+    .. ".\nWant me to ask for some " .. (water and food and "food or water" or water and "water" or "food") .. "?", function() run.asked[mage.name] = true end)
   return true
 end
 
@@ -148,18 +226,34 @@ local function offerPortal()
   for _, mage in ipairs(mages()) do
     local list = {}
     for _, c in ipairs(CITIES[UnitFactionGroup("player")] or {}) do
-      if mage.level >= c[3] and c[2] ~= outside then
-        list[#list + 1] = { c[1], function()
-          if not whisper(mage, "a portal to " .. c[1]) then return end
-          DB().run = DB().run or { at = time(), asked = {} }
-          note(mage, "Mage port", nil, c[2])
-          core.checkGroup()
-          return true
-        end }
-      end
+      if mage.level >= c[3] and c[2] ~= outside then list[#list + 1] = c end
     end
     if #list > 0 then
-      show(mage, "Where to next?", "They can open a portal for you.", list, function() if DB().run then DB().run.portal = true end end)
+      for i, b in ipairs(cities) do
+        local c = list[i]
+        b:SetShown(c ~= nil)
+        if c then
+          b:SetText(c[1])
+          b.pick = function() -- a portal is for the whole group, so ask where everyone can see it; a raid is too big for that
+            local ask, sent = "could you open a portal to " .. c[1] .. ", please?", nil
+            if IsInRaid() then
+              sent = say("Thanks for the run! " .. ask:gsub("^%l", string.upper) .. " :)", "WHISPER", mage.name)
+            else
+              local instance = LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
+              sent = say("Thanks for the run! " .. mage.name:match("^[^%s%-]+") .. ", " .. ask .. " :)", instance and "INSTANCE_CHAT" or "PARTY")
+            end
+            if not sent then return end
+            DB().run = DB().run or { at = time(), asked = {} }
+            note(mage, "Mage port", nil, c[2])
+            core.checkGroup()
+            box.answered()
+          end
+        end
+      end
+      for _, b in ipairs(ticks) do b:Hide() end
+      askButton:Hide()
+      show("Congratulations!", "I hope you had a fun time. Would you like to ask your mage for a destination?",
+        function() if DB().run then DB().run.portal = true end end)
       return true
     end
   end
@@ -170,6 +264,7 @@ local function isLast(name)
   name = open(name)
   if type(name) ~= "string" then return end
   name = name:lower()
+  if EXACT[name] then return true end
   for _, boss in ipairs(LAST) do
     if name:find(boss, 1, true) then return true end
   end
@@ -177,7 +272,7 @@ end
 
 local function inDungeon()
   local inside, kind = IsInInstance()
-  return inside and kind == "party", inside
+  return inside and (kind == "party" or kind == "raid"), inside
 end
 
 local function finish()
@@ -229,7 +324,7 @@ local function look()
       if UnitExists(unit) and open(UnitIsDead(unit)) and not open(UnitIsPlayer(unit)) and isLast((UnitName(unit))) then finish() break end
     end
   end
-  if db.noDungeon or select(2, UnitClass("player")) == "MAGE" or not IsInGroup() or IsInRaid() then
+  if db.noDungeon or select(2, UnitClass("player")) == "MAGE" or not IsInGroup() then
     if shownFor then box:Hide() shownFor = nil end
     return
   end
