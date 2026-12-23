@@ -9,6 +9,7 @@
 ### Fixed
 - Clicking a city on the map now always switches to Portal. Before, it stayed on Summon if Summon was already picked. If you'd rather be summoned to a city, click the city first and then Summon.
 - If the window was open when you typed /reload, it now opens again by itself on the same page. The small waiting window also stays closed if you had closed it.
+- If you were choosing between Send whisper and Skip when you typed /reload, that person now comes back, so you don't have to search again.
 
 ## v1.2.8
 

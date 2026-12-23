@@ -1328,7 +1328,7 @@ local function offerNext(lane)
   askStatus(name) -- ask for their current status before you decide
   ping(name)
   status:SetText("Choose Send whisper or Skip.")
-  cardName, cardLane = name, lane
+  cardName, cardLane, lane.card = name, lane, person
   showCard(name, person.level, kinds[lane.service] .. (lane.offer ~= "" and (" for " .. lane.offer) or ""), function()
     if InCombatLockdown() then
       status:SetText("Can't send during combat. Try again after.")
@@ -1637,16 +1637,20 @@ end
 function ns.saveTimers()
   local now, t = GetTime(), { at = time(), me = UnitName("player"), ready = {}, asked = {}, lanes = {} }
   for key, at in pairs(readyAt) do
-    local left = whispered[key] and at - now or math.min(at - now, 10) -- nothing sent yet: only a short wait
+    local left = at - now
+    -- nothing sent and nobody on screen: only a short wait
+    if not whispered[key] and not (cardLane and cardLane.key == key) then left = math.min(left, 10) end
     if left > 0 then t.ready[key] = { at = t.at + left, sent = whispered[key] } end
   end
   for name in pairs(asked) do
     if timesAsked(name) > 0 then t.asked[name] = asked[name] end
   end
   for class, lane in pairs(lanes) do
-    if lane.service and lane.nextAt then
+    local onCard = cardLane == lane
+    if lane.service and (lane.nextAt or onCard or lane.ticker) then
+      if onCard then table.insert(lane.queue, 1, lane.card) end -- the person on screen comes back first
       t.lanes[class] = { service = lane.service, dest = lane.dest, offer = lane.offer, key = lane.key, last = lane.last,
-        asked = lane.asked, queue = lane.queue, at = t.at + lane.nextAt - now }
+        asked = lane.asked, queue = lane.queue, at = t.at + (lane.nextAt and lane.nextAt - now or 0), choosing = not lane.nextAt or nil }
       t.selected, t.dest, t.zone = selected, destName, destZone
     end
   end
@@ -1677,10 +1681,12 @@ function ns.loadTimers()
       local lane = lanes[class]
       for _, k in ipairs({ "service", "dest", "offer", "key", "last", "asked", "queue" }) do lane[k] = saved[k] end
       for name in pairs(lane.asked) do tried[name] = true end
-      left = math.max(left, 5)
-      lane.nextAt = now + left
+      left = saved.choosing and 2 or math.max(left, 5) -- choosing: their card was open, so show it again
       lane.ticker = C_Timer.NewTimer(left, function() offerNext(lane) end)
-      status:SetText("Whispered " .. who(lane.last) .. ". Next person shows when the timer runs out, unless they reply.")
+      if not saved.choosing then
+        lane.nextAt = now + left
+        status:SetText("Whispered " .. who(lane.last) .. ". Next person shows when the timer runs out, unless they reply.")
+      end
     end
   end
 end
