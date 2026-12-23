@@ -93,7 +93,7 @@ local function paintTicks()
   local any
   for _, b in ipairs(ticks) do
     b:SetText(ns.icon(b.on and "check_on" or "check_off", 18) .. " " .. b.name)
-    any = any or (b.on and b:IsShown())
+    any = any or b.on
   end
   askButton:SetEnabled(any and true or false)
 end
@@ -210,7 +210,7 @@ local function offerDrinks(mage)
   for i, can in ipairs({ water or false, food or false }) do
     local b = ticks[i]
     b.on = can and true or false
-    b:SetShown(b.on)
+    b:SetShown(water and food and true or false) -- with only one thing to ask for, the Ask button is enough
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", x, -146)
     if b.on then x = x + 108 end
