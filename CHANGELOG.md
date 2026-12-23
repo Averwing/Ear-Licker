@@ -4,6 +4,8 @@
 
 **Release name:** Ear Licker Services v1.2.4
 
+**Updating from v1.2.2 or older? Close WoW completely and start it again**, or the dungeon mascots may not show.
+
 ### Changed
 - The dungeon mascot now checks your bags. If you already have enough mage food and water, it won't ask. If you only have one of them, it only offers the other. Fewer than 5, or food and water that is too low for your level, doesn't count.
 - Mages are never asked about food, water or portals, and warlocks are never asked about summons, since they can do those themselves. In a raid, the add-on can no longer pick you as the one to ask.
