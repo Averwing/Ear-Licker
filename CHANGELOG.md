@@ -8,6 +8,7 @@
 
 ### New
 - A new tracker for finding your mage: a compass with an arrow that turns smoothly and goes from orange to gold to green as you get closer. It shows how many yards are left, about how long it takes, and a bar that fills up on the way.
+- A golden halo floats above your mage's head once you're close, so you can spot them in a crowd. It needs the names above friendly players, so if you have those turned off, the addon turns them on for the last 60 yards and puts your settings back afterwards.
 - If more than one mage you asked is in your group, click a name under the compass to follow them instead.
 - Say thank you: when a service is done and the rating window comes up, the addon whispers a thank you to the other person. Mages and warlocks thank their customers the same way.
 
