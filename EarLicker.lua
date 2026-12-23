@@ -128,15 +128,36 @@ function paintDots()
   end
 end
 
+-- where I am: an arrow that turns with me, a pulsing ring and a sign, above every other marker
 local you = CreateFrame("Frame", nil, map)
 you:SetSize(20, 20)
-you:SetFrameLevel(map:GetFrameLevel() + 5)
-local arrow = you:CreateTexture(nil, "OVERLAY")
-arrow:SetTexture("Interface\\Minimap\\MinimapArrow")
-arrow:SetAllPoints()
-local youText = ns.text(you, 13, ns.CREAM, false, "OUTLINE")
-youText:SetPoint("TOP", you, "BOTTOM")
-youText:SetText("You")
+you:SetFrameLevel(map:GetFrameLevel() + 12)
+do
+  local ring = ns.put(you, "mk_sel", "BACKGROUND", 40)
+  ring:SetPoint("CENTER")
+  ring:SetVertexColor(0.05, 0.75, 0.85)
+  local arrow = ns.map(you:CreateTexture(nil, "OVERLAY"), "Arrow")
+  arrow:SetSize(50, 50)
+  arrow:SetPoint("CENTER")
+  arrow:SetVertexColor(0.35, 0.95, 1)
+  local sign = CreateFrame("Frame", nil, you)
+  sign:SetSize(104, 23)
+  ns.nine(sign, "btn", 8)
+  local signText = ns.text(sign, 13, ns.CREAM)
+  signText:SetPoint("CENTER")
+  signText:SetText("You are here")
+  function you.sign(below) -- under the arrow when there's no room above it
+    sign:ClearAllPoints()
+    if below then sign:SetPoint("TOP", you, "CENTER", 0, -21) else sign:SetPoint("BOTTOM", you, "CENTER", 0, 21) end
+  end
+  you:SetScript("OnUpdate", function()
+    local facing = GetPlayerFacing()
+    if facing and not (issecretvalue and issecretvalue(facing)) then arrow:SetRotation(facing) end
+    local pulse = math.sin(GetTime() * 4)
+    ring:SetSize(42 + 6 * pulse, 42 + 6 * pulse)
+    ring:SetAlpha(0.85 + 0.15 * pulse)
+  end)
+end
 
 -- keeps markers the same size at every zoom level
 local function place(frame, x, y)
@@ -154,10 +175,19 @@ local function layout()
   for _, d in ipairs(dots) do
     if d.place then place(d, d.x, d.y) end
   end
-  local pos = C_Map.GetPlayerMapPosition(mapID, "player")
-  you:SetShown(pos ~= nil)
-  if pos then place(you, pos:GetXY()) end
+  you.move()
 end
+function you.move()
+  local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+  local x, y
+  if pos then x, y = pos:GetXY() end
+  if issecretvalue and issecretvalue(x) then x = nil end
+  you:SetShown(x ~= nil)
+  if not x then return end
+  place(you, x, y)
+  you.sign((y * map:GetHeight() - panY) * zoom < 50)
+end
+C_Timer.NewTicker(0.25, function() if view:IsShown() and win:IsShown() then you.move() end end) -- follows me as I walk
 
 local function dress(d, size, key)
   d:SetSize(size, size)
@@ -419,6 +449,17 @@ local function openWorld()
   end
   local start = onContinent and info.mapID or (list[1] and list[1].mapID)
   if start then showMap(start) end
+end
+do
+  local find = ns.button(view, "Find me", 84, 34, 292, -7, function()
+    openWorld() -- back to my own continent
+    if not you:IsShown() then return end
+    local x, y = C_Map.GetPlayerMapPosition(mapID, "player"):GetXY()
+    zoom = 2
+    panX, panY = x * map:GetWidth() - view:GetWidth() / zoom / 2, y * map:GetHeight() - view:GetHeight() / zoom / 2
+    layout()
+  end, "lite", 14)
+  find:SetFrameLevel(map:GetFrameLevel() + 20)
 end
 
 label(16, ns.BROWN, 564, -341):SetText("Your own offer")

@@ -1,5 +1,15 @@
 # Ear Licker Services - Changelog
 
+## v1.2.7
+
+**Release name:** Ear Licker Services v1.2.7
+
+**Updating from v1.2.5 or older? Close WoW completely and start it again**, or the newest pictures may not show.
+
+### New
+- It's much easier to see where you are on the map. A bright arrow turns the way you're facing, with a pulsing ring and a "You are here" sign that stays on top of the other markers. It moves along as you walk.
+- "Find me" button on the map: jumps to your continent and zooms in on you.
+
 ## v1.2.6
 
 **Release name:** Ear Licker Services v1.2.6
