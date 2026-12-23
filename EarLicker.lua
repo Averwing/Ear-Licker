@@ -523,6 +523,8 @@ local stars = {}
 local rated, checkGroup
 local function setRate(name)
   db.rate = name and who(name)
+  local job = db.rate and db.served[db.rate]
+  if job then db.rateKind, db.counted = job.kind, job.counted or false end
   local mine = db.rate and db.ratings[db.rate]
   rateText:SetText(db.rate and ("Stars for " .. db.rate .. ":") or "")
   for i, b in ipairs(stars) do
@@ -538,6 +540,7 @@ local function saveRating(i)
   if db.rateKind and not db.counted then
     table.insert(db.history, 1, { name = db.rate, kind = db.rateKind, when = time() })
     db.counted = true
+    if db.served[db.rate] then db.served[db.rate].counted = true end
   end
   setRate(db.rate)
   if rated then rated(db.rate) end
@@ -568,7 +571,8 @@ local ratePopText = ratePop:CreateFontString(nil, "OVERLAY", "GameFontHighlight"
 ratePopText:SetPoint("TOP", 0, -14)
 for n = 1, 5 do
   button(ratePop, tostring(n), 40, 28 + (n - 1) * 50, -44, function()
-    if ratePop.mode == "customer" then saveCustomer(ratePop.target, ratePop.raw, n) else saveRating(n) end
+    if ratePop.mode == "customer" then saveCustomer(ratePop.target, ratePop.raw, n)
+    else setRate(ratePop.target) saveRating(n) end
     ratePop:Hide()
   end)
 end
@@ -667,9 +671,10 @@ trade:SetScript("OnEvent", function(_, event, mine, theirs)
   elseif event == "TRADE_ACCEPT_UPDATE" then
     if mine == 1 and theirs == 1 then tradeOK = true end
   elseif tradeOK and tradeWith then
-    if db.rateKind == "Water" or db.rateKind == "Food" then
+    do
       for name, at in pairs(db.helpers) do
-        if time() - at < 1800 and (name == tradeWith or name:find(tradeWith .. " ", 1, true) == 1) then
+        local job = db.served[name]
+        if job and (job.kind == "Water" or job.kind == "Food") and time() - at < 1800 and (name == tradeWith or name:find(tradeWith .. " ", 1, true) == 1) then
           jobDone(name)
           break
         end
@@ -1011,7 +1016,7 @@ local onSend, onSkip
 button(popup, "Send whisper", 120, 20, -176, function() onSend() end)
 button(popup, "Skip", 90, 190, -176, function() onSkip() end)
 
-local function showCard(name, level, send, skip)
+local function showCard(name, level, what, send, skip)
   onSend, onSkip = send, skip
   local avg, n = score(name)
   local lines = { ("%s (level %d)"):format(who(name), level) }
@@ -1023,39 +1028,48 @@ local function showCard(name, level, send, skip)
     local mine = db.ratings[who(name)]
     if mine then lines[#lines + 1] = "You: " .. mine.stars .. " stars" end
   end
+  table.insert(lines, 1, "|cffff7a1f" .. what .. "|r")
   for _, line in ipairs(commentsFor("h", name)) do lines[#lines + 1] = line end
   popupText:SetText(table.concat(lines, "\n"))
   popup:Show()
 end
 
--- Whispering: one person at a time, a new one every 90 seconds
+-- Whispering: one person at a time, a new one every 2 minutes.
+-- Mages and warlocks each have their own lane, so a summon can be asked for while waiting on water
 local kinds = { "Water", "Food", "Mage port", "Warlock summon" }
 local tiers = { 1, 5, 15, 25, 35, 45, 55 } -- level needed to use each conjured rank
-local queue, tried, ticker = {}, {}, nil
+local tried = {}
+-- service, dest and offer are fixed when you click Whisper
+local lanes = { MAGE = { queue = {}, asked = {} }, WARLOCK = { queue = {}, asked = {} } }
+local function laneFor(i) return lanes[services[i].class] end
 
 -- mage level needed to conjure each rank in tiers
 local learned = { Water = { 4, 10, 20, 30, 40, 50, 60 }, Food = { 6, 12, 22, 32, 42, 52, 60 } }
-local function bestTier(mageLevel)
-  local need = learned[services[selected].name]
+local function bestTier(service, mageLevel)
+  local need = learned[services[service].name]
   for i = #tiers, 1, -1 do
     if tiers[i] <= UnitLevel("player") and need[i] <= mageLevel then return tiers[i] end
   end
 end
 
-local function message(tier, name)
-  local s = services[selected]
-  local ask
-  if selected <= 2 then
-    ask = ("could I buy some level %d %s?"):format(tier, s.name:lower())
-  else
-    ask = s.ask:format(destName)
-  end
-  local text = "Hey, " .. ask .. " I'm in " .. GetRealZoneText()
+local function offerText()
   local g, sv = tonumber(gold:GetText()) or 0, tonumber(silver:GetText()) or 0
   local tip = {}
   if g > 0 then tip[#tip + 1] = g .. "g" end
   if sv > 0 then tip[#tip + 1] = sv .. "s" end
-  if #tip > 0 then text = text .. " and can pay " .. table.concat(tip, " ") end
+  return table.concat(tip, " ")
+end
+
+local function message(lane, tier, name)
+  local s = services[lane.service]
+  local ask
+  if lane.service <= 2 then
+    ask = ("could I buy some level %d %s?"):format(tier, s.name:lower())
+  else
+    ask = s.ask:format(lane.dest)
+  end
+  local text = "Hey, " .. ask .. " I'm in " .. GetRealZoneText()
+  if lane.offer ~= "" then text = text .. " and can pay " .. lane.offer end
   text = text .. "."
   -- keep the addon's name in here: the other side's addon looks for it to spot a request
   if not db.users[who(name)] then text = text .. " I'm using the Ear Licker Services addon, which also lets you turn these messages off." end
@@ -1085,97 +1099,122 @@ local function restoreWho()
   end)
 end
 
-local nextAt, waitDismissed
-local function stop(why)
-  if ticker then ticker:Cancel(); ticker = nil end
-  queue = {}
-  nextAt = nil
+local waitDismissed, pendingLane, cardName, cardLane
+local function hideCard()
+  cardName, cardLane = nil, nil
   popup:Hide()
-  if pending then restoreWho() end -- also cancel an unanswered search
+end
+local function stop(lane, why)
+  if lane.ticker then lane.ticker:Cancel(); lane.ticker = nil end
+  lane.queue, lane.nextAt, lane.service = {}, nil, nil
+  if cardLane == lane then hideCard() end
+  if pending and pendingLane == lane then restoreWho() end -- also cancel an unanswered search
   if why then status:SetText(why) end
 end
+local function stopAll(why)
+  for _, lane in pairs(lanes) do stop(lane) end
+  status:SetText(why)
+end
 
-local cardName
-local function offerNext()
+local function offerNext(lane)
+  if popup:IsShown() and cardLane ~= lane then -- the other request is on screen; try again shortly
+    lane.nextAt = nil
+    lane.ticker = C_Timer.NewTimer(3, function() offerNext(lane) end)
+    return
+  end
+  local queue = lane.queue
   local person = table.remove(queue, 1)
   while person and (timesAsked(person.name) >= LIMIT or blockedReason(person.name)) do
     if db.off[who(person.name)] then askStatus(person.name) end -- they may be back
     person = table.remove(queue, 1)
   end
+  lane.nextAt = nil
   if not person then
-    stop("No one left to try. Click Whisper to search again.")
+    stop(lane, "No one left to try for " .. kinds[lane.service]:lower() .. ". Click Whisper to search again.")
     return
   end
   local name = person.name
   askStatus(name) -- ask for their current status before you decide
   ping(name)
   status:SetText("Choose Send whisper or Skip.")
-  cardName = name
-  showCard(name, person.level, function()
+  cardName, cardLane = name, lane
+  showCard(name, person.level, kinds[lane.service] .. (lane.offer ~= "" and (" for " .. lane.offer) or ""), function()
     if InCombatLockdown() then
       status:SetText("Can't send during combat. Try again after.")
       return
     end
     if timesAsked(name) >= LIMIT then
-      offerNext()
+      offerNext(lane)
       status:SetText(who(name) .. " was just whispered. Skipped for 10 minutes.")
       return
     end
     local why = blockedReason(name)
     if why then
-      offerNext()
+      offerNext(lane)
       status:SetText(who(name) .. " " .. why .. ". Skipped.")
       return
     end
-    cardName = nil
-    popup:Hide()
+    hideCard()
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    send(message(person.tier, name), "WHISPER", nil, name)
+    send(message(lane, person.tier, name), "WHISPER", nil, name)
     noteAsked(name, "me")
-    db.helpers[who(name)] = selected <= 3 and time() or nil
-    db.served[who(name)] = { at = time(), kind = kinds[selected] }
+    db.helpers[who(name)] = lane.service <= 3 and time() or nil
+    db.served[who(name)] = { at = time(), kind = kinds[lane.service] }
     tellPeers(name)
-    tried[name], db.last = true, name
-    db.rateKind, db.counted = kinds[selected], false
+    tried[name], lane.asked[name], lane.last, db.last = true, true, name, name
     db.jobDone = nil
     setRate(nil) -- no stars until the job is done
     status:SetText("Whispered " .. who(name) .. ". Next person shows in 2 minutes unless they reply.")
-    nextAt, waitDismissed = GetTime() + 120, false
-    ticker = C_Timer.NewTimer(120, offerNext)
+    lane.nextAt, waitDismissed = GetTime() + 120, false
+    if lane.ticker then lane.ticker:Cancel() end
+    lane.ticker = C_Timer.NewTimer(120, function() offerNext(lane) end)
   end, function()
     tried[name] = true
-    offerNext()
+    offerNext(lane)
   end)
 end
 
-function clearRows() -- a new choice cancels the old request
-  stop(db and db.last and ("Last whispered: " .. db.last) or "")
+function clearRows() -- a new choice cancels only the request it replaces
+  for _, lane in pairs(lanes) do
+    if lane.service and ((lane.service >= 3 and lane.dest ~= destName)
+      or (laneFor(selected) == lane and lane.service ~= selected)) then stop(lane) end
+  end
+  status:SetText(db and db.last and ("Last whispered: " .. db.last) or "")
 end
 
 -- /who search
 
 local whisperButton
-local function cooldown(left)
-  if InCombatLockdown() then -- secure buttons can't be changed in combat
-    C_Timer.After(1, function() cooldown(left - 1) end)
-    return
-  end
+-- mages share one timer; warlocks have one for each destination
+local readyAt = {}
+local function coolKey() return selected == 4 and "WARLOCK " .. (destName or "") or "MAGE" end
+local function coolLeft() -- the game also needs a few seconds between any two searches
+  return math.ceil(math.max(readyAt[coolKey()] or 0, lastSearch > 0 and lastSearch + 6 or 0) - GetTime())
+end
+local function paintWhisper()
+  if not db or InCombatLockdown() then return end -- secure buttons can't be changed in combat
+  local left = coolLeft()
   whisperButton:SetEnabled(left <= 0)
   whisperButton:SetText(left > 0 and ("Whisper (" .. left .. "s)") or "Whisper")
-  if left > 0 then C_Timer.After(1, function() cooldown(left - 1) end) end
 end
+C_Timer.NewTicker(0.2, paintWhisper)
 
 local started
 local function search(self)
   started = false
   if InCombatLockdown() then return end
   self:SetAttribute("macrotext", "")
+  if coolLeft() > 0 then return end
   if not destName and selected >= 3 then
     status:SetText("Click a place on the map first.")
     return
   end
-  stop()
+  local lane = laneFor(selected)
+  stop(lane)
+  lane.service, lane.dest, lane.offer = selected, destName, offerText()
+  pendingLane = lane
   lastSearch, started = GetTime(), true
+  readyAt[coolKey()] = GetTime() + 120
   gold:ClearFocus()
   silver:ClearFocus()
   -- only a summon looks in the chosen zone; water, food and ports need someone near you
@@ -1195,62 +1234,66 @@ local function search(self)
   self:SetAttribute("macrotext", "/who " .. query)
   C_Timer.After(5, function()
     if pending == mine then
-      restoreWho()
-      status:SetText("No reply from the server. Try again.")
+      stop(lane, "No reply from the server. Try again.")
     end
   end)
 end
 
 local function showResults()
   restoreWho()
-  if searchService ~= selected then return end
-  local wanted, me = services[selected].class, UnitName("player")
-  queue = {}
+  local lane, service = pendingLane, searchService
+  if lane.service ~= service then return end
+  local wanted, me = services[service].class, UnitName("player")
+  local queue = {}
+  lane.queue = queue
   for i = 1, C_FriendList.GetNumWhoResults() do
     local info = C_FriendList.GetWhoInfo(i)
     if info and info.filename == wanted and info.area == searchZone and Ambiguate(info.fullName, "short") ~= me
       and info.fullName ~= db.last and not tried[info.fullName] then
-      local tier = selected <= 2 and bestTier(info.level)
-      local minLevel = (selected == 4 and 21) or (selected == 3 and 40) or 1
-      if info.level >= minLevel and (selected > 2 or tier) then
+      local tier = service <= 2 and bestTier(service, info.level)
+      local minLevel = (service == 4 and 21) or (service == 3 and 40) or 1
+      if info.level >= minLevel and (service > 2 or tier) then
         queue[#queue + 1] = { name = info.fullName, level = info.level, tier = tier }
       end
     end
   end
   table.sort(queue, function(a, b) -- my water/food rank first, then best rated
-    if selected <= 2 and a.tier ~= b.tier then return a.tier > b.tier end
+    if service <= 2 and a.tier ~= b.tier then return a.tier > b.tier end
     local ra, rb = score(a.name), score(b.name)
     if ra ~= rb then return ra > rb end
     return a.level > b.level
   end)
   if #queue == 0 then
-    status:SetText("Nobody new found in " .. searchZone .. ".")
+    stop(lane, "Nobody new found in " .. searchZone .. ".")
     return
   end
-  offerNext()
+  offerNext(lane)
 end
 
 function onDeclined(from)
-  if not (db.last and who(db.last) == from) or popup:IsShown() then return end
-  if ticker then ticker:Cancel() ticker = nil end
-  nextAt = nil
-  offerNext()
-  if popup:IsShown() then status:SetText(from .. " declined. Here is the next person.") end
+  for _, lane in pairs(lanes) do
+    if lane.nextAt and lane.last and who(lane.last) == from then
+      lane.ticker:Cancel()
+      offerNext(lane)
+      if cardLane == lane then status:SetText(from .. " declined. Here is the next person.") end
+    end
+  end
 end
 
 function recheckCard()
   local why = cardName and popup:IsShown() and blockedReason(cardName)
   if why then
-    local n = cardName
-    popup:Hide()
-    offerNext()
+    local n, lane = cardName, cardLane
+    hideCard()
+    offerNext(lane)
     status:SetText(who(n) .. " " .. why .. ". Skipped.")
   end
 end
 
 -- small window that stays up between whispers while the main window is closed
+do -- kept in its own block: Lua allows 200 locals per file
 local wait = CreateFrame("Frame", "EarLickerWaitBox", UIParent, "BackdropTemplate")
-wait:SetSize(250, 92)
+wait:SetSize(310, 92)
 wait:SetPoint("BOTTOM", 0, 220)
 panel(wait, 0.055, 0.045, 0.042, 0.95)
 wait:SetFrameStrata("HIGH")
@@ -1268,16 +1311,28 @@ local waitLast = wait:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 waitLast:SetPoint("TOPLEFT", 10, -28)
 local waitNext = wait:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 waitNext:SetPoint("TOPLEFT", 10, -46)
-button(wait, "X", 20, 224, -4, function() waitDismissed = true; wait:Hide() end)
+button(wait, "X", 20, 284, -4, function() waitDismissed = true; wait:Hide() end)
 button(wait, "Open", 70, 10, -66, function() if not win:IsShown() and not InCombatLockdown() then win:Show() end end)
-button(wait, "Stop", 70, 86, -66, function() stop("Stopped.") end)
+button(wait, "Stop", 70, 86, -66, function() stopAll("Stopped.") end)
+local waitMain = label("", 18, -648)
 C_Timer.NewTicker(0.5, function()
-  local left = nextAt and (nextAt - GetTime())
-  if not left or left <= 0 or waitDismissed or win:IsShown() then wait:Hide() return end
-  waitLast:SetText("Last: " .. (db.last and who(db.last) or "?"))
-  waitNext:SetText(("Next person in %d:%02d"):format(math.floor(left / 60), math.floor(left % 60)))
+  local lines, short = {}, {}
+  for _, class in ipairs({ "MAGE", "WARLOCK" }) do
+    local lane = lanes[class]
+    local left = lane.nextAt and lane.nextAt - GetTime()
+    if left and left > 0 then
+      local clock = ("%d:%02d"):format(math.floor(left / 60), math.floor(left % 60))
+      lines[#lines + 1] = kinds[lane.service] .. ": " .. who(lane.last) .. ", next in " .. clock
+      short[#short + 1] = kinds[lane.service] .. " " .. clock
+    end
+  end
+  waitMain:SetText(#short > 0 and ("Waiting: " .. table.concat(short, ", ")) or "")
+  if #lines == 0 or waitDismissed or win:IsShown() then wait:Hide() return end
+  waitLast:SetText(lines[1])
+  waitNext:SetText(lines[2] or "")
   wait:Show()
 end)
+end
 
 local kindButtons = {}
 local function choose(i)
@@ -1296,6 +1351,7 @@ portButton, summonButton = kindButtons[3], kindButtons[4]
 kindButtons[1]:LockHighlight()
 
 -- Sleeping Bag quest chain: pick a step and ask a warlock for a summon there
+do -- kept in its own block: Lua allows 200 locals per file
 local picker = CreateFrame("Frame", nil, win, "BackdropTemplate")
 picker:SetPoint("TOPLEFT", 12, -40)
 picker:SetSize(600, 400)
@@ -1338,6 +1394,7 @@ picker:SetScript("OnShow", function() -- built on first open, when your faction 
   button(picker, "Back to map", 140, 18, -92 - n * 38, function() picker:Hide() end)
 end)
 button(win, "Sleeping Bag", 130, 482, -444, function() picker:SetShown(not picker:IsShown()) end)
+end
 
 whisperButton = CreateFrame("Button", "EarLickerWhisperButton", win, "SecureActionButtonTemplate")
 style(whisperButton)
@@ -1348,8 +1405,8 @@ whisperButton:RegisterForClicks("LeftButtonUp")
 whisperButton:SetAttribute("type", "macro")
 whisperButton:SetAttribute("useOnKeyDown", false)
 whisperButton:SetScript("PreClick", search)
-whisperButton:SetScript("PostClick", function() if started then started = false; cooldown(120) end end)
-button(win, "Stop", 80, 330, -584, function() stop("Stopped.") end)
+whisperButton:SetScript("PostClick", function() if started then started = false; paintWhisper() end end)
+button(win, "Stop", 80, 330, -584, function() stopAll("Stopped.") end)
 
 -- Minimap button
 local mini = CreateFrame("Button", "EarLickerMinimapButton", Minimap)
@@ -1550,6 +1607,7 @@ for i, info in ipairs({ { "Map", "INV_Misc_Map_01" }, { "Status", "INV_Misc_Note
   pages[i] = b
 end
 
+do -- kept in its own block: Lua allows 200 locals per file
 local ver = CreateFrame("Frame", nil, win)
 ver:SetAllPoints()
 ver:SetFrameLevel(win:GetFrameLevel() + 60)
@@ -1557,6 +1615,7 @@ local verText = ver:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 verText:SetPoint("BOTTOMRIGHT", -16, 14)
 local getMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 verText:SetText("v" .. (getMeta and getMeta("EarLicker", "Version") or "?"))
+end
 
 local function toggle()
   if InCombatLockdown() then print("Ear Licker Services: can't open or close during combat.") return end
@@ -1597,6 +1656,7 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     db.notes.h, db.notes.c = db.notes.h or {}, db.notes.c or {}
     db.fromHelpers, db.lowRatings, db.replies = nil, nil, nil -- removed in 1.0.9
     if db.optOut then db.outOfService, db.optOut = true, nil end -- the two switches became one in 1.1.2
+    if db.rate and db.served[db.rate] and db.served[db.rate].counted == nil then db.served[db.rate].counted = db.counted end
     setRate(db.jobDone and db.rate or nil)
     db.angle = db.angle or 200
     setDest(nil)
@@ -1625,17 +1685,21 @@ win:SetScript("OnEvent", function(_, event, name, sender)
       db.requested[Ambiguate(sender, "none")] = { at = time(), raw = sender }
       if not db.outOfService then showRequest(Ambiguate(sender, "none"), sender) end
     end
-    if not ticker then return end
-    for who in pairs(tried) do
-      if Ambiguate(who, "none") == Ambiguate(sender, "none") then
-        stop(Ambiguate(who, "short") .. " replied. Stopped whispering.")
-        break
+    for _, lane in pairs(lanes) do
+      for who in pairs(lane.asked) do
+        if lane.ticker and Ambiguate(who, "none") == Ambiguate(sender, "none") then
+          stop(lane, Ambiguate(who, "short") .. " replied. Stopped whispering for " .. kinds[lane.service]:lower() .. ".")
+          break
+        end
       end
     end
   elseif event == "GROUP_ROSTER_UPDATE" then
-    if ticker then
-      for who in pairs(tried) do
-        if UnitInParty(Ambiguate(who, "none")) then stop("You're grouped. Stopped whispering.") break end
+    for _, lane in pairs(lanes) do
+      for who in pairs(lane.asked) do
+        if lane.ticker and UnitInParty(Ambiguate(who, "none")) then
+          stop(lane, "You're grouped. Stopped whispering for " .. kinds[lane.service]:lower() .. ".")
+          break
+        end
       end
     end
     checkGroup()

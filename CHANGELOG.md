@@ -1,5 +1,19 @@
 # Ear Licker Services - Changelog
 
+## v1.1.4
+
+**Release name:** Ear Licker Services v1.1.4
+
+### New
+- Mages and warlocks now have separate timers. While you wait for a mage to answer about water or food, you can ask a warlock for a summon, and both requests keep going.
+- Picking a different summon destination no longer makes you wait for the timer of the last one.
+- The window shows what you are waiting for and how long until the next person. The small waiting window lists both requests.
+- The card for each person now says what you are asking for and your offer.
+
+### Changed
+- Your offer is set when you click Whisper. Changing the price afterwards only affects your next request.
+- Clicking the map no longer cancels a water or food request.
+
 ## v1.1.3
 
 **Release name:** Ear Licker Services v1.1.3
