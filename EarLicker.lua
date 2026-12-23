@@ -2041,9 +2041,10 @@ do -- bookmarks on the book, tabs on the right side of the board
   v = ns.text(stats, 13, { 0.85, 0.75, 0.56 }); v:SetPoint("BOTTOMRIGHT", -46, 28); v:SetText(version)
 end
 
+function ns.open(page) win:Show(); refreshTiers(); openWorld(); showPage(page) end -- prices follow my level
 local function toggle()
   if InCombatLockdown() then print("Ear Licker Services: can't open or close during combat.") return end
-  if win:IsShown() then win:Hide() else win:Show(); refreshTiers(); openWorld(); showPage(1) end -- prices follow my level
+  if win:IsShown() then win:Hide() else ns.open(1) end
 end
 mini:SetScript("OnClick", toggle)
 mini:RegisterForDrag("LeftButton")
@@ -2073,6 +2074,7 @@ ns.core = {
 win:RegisterEvent("ADDON_LOADED")
 win:RegisterEvent("WHO_LIST_UPDATE")
 win:RegisterEvent("PLAYER_LOGOUT")
+win:RegisterEvent("PLAYER_ENTERING_WORLD")
 win:RegisterEvent("CHAT_MSG_WHISPER")
 win:RegisterEvent("GROUP_ROSTER_UPDATE")
 win:SetScript("OnEvent", function(_, event, name, sender)
@@ -2110,6 +2112,7 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     silver:SetText(db.silver or "0")
     if db.tier then pickTier(db.tier, true) end
     ns.loadTimers()
+    waitDismissed, db.waitDismissed = db.waitDismissed, nil -- the small waiting window stays closed if I closed it
     place()
     C_Timer.After(12, function() if IsInGuild() then shareVersion("GUILD") end end)
     C_Timer.After(8, function() -- remind at login if a newer version was seen before
@@ -2119,6 +2122,12 @@ win:SetScript("OnEvent", function(_, event, name, sender)
         db.newer = nil
       end
     end)
+  elseif event == "PLAYER_ENTERING_WORLD" and db then
+    local page = sender and db.wasOpen -- sender: true after a reload; a fresh login starts with the window closed
+    db.wasOpen = nil
+    if page then
+      C_Timer.After(0.5, function() if not win:IsShown() and not InCombatLockdown() then ns.open(page) end end)
+    end
   elseif event == "WHO_LIST_UPDATE" and pending then
     showResults()
   elseif event == "CHAT_MSG_WHISPER" then
@@ -2155,5 +2164,7 @@ win:SetScript("OnEvent", function(_, event, name, sender)
   elseif event == "PLAYER_LOGOUT" and db then
     db.gold, db.silver = gold:GetText(), silver:GetText()
     ns.saveTimers()
+    db.wasOpen = win:IsShown() and (stats:IsShown() and 2 or 1) or nil -- which page, so a reload can bring it back
+    db.waitDismissed = waitDismissed or nil
   end
 end)
