@@ -28,17 +28,17 @@ win:Hide()
 local book = CreateFrame("Frame", nil, win)
 book:SetAllPoints()
 ns.put(book, "Book", "BACKGROUND"):SetPoint("TOPLEFT")
--- Escape closes the window (done here so Blizzard's own close list is never touched)
-win:EnableKeyboard(true)
-win:SetPropagateKeyboardInput(true)
-win:SetScript("OnKeyDown", function(self, key)
-  if key == "ESCAPE" and not InCombatLockdown() then
-    self:SetPropagateKeyboardInput(false)
-    self:Hide()
-  elseif not InCombatLockdown() then
-    self:SetPropagateKeyboardInput(true)
-  end
-end)
+-- Escape closes the window. Only that one key is borrowed, and only while the window is open, so every
+-- other key stays with the game (and Blizzard's own close list is never touched).
+do
+  local close = CreateFrame("Button", "EarLickerCloseButton", UIParent)
+  close:RegisterForClicks("AnyDown")
+  close:SetScript("OnClick", function() if not InCombatLockdown() then win:Hide() end end)
+  win:HookScript("OnShow", function()
+    if not InCombatLockdown() then SetOverrideBindingClick(close, true, "ESCAPE", "EarLickerCloseButton") end
+  end)
+  win:HookScript("OnHide", function() if not InCombatLockdown() then ClearOverrideBindings(close) end end)
+end
 win:RegisterEvent("PLAYER_REGEN_DISABLED") -- close as combat starts
 
 local function label(size, color, x, y, w)
@@ -61,6 +61,10 @@ local function editBox(w, x, y)
   e:SetAutoFocus(false)
   e:SetScript("OnEnterPressed", e.ClearFocus)
   e:SetScript("OnEscapePressed", e.ClearFocus)
+  -- a price box must not hold on to the movement keys: a letter, or a click anywhere else, lets go of it
+  e:SetScript("OnKeyDown", function(self, key) if key:match("^%a$") or key == "SPACE" then self:ClearFocus() end end)
+  e:RegisterEvent("GLOBAL_MOUSE_DOWN")
+  e:SetScript("OnEvent", function(self) if self:HasFocus() and not self:IsMouseOver() then self:ClearFocus() end end)
   return e
 end
 
@@ -146,9 +150,11 @@ do
   local signText = ns.text(sign, 13, ns.CREAM)
   signText:SetPoint("CENTER")
   signText:SetText("You are here")
-  function you.sign(below) -- under the arrow when there's no room above it
+  function you.sign(left, top) -- my place in the view: the sign goes under the arrow near the top, and never over the side
+    local dx = math.max(0, 56 - left) - math.max(0, left + 56 - view:GetWidth())
+    if left < 0 or left > view:GetWidth() then dx = 0 end
     sign:ClearAllPoints()
-    if below then sign:SetPoint("TOP", you, "CENTER", 0, -21) else sign:SetPoint("BOTTOM", you, "CENTER", 0, 21) end
+    if top < 50 then sign:SetPoint("TOP", you, "CENTER", dx, -21) else sign:SetPoint("BOTTOM", you, "CENTER", dx, 21) end
   end
   you:SetScript("OnUpdate", function()
     local facing = GetPlayerFacing()
@@ -185,7 +191,7 @@ function you.move()
   you:SetShown(x ~= nil)
   if not x then return end
   place(you, x, y)
-  you.sign((y * map:GetHeight() - panY) * zoom < 50)
+  you.sign((x * map:GetWidth() - panX) * zoom, (y * map:GetHeight() - panY) * zoom)
 end
 C_Timer.NewTicker(0.25, function() if view:IsShown() and win:IsShown() then you.move() end end) -- follows me as I walk
 

@@ -11,6 +11,11 @@
 - Other players' add-ons drop the rating too, the next time they hear from yours. They need v1.2.8 or newer for that.
 - Scroll the mouse wheel over your ratings to see the older ones.
 
+### Fixed
+- The window no longer gets in the way of your movement keys, such as A and D for turning. While it's open, the only key it uses is Escape, to close it.
+- The price boxes let go of the keyboard when you press a letter or click somewhere else.
+- The "You are here" sign is no longer cut off at the edge of the map.
+
 ## v1.2.7
 
 **Release name:** Ear Licker Services v1.2.7
