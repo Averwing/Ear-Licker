@@ -1,5 +1,13 @@
 # Ear Licker Services - Changelog
 
+## v1.1.8
+
+**Release name:** Ear Licker Services v1.1.8
+
+### Changed
+- Once a whisper is sent, its 2 minute timer keeps counting even if you press Stop. The short 10 second wait after Stop now applies only when no whisper has been sent yet.
+- The 2 minutes now start when the whisper is sent.
+
 ## v1.1.7
 
 **Release name:** Ear Licker Services v1.1.7

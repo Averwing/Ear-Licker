@@ -10,8 +10,6 @@ local services = {
 }
 local isRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
 
-local function say(text) print("|cffff7a1fEar Licker Services:|r " .. text) end
-
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local function panel(f, r, g, b, a)
   f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
@@ -669,6 +667,7 @@ C_Timer.NewTicker(0.5, function() -- a big sudden jump in position means a porta
   lastX, lastY, lastInst = x, y, inst
 end)
 
+do -- own block, to stay under Lua's limit of 200 locals per file
 local tradeWith, tradeOK
 local trade = CreateFrame("Frame")
 trade:RegisterEvent("TRADE_SHOW")
@@ -699,6 +698,7 @@ trade:SetScript("OnEvent", function(_, event, mine, theirs)
     tradeWith, tradeOK = nil, false
   end
 end)
+end
 
 -- walk-by ping: a player's nameplate appearing means they're near you
 local sentTo, waiting = {}, {}
@@ -715,6 +715,7 @@ function saveCustomer(name, raw, n)
 end
 
 -- comments left with low ratings: db.notes[role][target][rater] = { stars, text, at }; "me" is my own
+do -- own block, to stay under Lua's limit of 200 locals per file
 local commentBox = CreateFrame("Frame", "EarLickerCommentBox", UIParent, "BackdropTemplate")
 commentBox:SetSize(380, 130)
 commentBox:SetPoint("CENTER", 0, 80)
@@ -758,6 +759,8 @@ function openComment(role, name, stars)
   commentBox:Show()
   commentEdit:SetFocus()
 end
+end
+
 function clearNote(role, name)
   local t = db.notes[role][who(name)]
   if t then t.me = nil end
@@ -1110,7 +1113,7 @@ local function restoreWho()
 end
 
 local waitDismissed, pendingLane, cardName, cardLane
-local readyAt = {} -- when Whisper can be used again: mages share one timer, warlocks have one for each destination
+local readyAt, whispered = {}, {} -- when Whisper can be used again: mages share one timer, warlocks have one for each destination
 local function hideCard()
   cardName, cardLane = nil, nil
   popup:Hide()
@@ -1124,7 +1127,9 @@ local function stop(lane, why)
 end
 local function stopAll(why)
   for _, lane in pairs(lanes) do stop(lane) end
-  for key, at in pairs(readyAt) do readyAt[key] = math.min(at, GetTime() + 10) end -- Stop may have been a misclick
+  for key, at in pairs(readyAt) do -- nothing sent yet: only a short wait. Once a whisper is out, the timer keeps going
+    if not whispered[key] then readyAt[key] = math.min(at, GetTime() + 10) end
+  end
   status:SetText(why)
 end
 
@@ -1178,6 +1183,7 @@ local function offerNext(lane)
     setRate(nil) -- no stars until the job is done
     status:SetText("Whispered " .. who(name) .. ". Next person shows in 2 minutes unless they reply.")
     lane.nextAt, waitDismissed = GetTime() + 120, false
+    readyAt[lane.key], whispered[lane.key] = lane.nextAt, true
     if lane.ticker then lane.ticker:Cancel() end
     lane.ticker = C_Timer.NewTimer(120, function() offerNext(lane) end)
   end, function()
@@ -1228,7 +1234,8 @@ local function search(self)
   lane.service, lane.dest, lane.offer = selected, destName, offerText()
   pendingLane = lane
   lastSearch, started = GetTime(), true
-  readyAt[coolKey()] = GetTime() + 120
+  lane.key = coolKey()
+  readyAt[lane.key], whispered[lane.key] = GetTime() + 120, nil
   gold:ClearFocus()
   silver:ClearFocus()
   -- only a summon looks in the chosen zone; water, food and ports need someone near you
