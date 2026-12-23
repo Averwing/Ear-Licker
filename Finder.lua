@@ -1,13 +1,11 @@
 -- Party finder: an arrow and distance for each party member
-local WHITE = "Interface\\Buttons\\WHITE8X8"
+local _, ns = ...
 local hidden, wasGrouped = false, false
 
-local box = CreateFrame("Frame", "EarLickerFinder", UIParent, "BackdropTemplate")
+local box = CreateFrame("Frame", "EarLickerFinder", UIParent)
 box:SetSize(250, 60)
 box:SetPoint("TOP", 0, -90)
-box:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-box:SetBackdropColor(0.055, 0.045, 0.042, 0.92)
-box:SetBackdropBorderColor(1, 0.48, 0.12, 0.8)
+ns.nine(box, "panel", 12)
 box:SetMovable(true)
 box:EnableMouse(true)
 box:SetClampedToScreen(true)
@@ -17,11 +15,11 @@ box:SetScript("OnDragStop", box.StopMovingOrSizing)
 box:Hide()
 
 local title = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-title:SetPoint("TOPLEFT", 10, -8)
-title:SetText("|cffff7a1fFind your helper|r")
+title:SetPoint("TOPLEFT", 14, -12)
+title:SetText("|cffffdb80Find your helper|r")
 local close = CreateFrame("Button", nil, box)
 close:SetSize(20, 20)
-close:SetPoint("TOPRIGHT", -4, -4)
+close:SetPoint("TOPRIGHT", -8, -8)
 close:SetNormalFontObject("GameFontHighlight")
 close:SetText("X")
 close:SetScript("OnClick", function() hidden = true; box:Hide() end)
@@ -30,7 +28,7 @@ local rows = {}
 for i = 1, 4 do
   local row = CreateFrame("Frame", nil, box)
   row:SetSize(236, 30)
-  row:SetPoint("TOPLEFT", 8, -28 - (i - 1) * 32)
+  row:SetPoint("TOPLEFT", 12, -30 - (i - 1) * 32)
   row.arrow = row:CreateTexture(nil, "ARTWORK")
   row.arrow:SetTexture("Interface\\Minimap\\MinimapArrow")
   row.arrow:SetSize(30, 30)
@@ -130,7 +128,7 @@ local function refresh()
   end
   if n == 0 then clearPin() end
   for i = n + 1, 4 do rows[i]:Hide() end
-  box:SetHeight(32 + n * 32)
+  box:SetHeight(42 + n * 32)
   box:SetShown(n > 0)
 end
 

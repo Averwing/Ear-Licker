@@ -1,5 +1,24 @@
 # Ear Licker Services - Changelog
 
+## v1.1.9
+
+**Release name:** Ear Licker Services v1.1.9
+
+### New
+- A whole new look. The main window is now an open spellbook, with the map on the left page and your request on the right.
+- Hand-drawn maps of Kalimdor and the Eastern Kingdoms, with a map key that explains the markers. Click the key to fold it away.
+- Water, Food, Portal, Summon and Sleeping Bag have their own pictures.
+- Bars show how long until the next mage or warlock is offered.
+- New minimap button to match: a small spellbook with a portal.
+- Update messages reach more people. The addon now quietly shares its version number with your guild and your group, so one person updating lets everyone else know.
+
+### Changed
+- The Status tab is now called Ratings/Settings and has its own framed board. Your ratings are shown as stars.
+- All pop-ups, the waiting window and the helper tracker match the new look.
+
+### Please note
+- This version adds new picture files. Close WoW completely and start it again after updating; a reload is not enough.
+
 ## v1.1.8
 
 **Release name:** Ear Licker Services v1.1.8

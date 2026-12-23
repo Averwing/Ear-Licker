@@ -1,3 +1,4 @@
+local _, ns = ... -- artwork and buttons, see Skin.lua
 local db, pending, searchZone, searchService
 local selected, lastSearch = 1, 0
 local destName, mapID
@@ -10,18 +11,13 @@ local services = {
 }
 local isRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
 
-local WHITE = "Interface\\Buttons\\WHITE8X8"
-local function panel(f, r, g, b, a)
-  f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-  f:SetBackdropColor(r, g, b, a or 1)
-  f:SetBackdropBorderColor(1, 0.48, 0.12, 0.6)
-end
--- Main window
-local win = CreateFrame("Frame", "EarLickerFrame", UIParent, "BackdropTemplate")
-win:SetSize(624, 690)
+local function panel(f) ns.nine(f, "panel", 12) end
+-- Main window: an open book (map and request) or a framed board (ratings and settings)
+local win = CreateFrame("Frame", "EarLickerFrame", UIParent)
+win:SetSize(1036, 700)
+win:SetScale(0.85)
 win:SetClampedToScreen(true)
 win:SetPoint("CENTER")
-panel(win, 0.055, 0.045, 0.042, 0.97)
 win:SetFrameStrata("DIALOG")
 win:SetMovable(true)
 win:EnableMouse(true)
@@ -29,6 +25,9 @@ win:RegisterForDrag("LeftButton")
 win:SetScript("OnDragStart", win.StartMoving)
 win:SetScript("OnDragStop", win.StopMovingOrSizing)
 win:Hide()
+local book = CreateFrame("Frame", nil, win)
+book:SetAllPoints()
+ns.put(book, "Book", "BACKGROUND"):SetPoint("TOPLEFT")
 -- Escape closes the window (done here so Blizzard's own close list is never touched)
 win:EnableKeyboard(true)
 win:SetPropagateKeyboardInput(true)
@@ -42,42 +41,22 @@ win:SetScript("OnKeyDown", function(self, key)
 end)
 win:RegisterEvent("PLAYER_REGEN_DISABLED") -- close as combat starts
 
-local function style(b)
-  local bg = b:CreateTexture(nil, "BACKGROUND")
-  bg:SetAllPoints()
-  bg:SetColorTexture(0.13, 0.095, 0.075, 1)
-  local edge = b:CreateTexture(nil, "BORDER")
-  edge:SetPoint("BOTTOMLEFT"); edge:SetPoint("BOTTOMRIGHT"); edge:SetHeight(2)
-  edge:SetColorTexture(1, 0.48, 0.12, 0.85)
-  b:SetHighlightTexture(WHITE)
-  b:GetHighlightTexture():SetVertexColor(1, 0.48, 0.12, 0.35)
-  b:SetNormalFontObject("GameFontHighlight")
-  b:SetDisabledFontObject("GameFontDisable")
-end
-
-local function label(text, x, y)
-  local f = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+local function label(size, color, x, y, w)
+  local f = ns.text(book, size, color)
   f:SetPoint("TOPLEFT", x, y)
-  f:SetText(text)
+  if w then f:SetWidth(w) end
   return f
 end
 
-local function button(parent, text, w, x, y, onClick)
-  local b = CreateFrame("Button", nil, parent)
-  style(b)
-  b:SetSize(w, 22)
-  b:SetPoint("TOPLEFT", x, y)
-  b:SetText(text)
-  b:SetScript("OnClick", onClick)
-  return b
-end
+-- small button for the pop-ups
+local function button(parent, text, w, x, y, onClick) return ns.button(parent, text, w, 24, x, y, onClick) end
 
 local function editBox(w, x, y)
-  local e = CreateFrame("EditBox", nil, win, "BackdropTemplate")
-  panel(e, 0.11, 0.085, 0.07)
-  e:SetFontObject("GameFontHighlight")
-  e:SetTextInsets(6, 6, 0, 0)
-  e:SetSize(w, 20)
+  local e = CreateFrame("EditBox", nil, book)
+  ns.nine(e, "input", 6)
+  e:SetFontObject(ns.font(17, ns.INK))
+  e:SetTextInsets(9, 6, 0, 0)
+  e:SetSize(w, 42)
   e:SetPoint("TOPLEFT", x, y)
   e:SetAutoFocus(false)
   e:SetScript("OnEnterPressed", e.ClearFocus)
@@ -85,34 +64,29 @@ local function editBox(w, x, y)
   return e
 end
 
-label("Ear Licker Services", 278, -16)
-button(win, "X", 24, 592, -12, function() win:Hide() end)
+do
+  local t = ns.text(book, 31, ns.RED, true)
+  t:SetPoint("CENTER", book, "TOPLEFT", 260, -70)
+  t:SetText("Ear Licker Services")
+  ns.button(book, "X", 40, 40, 884, -4, function() win:Hide() end, "btn", 17)
+end
 
 local clearRows
 
-local function ember(x1, y1, w, h, point, a)
-  local t = win:CreateTexture(nil, "OVERLAY")
-  t:SetColorTexture(1, 0.48, 0.12, a or 1)
-  t:SetPoint(point, x1, y1)
-  t:SetSize(w, h)
-end
-for _, c in ipairs({ { "TOPLEFT", -1, 1 }, { "TOPRIGHT", 1, 1 }, { "BOTTOMLEFT", -1, -1 }, { "BOTTOMRIGHT", 1, -1 } }) do
-  ember(c[2] * 4, c[3] * 4, 36, 3, c[1])
-  ember(c[2] * 4, c[3] * 4, 3, 36, c[1])
-end
-ember(12, -37, 600, 1, "TOPLEFT", 0.45)
-
 -- World map
-local view = CreateFrame("Frame", nil, win)
-view:SetPoint("TOPLEFT", 12, -40)
-view:SetSize(600, 400)
+local view = CreateFrame("Frame", nil, book)
+view:SetPoint("TOPLEFT", 46, -90)
+view:SetSize(424, 482)
 view:SetClipsChildren(true)
 local map = CreateFrame("Button", nil, view)
 map:SetPoint("TOPLEFT")
-map:SetSize(600, 400)
+map:SetSize(758, 503)
+map.drawn = map:CreateTexture(nil, "ARTWORK") -- our own drawing; it covers part of the width of the real map
+map.drawn:SetPoint("TOPLEFT", 115.6, 0)
+map.drawn:SetSize(555, 503)
 local tiles, dots, tabs = {}, {}, {}
 local zoom, panX, panY, drag = 1, 0, 0, nil
-local hover = view:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+local hover = ns.text(view, 17, ns.CREAM, false, "OUTLINE")
 
 local cityZones = {
   ["Orgrimmar"] = "Orgrimmar", ["Undercity"] = "Undercity", ["Thunder Bluff"] = "Thunder Bluff",
@@ -120,7 +94,8 @@ local cityZones = {
   ["Ironforge"] = "Ironforge", ["Darnassus"] = "Darnassus", ["Rut'theran Village"] = "Darnassus",
 }
 
-local destText = label("", 14, -450)
+label(15, ns.BROWN, 564, -204):SetText("Destination")
+local destText = label(27, ns.INK, 564, -222, 408)
 local portButton, summonButton
 local paintDots
 local function setDest(name, zone)
@@ -128,35 +103,27 @@ local function setDest(name, zone)
   if name == "Rut'theran Village" then name = "Darnassus" end
   destName, destZone = name, destCity or zone or name
   if portButton then
-    portButton:SetEnabled(destCity ~= nil)
-    summonButton:SetEnabled(name ~= nil)
+    portButton:Allow(destCity ~= nil)
+    summonButton:Allow(name ~= nil)
   end
   if portButton and name then
     if selected == 3 and not destCity then summonButton:Click() end
   end
-  destText:SetText("Destination: " .. (name or "click a stop or a zone"))
+  local shown = (name or "Pick a place on the map"):gsub("^%l", string.upper)
+  local plain = not shown:find("[\128-\255]") -- the heading font only has western letters
+  ns.setFont(destText, 27, plain)
+  destText:SetText(shown)
+  if #shown > 28 then ns.setFont(destText, 18, plain) end
   clearRows()
   paintDots()
 end
 
--- gray = not chosen, blue = mage (city), purple = warlock
+-- the chosen place gets a ring: blue for a mage port, purple for a warlock
 function paintDots()
   for _, d in ipairs(dots) do
-    local r, g, b
-    if d.place and d.place == destName then
-      if destCity and selected ~= 4 then r, g, b = 0.45, 0.75, 1 else r, g, b = 0.75, 0.5, 1 end
-    end
-    if d.icon then
-      d.fill:SetVertexColor(1, 1, 1)
-      if r then d.ring:SetVertexColor(r, g, b)
-      elseif d.bg then d.ring:SetVertexColor(0.9, 0.15, 0.1)
-      elseif d.kind == "Raid" then d.ring:SetVertexColor(1, 0.82, 0.1)
-      elseif d.kind then d.ring:SetVertexColor(0.35, 0.9, 0.3)
-      else d.ring:SetVertexColor(1, 0.48, 0.12) end
-    else
-      d.ring:SetVertexColor(0.08, 0.05, 0.03)
-      d.fill:SetVertexColor(r or 1, g or 0.88, b or 0.68)
-    end
+    local on = d.place and d.place == destName
+    d.ring:SetShown(on)
+    if on and destCity and selected ~= 4 then d.ring:SetVertexColor(0.1, 0.45, 0.85) else d.ring:SetVertexColor(0.52, 0.13, 0.78) end
   end
 end
 
@@ -166,7 +133,7 @@ you:SetFrameLevel(map:GetFrameLevel() + 5)
 local arrow = you:CreateTexture(nil, "OVERLAY")
 arrow:SetTexture("Interface\\Minimap\\MinimapArrow")
 arrow:SetAllPoints()
-local youText = you:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+local youText = ns.text(you, 13, ns.CREAM, false, "OUTLINE")
 youText:SetPoint("TOP", you, "BOTTOM")
 youText:SetText("You")
 
@@ -191,36 +158,21 @@ local function layout()
   if pos then place(you, pos:GetXY()) end
 end
 
-local cityIcons = {
-  ["Orgrimmar"] = "Orgrimmar", ["Undercity"] = "UnderCity", ["Thunder Bluff"] = "ThunderBluff",
-  ["Stormwind City"] = "StormWind", ["Ironforge"] = "IronForge", ["Darnassus"] = "Darnassus",
-}
-local function square(frame, layer)
-  local t = frame:CreateTexture(nil, layer)
-  t:SetPoint("CENTER")
-  return t
-end
--- with an icon: a framed picture; without: a small diamond
-local function dress(d, size, icon)
+local function dress(d, size, key)
   d:SetSize(size, size)
-  d.icon = icon
-  local turn = icon and 0 or math.pi / 4
-  local outer = icon and size or size * 0.72
-  d.ring:SetSize(outer, outer)
-  d.fill:SetSize(outer - (icon and 3 or 3.5), outer - (icon and 3 or 3.5))
-  d.fill:SetTexture(icon or "Interface\\Buttons\\WHITE8X8")
-  if icon then d.fill:SetTexCoord(0.08, 0.92, 0.08, 0.92) else d.fill:SetTexCoord(0, 1, 0, 1) end
-  d.ring:SetRotation(turn)
-  d.fill:SetRotation(turn)
+  ns.art(d.fill, key)
+  d.fill:SetSize(size, size)
+  d.ring:SetSize(size + 18, size + 18)
 end
 
 local function newDot()
   local d = CreateFrame("Button", nil, map)
-  d.ring = square(d, "BACKGROUND")
-  d.ring:SetTexture("Interface\\Buttons\\WHITE8X8")
-  d.fill = square(d, "ARTWORK")
-  d.text = d:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  d.text:SetPoint("TOP", d, "BOTTOM")
+  d.ring = ns.put(d, "mk_sel", "BACKGROUND")
+  d.ring:SetPoint("CENTER")
+  d.fill = ns.put(d, "mk_fly")
+  d.fill:SetPoint("CENTER")
+  d.text = ns.text(d, 14, ns.CREAM, false, "OUTLINE")
+  d.text:SetPoint("TOP", d, "BOTTOM", 0, 1)
   d:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(self.place)
@@ -279,7 +231,7 @@ local raids = {
   { "Barrow Deeps", "Winterspring", 0.495, 0.474 },
   { "Barrow Deeps", "Azshara", 0.387, 0.300 },
 }
-local function drawInstances(id, n, zones, list, kind, icon)
+local function drawInstances(id, n, zones, list, kind, key)
   for _, e in ipairs(list) do
     local zone = zones[e[2]]
     if zone and (not e[5] or e[5] == UnitFactionGroup("player")) then
@@ -290,7 +242,7 @@ local function drawInstances(id, n, zones, list, kind, icon)
         dots[n] = d
         d.place, d.zone, d.kind = "the " .. e[1] .. " entrance", e[2], kind
         d.x, d.y = x1 + e[3] * (x2 - x1), y1 + e[4] * (y2 - y1)
-        dress(d, kind == "Raid" and 16 or 13, "Interface\\Icons\\" .. icon)
+        dress(d, 20, key)
         d.text:SetText("") -- name shows on hover, to keep the map clean
         d:Show()
       end
@@ -312,14 +264,15 @@ local function drawEntrances(id, n)
         dots[n] = d
         d.place, d.zone, d.bg = "the " .. e[1] .. " entrance", e[3], true
         d.x, d.y = x1 + e[4] * (x2 - x1), y1 + e[5] * (y2 - y1)
-        dress(d, 16, "Interface\\Icons\\INV_BannerPVP_0" .. (UnitFactionGroup("player") == "Horde" and 1 or 2))
-        d.text:SetText(e[2])
+        dress(d, 20, "mk_bg")
+        d.kind = "Battleground"
+        d.text:SetText("")
         d:Show()
       end
     end
   end
-  n = drawInstances(id, n, zones, dungeons, "Dungeon", "INV_Misc_Bone_HumanSkull_01")
-  drawInstances(id, n, zones, raids, "Raid", "INV_Misc_Head_Dragon_01")
+  n = drawInstances(id, n, zones, dungeons, "Dungeon", "mk_dungeon")
+  drawInstances(id, n, zones, raids, "Raid", "mk_raid")
 end
 
 local function drawDots(id)
@@ -337,27 +290,34 @@ local function drawDots(id)
       spot = spot or node.name
       local city = cityZones[spot]
       d.place, d.zone, d.x, d.y = spot == "Rut'theran Village" and "Darnassus" or spot, zone, x, y
-      dress(d, city and 18 or 11, city and "Interface\\Icons\\Spell_Arcane_Teleport" .. (cityIcons[city] or "Orgrimmar"))
+      dress(d, city and 26 or 17, city and "mk_city" or "mk_fly")
       d.text:SetText(city or "")
       d:Show()
     end
   end
   drawEntrances(id, n)
-  if n == 0 then print("|cffff7a1fEar Licker Services:|r no flight paths returned for this map.") end
+  if n == 0 then print("|cffffb84dEar Licker Services:|r no flight paths returned for this map.") end
 end
 
 local function showMap(id)
   local layers = C_Map.GetMapArtLayers(id)
   local art = layers and layers[1]
   if not art then return end
-  mapID, zoom, panX, panY = id, 1, 0, 0
+  mapID, zoom, panX, panY = id, 1, 178, 0
   for _, t in ipairs(tiles) do t:Hide() end
-  local scale = math.min(600 / art.layerWidth, 400 / art.layerHeight)
+  local scale = 758 / art.layerWidth
   map:SetScale(1)
   map:SetSize(art.layerWidth * scale, art.layerHeight * scale)
-  view:SetSize(map:GetWidth(), map:GetHeight())
+  -- our drawings match the continents of WoW Forever; anywhere else the game's own map is shown
+  local toc = select(4, GetBuildInfo()) or 0
+  local info = C_Map.GetMapInfo(id)
+  local file = toc >= 16000 and toc < 17000 and (id == 1414 or (info and info.name == "Kalimdor")) and "Kalimdor"
+    or toc >= 16000 and toc < 17000 and (id == 1415 or (info and info.name == "Eastern Kingdoms")) and "Eastern"
+  map.drawn:SetShown(file and true or false)
+  if file then ns.map(map.drawn, file) end
+  if file then panX = file == "Eastern" and 194 or 262 end -- leaves room for the map key
   local cols = math.ceil(art.layerWidth / art.tileWidth)
-  for i, file in ipairs(C_Map.GetMapArtLayerTextures(id, 1)) do
+  for i, file in ipairs(not file and C_Map.GetMapArtLayerTextures(id, 1) or {}) do
     local t = tiles[i] or map:CreateTexture(nil, "ARTWORK")
     tiles[i] = t
     local x = ((i - 1) % cols) * art.tileWidth
@@ -376,7 +336,7 @@ local function showMap(id)
   paintDots()
   layout()
   for _, tab in ipairs(tabs) do
-    if tab.id == id then tab:LockHighlight() else tab:UnlockHighlight() end
+    ns.choose(tab, tab.id == id)
   end
 end
 
@@ -390,12 +350,21 @@ local function setZoom(z)
 end
 view:EnableMouseWheel(true)
 view:SetScript("OnMouseWheel", function(_, delta) setZoom(zoom + delta * 0.25) end)
-local plus = button(view, "+", 24, 0, 0, function() setZoom(zoom + 0.25) end)
-local minus = button(view, "-", 24, 0, 0, function() setZoom(zoom - 0.25) end)
-plus:ClearAllPoints(); plus:SetPoint("TOPRIGHT", -6, -6)
-minus:ClearAllPoints(); minus:SetPoint("RIGHT", plus, "LEFT", -4, 0)
-plus:SetFrameLevel(map:GetFrameLevel() + 10)
-minus:SetFrameLevel(map:GetFrameLevel() + 10)
+do
+  local plus = ns.button(view, "+", 40, 40, 380, -4, function() setZoom(zoom + 0.25) end, "lite", 20)
+  local minus = ns.button(view, "-", 40, 40, 380, -48, function() setZoom(zoom - 0.25) end, "lite", 20)
+  -- what the markers mean; click to fold it away
+  local key = CreateFrame("Button", nil, view)
+  key:SetSize(144, 198)
+  key:SetPoint("BOTTOMRIGHT", -2, 78)
+  ns.put(key, "key"):SetPoint("TOPLEFT")
+  local small = ns.button(view, "Map key", 80, 32, 342, -372, nil, "lite", 14)
+  local function fold(hide) if db then db.keyHidden = hide or nil end key:SetShown(not hide); small:SetShown(hide and true or false) end
+  key:SetScript("OnClick", function() fold(true) end)
+  small:SetScript("OnClick", function() fold(false) end)
+  view:SetScript("OnShow", function() fold(db and db.keyHidden) end)
+  for _, b in ipairs({ plus, minus, key, small }) do b:SetFrameLevel(map:GetFrameLevel() + 20) end
+end
 hover:SetPoint("BOTTOM", 0, 8)
 
 local function cursor()
@@ -441,7 +410,7 @@ local function openWorld()
   for _, tab in ipairs(tabs) do tab:Hide(); tab.id = nil end
   for i, c in ipairs(list) do
     if i > 2 then break end
-    local tab = tabs[i] or button(win, "", 122, 14 + (i - 1) * 126, -12, function(self) showMap(self.id) end)
+    local tab = tabs[i] or ns.button(book, "", i == 1 and 90 or 150, 44, i == 1 and 58 or 150, -580, function(self) showMap(self.id) end, "lite", 15)
     tabs[i] = tab
     tab.id = c.mapID
     tab:SetText(c.name)
@@ -451,17 +420,16 @@ local function openWorld()
   if start then showMap(start) end
 end
 
-label("Offer", 418, -478)
-local gold = editBox(46, 466, -474)
+label(16, ns.BROWN, 564, -341):SetText("Your own offer")
+local gold = editBox(58, 792, -328)
 gold:SetNumeric(true)
-label("g", 516, -478)
-local silver = editBox(36, 540, -474)
+local silver = editBox(58, 886, -328)
 silver:SetNumeric(true)
 silver:SetMaxLetters(2)
-label("s", 580, -478)
+ns.put(book, "coin_g"):SetPoint("TOPLEFT", 857, -339)
+ns.put(book, "coin_s"):SetPoint("TOPLEFT", 951, -339)
 
-local status = label("", 18, -506)
-status:SetWidth(590)
+local status = label(15, ns.INK, 564, -506, 408)
 
 -- three priority levels; clicking one fills in its price, typing your own clears it
 -- third value: usual price; fifth: price for a summon, where the warlock has to find extra people
@@ -470,11 +438,10 @@ local tiers3 = {
   { "High", "high priority", 3, "You'd like to be helped soon. A bigger tip so a busy mage or warlock puts you first.", 4 },
   { "Urgent", "urgent request", 5, "You need it right now, such as a group waiting on you. The best offer for the fastest help.", 6 },
 }
-local tierText = label("Hover a level to see what it means.", 18, -556)
-tierText:SetWidth(590)
-tierText:SetTextColor(0.85, 0.78, 0.68)
-local summonNote = label("Summons start at 2g because the warlock has to find extra people to help.", 18, -576)
-summonNote:SetTextColor(1, 0.6, 0.2)
+local tierText = label(14, ns.BROWN, 564, -378, 408)
+tierText:SetText("Hover a level to see what it means.")
+local summonNote = label(14, ns.RED, 564, -414, 408)
+summonNote:SetText("Summons start at 2g because the warlock has to find extra people to help.")
 summonNote:Hide()
 local currentTier
 local function tierPrice(i) return tiers3[i][selected == 4 and 5 or 3] end
@@ -482,33 +449,30 @@ local tierButtons = {}
 local function pickTier(i, silent)
   currentTier = i
   for n, b in ipairs(tierButtons) do
-    if n == i then b:LockHighlight() else b:UnlockHighlight() end
+    ns.choose(b, n == i)
   end
   if i then
     gold:SetText(tostring(tierPrice(i)))
     silver:SetText("0")
   end
-  tierText:SetText(i and tiers3[i][4] or "Pick a level for a ready-made offer, or type your own below.")
+  tierText:SetText(i and tiers3[i][4] or "Pick a level for a ready-made offer, or type your own.")
   if db and not silent then db.tier = i end
 end
 for i, t in ipairs(tiers3) do
-  tierButtons[i] = button(win, ("%s  %dg"):format(t[1], tierPrice(i)), 140, 14 + (i - 1) * 146, -530, function() pickTier(i) end)
+  tierButtons[i] = ns.button(book, tierPrice(i) .. " " .. ns.icon("coin_g", 16) .. "\n" .. t[1], 130, 52, 564 + (i - 1) * 139, -266, function() pickTier(i) end, "lite", 15)
   tierButtons[i]:SetScript("OnEnter", function() tierText:SetText(t[4]) end)
   tierButtons[i]:SetScript("OnLeave", function()
-    tierText:SetText(currentTier and tiers3[currentTier][4] or "Pick a level for a ready-made offer, or type your own below.")
+    tierText:SetText(currentTier and tiers3[currentTier][4] or "Pick a level for a ready-made offer, or type your own.")
   end)
 end
 local function refreshTiers() -- after switching service: right prices on the buttons and in the offer
-  for i, b in ipairs(tierButtons) do b:SetText(("%s  %dg"):format(tiers3[i][1], tierPrice(i))) end
+  for i, b in ipairs(tierButtons) do b:SetText(tierPrice(i) .. " " .. ns.icon("coin_g", 16) .. "\n" .. tiers3[i][1]) end
   if currentTier then pickTier(currentTier, true) end
   summonNote:SetShown(selected == 4)
 end
-label("or type your own offer", 452, -534)
 for _, box in ipairs({ gold, silver }) do
   box:SetScript("OnTextChanged", function(_, byHand) if byHand and currentTier then pickTier(nil) end end)
 end
-
-status:SetJustifyH("LEFT")
 
 -- Star ratings: rate the person who helped you; only your own ratings are shared
 local PREFIX = "EarLicker"
@@ -525,8 +489,7 @@ local function score(name, role) -- role "c": how helpers rated a customer; othe
   return n > 0 and total / n or 3, n -- unrated counts as average
 end
 
-local rateText = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-rateText:SetPoint("TOPLEFT", 18, -640)
+local rateText = label(15, ns.INK, 564, -598)
 local stars = {}
 local rated, checkGroup
 local function setRate(name)
@@ -537,7 +500,7 @@ local function setRate(name)
   rateText:SetText(db.rate and ("Stars for " .. db.rate .. ":") or "")
   for i, b in ipairs(stars) do
     b:SetShown(db.rate ~= nil)
-    if mine and mine.stars == i then b:LockHighlight() else b:UnlockHighlight() end
+    ns.art(b.pic, mine and mine.stars >= i and "star_on" or "star_off")
   end
 end
 local openComment, clearNote
@@ -556,17 +519,22 @@ local function saveRating(i)
   status:SetText(("Saved %d stars for %s. Their average: %d from %d rating(s)."):format(i, db.rate, math.floor(avg + 0.5), n))
 end
 for i = 1, 5 do
-  stars[i] = button(win, tostring(i), 30, 400 + (i - 1) * 34, -636, function() saveRating(i) end)
+  stars[i] = CreateFrame("Button", nil, book)
+  stars[i]:SetSize(28, 28)
+  stars[i]:SetPoint("TOPLEFT", 830 + (i - 1) * 28, -592)
+  stars[i].pic = ns.put(stars[i], "star_off", "ARTWORK", 24)
+  stars[i].pic:SetPoint("CENTER")
+  stars[i]:SetScript("OnClick", function() saveRating(i) end)
   stars[i]:Hide()
 end
 
 -- a job is done when a port or summon helper joins your group, or a water/food trade completes
 local LOW = 3 -- 3 stars or lower lets the rater leave a comment
 local saveCustomer
-local ratePop = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-ratePop:SetSize(320, 104)
+local ratePop = CreateFrame("Frame", nil, UIParent)
+ratePop:SetSize(320, 116)
 ratePop:SetPoint("CENTER", 0, 140)
-panel(ratePop, 0.055, 0.045, 0.042, 0.97)
+panel(ratePop)
 ratePop:SetFrameStrata("FULLSCREEN_DIALOG")
 ratePop:SetMovable(true)
 ratePop:EnableMouse(true)
@@ -576,15 +544,15 @@ ratePop:SetScript("OnDragStart", ratePop.StartMoving)
 ratePop:SetScript("OnDragStop", ratePop.StopMovingOrSizing)
 ratePop:Hide()
 local ratePopText = ratePop:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-ratePopText:SetPoint("TOP", 0, -14)
+ratePopText:SetPoint("TOP", 0, -17)
 for n = 1, 5 do
-  button(ratePop, tostring(n), 40, 28 + (n - 1) * 50, -44, function()
+  button(ratePop, n .. " " .. ns.icon("star_on", 13), 42, 34 + (n - 1) * 52, -50, function()
     if ratePop.mode == "customer" then saveCustomer(ratePop.target, ratePop.raw, n)
     else setRate(ratePop.target) saveRating(n) end
     ratePop:Hide()
   end)
 end
-button(ratePop, "Skip", 60, 130, -74, function() ratePop:Hide() end)
+button(ratePop, "Skip", 60, 130, -80, function() ratePop:Hide() end)
 
 local function showRatePop(name, mode, raw)
   ratePop.mode, ratePop.target, ratePop.raw = mode, name, raw
@@ -723,10 +691,10 @@ end
 
 -- comments left with low ratings: db.notes[role][target][rater] = { stars, text, at }; "me" is my own
 do -- own block, to stay under Lua's limit of 200 locals per file
-local commentBox = CreateFrame("Frame", "EarLickerCommentBox", UIParent, "BackdropTemplate")
-commentBox:SetSize(380, 130)
+local commentBox = CreateFrame("Frame", "EarLickerCommentBox", UIParent)
+commentBox:SetSize(388, 138)
 commentBox:SetPoint("CENTER", 0, 80)
-panel(commentBox, 0.055, 0.045, 0.042, 0.98)
+panel(commentBox)
 commentBox:SetFrameStrata("FULLSCREEN_DIALOG")
 commentBox:SetMovable(true)
 commentBox:EnableMouse(true)
@@ -735,19 +703,19 @@ commentBox:SetScript("OnDragStart", commentBox.StartMoving)
 commentBox:SetScript("OnDragStop", commentBox.StopMovingOrSizing)
 commentBox:Hide()
 local commentTitle = commentBox:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-commentTitle:SetPoint("TOPLEFT", 12, -12)
+commentTitle:SetPoint("TOPLEFT", 17, -17)
 commentTitle:SetWidth(356)
 commentTitle:SetJustifyH("LEFT")
-local commentEdit = CreateFrame("EditBox", nil, commentBox, "BackdropTemplate")
-panel(commentEdit, 0.11, 0.085, 0.07)
+local commentEdit = CreateFrame("EditBox", nil, commentBox)
+ns.nine(commentEdit, "box", 6)
 commentEdit:SetFontObject("GameFontHighlight")
 commentEdit:SetTextInsets(6, 6, 0, 0)
 commentEdit:SetSize(356, 26)
-commentEdit:SetPoint("TOPLEFT", 12, -54)
+commentEdit:SetPoint("TOPLEFT", 16, -58)
 commentEdit:SetAutoFocus(false)
 commentEdit:SetMaxLetters(80)
 commentEdit:SetScript("OnEscapePressed", commentEdit.ClearFocus)
-button(commentBox, "Post comment", 120, 12, -94, function()
+button(commentBox, "Post comment", 120, 16, -98, function()
   local text = strtrim(commentEdit:GetText()):gsub("|", "/")
   local box = commentBox
   if text ~= "" and box.role and box.name then
@@ -757,7 +725,7 @@ button(commentBox, "Post comment", 120, 12, -94, function()
   end
   box:Hide()
 end)
-button(commentBox, "No comment", 100, 140, -94, function() commentBox:Hide() end)
+button(commentBox, "No comment", 100, 144, -98, function() commentBox:Hide() end)
 
 function openComment(role, name, stars)
   commentBox.role, commentBox.name, commentBox.stars = role, who(name), stars
@@ -803,10 +771,10 @@ local function myNoteTexts(to)
 end
 
 -- what a mage or warlock sees when a customer asks for help
-local reqPop = CreateFrame("Frame", "EarLickerRequestBox", UIParent, "BackdropTemplate")
-reqPop:SetSize(330, 170)
+local reqPop = CreateFrame("Frame", "EarLickerRequestBox", UIParent)
+reqPop:SetSize(338, 176)
 reqPop:SetPoint("CENTER", 0, 160)
-panel(reqPop, 0.055, 0.045, 0.042, 0.98)
+panel(reqPop)
 reqPop:SetFrameStrata("FULLSCREEN_DIALOG")
 reqPop:SetMovable(true)
 reqPop:EnableMouse(true)
@@ -816,13 +784,13 @@ reqPop:SetScript("OnDragStart", reqPop.StartMoving)
 reqPop:SetScript("OnDragStop", reqPop.StopMovingOrSizing)
 reqPop:Hide()
 local reqText = reqPop:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-reqText:SetPoint("TOPLEFT", 12, -12)
+reqText:SetPoint("TOPLEFT", 17, -17)
 reqText:SetWidth(306)
 reqText:SetJustifyH("LEFT")
 reqText:SetSpacing(4)
 local reqRaw
-button(reqPop, "OK", 90, 12, -136, function() reqPop:Hide() end)
-button(reqPop, "Decline", 90, 110, -136, function()
+button(reqPop, "OK", 90, 17, -136, function() reqPop:Hide() end)
+button(reqPop, "Decline", 90, 115, -136, function()
   if reqRaw then notices[#notices + 1] = { to = reqRaw, text = "X" } end -- their addon moves on to the next helper
   reqPop:Hide()
 end)
@@ -836,7 +804,7 @@ local function showRequest(name, raw)
   if n == 0 then
     lines[2] = "No ratings yet"
   else
-    local icons = ("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:16|t"):rep(math.floor(avg + 0.5))
+    local icons = ns.icon("star_on", 16):rep(math.floor(avg + 0.5))
     lines[2] = ("%s %d (%d ratings)"):format(icons, math.floor(avg + 0.5), n)
   end
   for _, line in ipairs(commentsFor("c", name)) do lines[#lines + 1] = line end
@@ -889,12 +857,13 @@ local function vnum(v)
   return (tonumber(a) or 0) * 1e6 + (tonumber(b) or 0) * 1e3 + (tonumber(c) or 0)
 end
 local announced
+local heardVersion = 0 -- when someone last shared this version or a newer one with the guild or group
 local function newVersion(v)
   if vnum(v) <= vnum(myVersion) then return end
   if not db.newer or vnum(v) > vnum(db.newer) then db.newer = v end
   if announced == v then return end
   announced = v
-  print("|cffff7a1fEar Licker Services:|r version " .. v .. " is out. You have " .. myVersion .. ". Update it on CurseForge.")
+  print("|cffffb84dEar Licker Services:|r version " .. v .. " is out. You have " .. myVersion .. ". Update it on CurseForge.")
 end
 
 local function myState()
@@ -929,7 +898,11 @@ C_Timer.NewTicker(1.5, function() -- paced so the game doesn't throttle us
   if not db or InCombatLockdown() or IsInInstance() then return end
   local note = table.remove(notices, 1)
   if note then
-    C_ChatInfo.SendAddonMessage(PREFIX, note.text, "WHISPER", note.to)
+    if note.dist then
+      if note.dist ~= "GUILD" or IsInGuild() then C_ChatInfo.SendAddonMessage(PREFIX, note.text, note.dist) end
+    else
+      C_ChatInfo.SendAddonMessage(PREFIX, note.text, "WHISPER", note.to)
+    end
     return
   end
   local name = table.remove(waiting, 1)
@@ -954,10 +927,35 @@ end
 local function askStatus(name) notices[#notices + 1] = { to = name, text = "?" } end
 local recheckCard, onDeclined
 
+-- tell the guild and group which version this is, so one person updating lets everyone know
+local function groupChannel()
+  if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+  return IsInRaid() and "RAID" or IsInGroup() and "PARTY" or nil
+end
+local function shareVersion(dist)
+  if dist then notices[#notices + 1] = { dist = dist, text = "v=" .. myVersion .. ";" } end
+end
+local shareGroup, answered = nil, {}
+do
+  local inGroup
+  function shareGroup() -- once, when I join a group
+    local now = groupChannel()
+    if now and not inGroup then C_Timer.After(5, function() shareVersion(groupChannel()) end) end
+    inGroup = now and true or nil
+  end
+end
+local function heardShared(v, dist) -- someone behind? answer once, unless another player already did
+  if vnum(v) >= vnum(myVersion) then heardVersion = GetTime() return end
+  if GetTime() - (answered[dist] or -600) < 600 then return end
+  answered[dist] = GetTime()
+  local asked = GetTime()
+  C_Timer.After(math.random(5, 25), function() if heardVersion < asked then shareVersion(dist) end end)
+end
+
 local share = CreateFrame("Frame")
 share:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 share:RegisterEvent("CHAT_MSG_ADDON")
-share:SetScript("OnEvent", function(_, event, arg1, text, _, sender)
+share:SetScript("OnEvent", function(_, event, arg1, text, dist, sender)
   if not db or InCombatLockdown() or IsInInstance() then return end
   if event == "CHAT_MSG_ADDON" then
     if issecretvalue and (issecretvalue(arg1) or issecretvalue(text) or issecretvalue(sender)) then return end
@@ -989,6 +987,10 @@ share:SetScript("OnEvent", function(_, event, arg1, text, _, sender)
     end
     local ver = text:match("v=([%d%.]+);")
     if ver then newVersion(ver) end
+    if dist and dist ~= "WHISPER" then -- shared with the whole guild or group: only the version matters
+      if ver then heardShared(ver, dist) end
+      return
+    end
     local token = text:match("^~(%a+);")
     if token then
       db.off[from], busy[from] = nil, nil
@@ -1022,15 +1024,15 @@ share:SetScript("OnEvent", function(_, event, arg1, text, _, sender)
 end)
 
 -- rating card: shows who's next so you can choose before anything is sent
-local popup = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+local popup = CreateFrame("Frame", nil, UIParent)
 popup:SetSize(300, 210)
 popup:SetPoint("TOP", 0, -120)
 popup:SetFrameStrata("FULLSCREEN_DIALOG")
-panel(popup, 0.055, 0.045, 0.042, 0.98)
+panel(popup)
 popup:EnableMouse(true)
 popup:Hide()
 local popupText = popup:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-popupText:SetPoint("TOP", 0, -14)
+popupText:SetPoint("TOP", 0, -18)
 popupText:SetSpacing(4)
 local onSend, onSkip
 button(popup, "Send whisper", 120, 20, -176, function() onSend() end)
@@ -1043,12 +1045,12 @@ local function showCard(name, level, what, send, skip)
   if n == 0 then
     lines[2] = "No ratings yet"
   else
-    local icons = ("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:16|t"):rep(math.floor(avg + 0.5))
+    local icons = ns.icon("star_on", 16):rep(math.floor(avg + 0.5))
     lines[2] = ("%s %d (%d ratings)"):format(icons, math.floor(avg + 0.5), n)
     local mine = db.ratings[who(name)]
     if mine then lines[#lines + 1] = "You: " .. mine.stars .. " stars" end
   end
-  table.insert(lines, 1, "|cffff7a1f" .. what .. "|r")
+  table.insert(lines, 1, "|cffffb84d" .. what .. "|r")
   for _, line in ipairs(commentsFor("h", name)) do lines[#lines + 1] = line end
   popupText:SetText(table.concat(lines, "\n"))
   popup:Show()
@@ -1218,7 +1220,7 @@ local function paintWhisper()
   if not db or InCombatLockdown() then return end -- secure buttons can't be changed in combat
   local left = coolLeft()
   whisperButton:SetEnabled(left <= 0)
-  whisperButton:SetText(left > 0 and ("Whisper (" .. left .. "s)") or "Whisper")
+  whisperButton:SetText((selected == 4 and "Whisper a warlock" or "Whisper a mage") .. (left > 0 and " (" .. left .. "s)" or ""))
 end
 C_Timer.NewTicker(0.2, paintWhisper)
 
@@ -1320,10 +1322,10 @@ end
 
 -- small window that stays up between whispers while the main window is closed
 do -- kept in its own block: Lua allows 200 locals per file
-local wait = CreateFrame("Frame", "EarLickerWaitBox", UIParent, "BackdropTemplate")
-wait:SetSize(310, 92)
+local wait = CreateFrame("Frame", "EarLickerWaitBox", UIParent)
+wait:SetSize(318, 114)
 wait:SetPoint("BOTTOM", 0, 220)
-panel(wait, 0.055, 0.045, 0.042, 0.95)
+panel(wait)
 wait:SetFrameStrata("HIGH")
 wait:SetMovable(true)
 wait:EnableMouse(true)
@@ -1333,28 +1335,47 @@ wait:SetScript("OnDragStart", wait.StartMoving)
 wait:SetScript("OnDragStop", wait.StopMovingOrSizing)
 wait:Hide()
 local waitTitle = wait:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-waitTitle:SetPoint("TOPLEFT", 10, -8)
-waitTitle:SetText("|cffff7a1fEar Licker: waiting|r")
+waitTitle:SetPoint("TOPLEFT", 17, -16)
+waitTitle:SetText("|cffffb84dEar Licker: waiting|r")
 local waitLast = wait:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-waitLast:SetPoint("TOPLEFT", 10, -28)
+waitLast:SetPoint("TOPLEFT", 17, -36)
 local waitNext = wait:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-waitNext:SetPoint("TOPLEFT", 10, -46)
-button(wait, "X", 20, 284, -4, function() waitDismissed = true; wait:Hide() end)
-button(wait, "Open", 70, 10, -66, function() if not win:IsShown() and not InCombatLockdown() then win:Show() end end)
-button(wait, "Stop", 70, 86, -66, function() stopAll("Stopped.") end)
-local waitMain = label("", 18, -666)
+waitNext:SetPoint("TOPLEFT", 17, -53)
+button(wait, "X", 24, 280, -12, function() waitDismissed = true; wait:Hide() end)
+button(wait, "Open", 70, 16, -76, function() if not win:IsShown() and not InCombatLockdown() then win:Show() end end)
+button(wait, "Stop", 70, 92, -76, function() stopAll("Stopped.") end)
+local bars = {}
+for i, class in ipairs({ "MAGE", "WARLOCK" }) do
+  local b = CreateFrame("Frame", nil, book)
+  b:SetSize(196, 36)
+  b:SetPoint("TOPLEFT", 564 + (i - 1) * 212, -548)
+  b.name = ns.text(b, 15, ns.INK); b.name:SetPoint("TOPLEFT")
+  b.time = ns.text(b, 15, ns.INK); b.time:SetPoint("TOPRIGHT")
+  local tray = CreateFrame("Frame", nil, b)
+  tray:SetSize(196, 14)
+  tray:SetPoint("TOPLEFT", 0, -20)
+  ns.nine(tray, "bar", 6)
+  b.fill = tray:CreateTexture(nil, "ARTWORK")
+  b.fill:SetPoint("TOPLEFT", 3, -3)
+  b.fill:SetHeight(8)
+  if i == 1 then b.fill:SetColorTexture(0.11, 0.37, 0.62) else b.fill:SetColorTexture(0.48, 0.12, 0.75) end
+  b:Hide()
+  bars[class] = b
+end
 C_Timer.NewTicker(0.5, function()
-  local lines, short = {}, {}
+  local lines = {}
   for _, class in ipairs({ "MAGE", "WARLOCK" }) do
     local lane = lanes[class]
     local left = lane.nextAt and lane.nextAt - GetTime()
     if left and left > 0 then
       local clock = ("%d:%02d"):format(math.floor(left / 60), math.floor(left % 60))
       lines[#lines + 1] = kinds[lane.service] .. ": " .. who(lane.last) .. ", next in " .. clock
-      short[#short + 1] = kinds[lane.service] .. " " .. clock
+      bars[class].name:SetText(kinds[lane.service])
+      bars[class].time:SetText(clock)
+      bars[class].fill:SetWidth(math.max(1, 190 * left / 120))
     end
+    bars[class]:SetShown(left and left > 0 or false)
   end
-  waitMain:SetText(#short > 0 and ("Waiting: " .. table.concat(short, ", ")) or "")
   if #lines == 0 or waitDismissed or win:IsShown() then wait:Hide() return end
   waitLast:SetText(lines[1])
   waitNext:SetText(lines[2] or "")
@@ -1367,33 +1388,45 @@ local function choose(i)
   selected = i
   refreshTiers()
   for n, b in ipairs(kindButtons) do
-    if n == i then b:LockHighlight() else b:UnlockHighlight() end
+    b.ring:SetShown(n == i)
   end
   clearRows()
   paintDots()
 end
-kindButtons[3] = button(win, kinds[3], 100, 14, -474, function() choose(3) end)
-kindButtons[4] = button(win, kinds[4], 120, 118, -474, function() choose(4) end)
-kindButtons[1] = button(win, kinds[1], 70, 242, -474, function() choose(1) end)
-kindButtons[2] = button(win, kinds[2], 70, 316, -474, function() choose(2) end)
+for i, info in ipairs({ { "water", "Water" }, { "food", "Food" }, { "port", "Portal" }, { "summon", "Summon" } }) do
+  local b = CreateFrame("Button", nil, book)
+  b:SetSize(94, 104)
+  b:SetPoint("TOPLEFT", 566 + (i - 1) * 103, -74)
+  ns.put(b, "med_" .. info[1]):SetPoint("TOP")
+  b.ring = ns.put(b, "med_ring", "OVERLAY")
+  b.ring:SetPoint("TOP", 0, 4)
+  if i == 4 then b.ring:SetVertexColor(0.5, 0.12, 0.75) else b.ring:SetVertexColor(0.1, 0.45, 0.85) end
+  b.ring:SetShown(i == 1)
+  local t = ns.text(b, 17, ns.INK)
+  t:SetPoint("TOP", 0, -80)
+  t:SetText(info[2])
+  function b:Allow(on) self:SetEnabled(on); self:SetAlpha(on and 1 or 0.4) end
+  b:SetScript("OnClick", function() choose(i) end)
+  kindButtons[i] = b
+end
 portButton, summonButton = kindButtons[3], kindButtons[4]
-kindButtons[1]:LockHighlight()
 
 -- Sleeping Bag quest chain: pick a step and ask a warlock for a summon there
 do -- kept in its own block: Lua allows 200 locals per file
-local picker = CreateFrame("Frame", nil, win, "BackdropTemplate")
-picker:SetPoint("TOPLEFT", 12, -40)
-picker:SetSize(600, 400)
-panel(picker, 0.075, 0.058, 0.05, 0.98)
-picker:SetFrameLevel(win:GetFrameLevel() + 40)
+local picker = CreateFrame("Frame", nil, book)
+picker:SetPoint("TOPLEFT", 44, -94)
+picker:SetSize(428, 480)
+ns.nine(picker, "sheet", 10)
+picker:SetFrameLevel(book:GetFrameLevel() + 60)
 picker:EnableMouse(true)
 picker:Hide()
 win:HookScript("OnHide", function() picker:Hide() end)
-local head = picker:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-head:SetPoint("TOPLEFT", 18, -16)
-head:SetText("|cffff7a1fSLEEPING BAG SUMMONS|r")
-local sub = picker:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-sub:SetPoint("TOPLEFT", 18, -46)
+local head = ns.text(picker, 26, ns.RED, true)
+head:SetPoint("TOPLEFT", 20, -18)
+head:SetText("Sleeping Bag summons")
+local sub = ns.text(picker, 15, ns.INK)
+sub:SetPoint("TOPLEFT", 20, -52)
+sub:SetWidth(388)
 sub:SetText("Where do you want to be summoned? The quest chain starts at level 14.")
 local bagSteps = {
   { "Westfall", "Alexston Farmstead", "start", "Alliance" },
@@ -1412,44 +1445,37 @@ picker:SetScript("OnShow", function() -- built on first open, when your faction 
   for _, step in ipairs(bagSteps) do
     if not step[4] or step[4] ~= other then -- skip the other faction's start
       n = n + 1
-      button(picker, ("%d.  %s: %s  (%s)"):format(n, step[1], step[2], step[3]), 564, 18, -80 - (n - 1) * 38, function()
+      ns.button(picker, ("%d.  %s (%s)\n%s"):format(n, step[1], step[3], step[2]), 388, 54, 20, -98 - (n - 1) * 60, function()
         setDest("the Sleeping Bag spot at " .. step[2], step[1])
         choose(4)
         picker:Hide()
         status:SetText("Chosen: " .. step[2] .. ". Click Whisper to ask a warlock for a summon.")
-      end):SetHeight(30)
+      end, "lite", 15)
     end
   end
-  button(picker, "Back to map", 140, 18, -92 - n * 38, function() picker:Hide() end)
+  ns.button(picker, "Back to map", 160, 42, 20, -106 - n * 60, function() picker:Hide() end, "btn", 16)
 end)
-button(win, "Sleeping Bag", 130, 482, -444, function() picker:SetShown(not picker:IsShown()) end)
+ns.button(book, ns.icon("bag", 28) .. " Sleeping Bag", 154, 44, 304, -580, function() picker:SetShown(not picker:IsShown()) end, "lite", 15)
 end
 
-whisperButton = CreateFrame("Button", "EarLickerWhisperButton", win, "SecureActionButtonTemplate")
-style(whisperButton)
-whisperButton:SetSize(160, 22)
-whisperButton:SetPoint("TOPLEFT", 160, -602)
+whisperButton = CreateFrame("Button", "EarLickerWhisperButton", book, "SecureActionButtonTemplate")
+ns.dress(whisperButton, "btn", 20)
+whisperButton:SetSize(314, 46)
+whisperButton:SetPoint("TOPLEFT", 564, -452)
 whisperButton:SetText("Whisper")
 whisperButton:RegisterForClicks("LeftButtonUp")
 whisperButton:SetAttribute("type", "macro")
 whisperButton:SetAttribute("useOnKeyDown", false)
 whisperButton:SetScript("PreClick", search)
 whisperButton:SetScript("PostClick", function() if started then started = false; paintWhisper() end end)
-button(win, "Stop", 80, 330, -602, function() stopAll("Stopped.") end)
+ns.button(book, "Stop", 84, 46, 888, -452, function() stopAll("Stopped.") end, "btn", 18)
 
 -- Minimap button
 local mini = CreateFrame("Button", "EarLickerMinimapButton", Minimap)
 mini:SetSize(32, 32)
 mini:SetFrameStrata("MEDIUM")
 mini:SetFrameLevel(8)
-local icon = mini:CreateTexture(nil, "BACKGROUND")
-icon:SetTexture("Interface\\Icons\\Spell_Arcane_PortalOrgrimmar")
-icon:SetSize(20, 20)
-icon:SetPoint("CENTER")
-local ring = mini:CreateTexture(nil, "OVERLAY")
-ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-ring:SetSize(54, 54)
-ring:SetPoint("TOPLEFT")
+ns.put(mini, "mini", "ARTWORK", 34):SetPoint("CENTER")
 mini:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
 local function place()
@@ -1458,80 +1484,101 @@ local function place()
   mini:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * r, math.sin(a) * r)
 end
 
-local stats = CreateFrame("Frame", nil, win, "BackdropTemplate")
-stats:SetPoint("TOPLEFT", 8, -44)
-stats:SetPoint("BOTTOMRIGHT", -8, 8)
-panel(stats, 0.075, 0.058, 0.05)
+local stats = CreateFrame("Frame", nil, win)
+stats:SetSize(940, 704)
+stats:SetPoint("CENTER")
 stats:SetFrameLevel(win:GetFrameLevel() + 50)
 stats:EnableMouse(true)
-stats:EnableMouseWheel(true)
-stats:SetScript("OnMouseWheel", function() end)
+stats:RegisterForDrag("LeftButton")
+stats:SetScript("OnDragStart", function() win:StartMoving() end)
+stats:SetScript("OnDragStop", function() win:StopMovingOrSizing() end)
 stats:Hide()
-local function text(parent, font, point, x, y)
-  local f = parent:CreateFontString(nil, "OVERLAY", font)
-  f:SetPoint(point, x, y)
-  f:SetJustifyH("LEFT")
-  f:SetSpacing(5)
-  return f
+ns.put(stats, "Frame", "BACKGROUND"):SetPoint("TOPLEFT")
+do
+  local t = ns.text(stats, 28, ns.GOLD, true)
+  t:SetPoint("CENTER", stats, "TOPLEFT", 470, -32)
+  t:SetText("Ear Licker Services")
+  ns.button(stats, "X", 40, 40, 854, -38, function() win:Hide() end, "btn", 17)
 end
-local heading = text(stats, "GameFontHighlightLarge", "TOPLEFT", 18, -16)
-heading:SetText("|cffff7a1fMY STATUS|r")
 local cards = {}
-for i, title in ipairs({ "RIDES TAKEN", "WATER", "FOOD", "RATED ME" }) do
-  local c = CreateFrame("Frame", nil, stats, "BackdropTemplate")
-  c:SetSize(140, 86)
-  c:SetPoint("TOPLEFT", 14 + (i - 1) * 146, -50)
-  panel(c, 0.12, 0.085, 0.065)
-  c.big = text(c, "GameFontHighlightHuge", "TOP", 0, -14)
-  text(c, "GameFontHighlightSmall", "BOTTOM", 0, 10):SetText("|cffff7a1f" .. title .. "|r")
+for i, info in ipairs({ { "sq_port", "Rides taken" }, { "sq_water", "Water" }, { "sq_food", "Food" }, { "sq_star", "Rated me" } }) do
+  local c = CreateFrame("Frame", nil, stats)
+  c:SetSize(207, 76)
+  c:SetPoint("TOPLEFT", 38 + (i - 1) * 219, -90)
+  ns.nine(c, "box", 8)
+  ns.put(c, info[1]):SetPoint("LEFT", 14, 0)
+  c.big = ns.text(c, 26, ns.GOLD); c.big:SetPoint("TOPLEFT", 74, -14)
+  local t = ns.text(c, 14, { 0.9, 0.8, 0.6 }); t:SetPoint("TOPLEFT", 74, -46); t:SetText(info[2])
   cards[i] = c
 end
-local recent = text(stats, "GameFontHighlight", "TOPLEFT", 18, -160)
-local reviews = text(stats, "GameFontHighlight", "TOPLEFT", 360, -160)
+-- three sheets of parchment; each holds a heading and two columns of lines
+local sheets = {}
+local function sheetList(f, title, y)
+  local h = ns.text(f, 21, ns.RED, true); h:SetPoint("TOPLEFT", 18, y); h:SetText(title)
+  local rule = f:CreateTexture(nil, "ARTWORK")
+  rule:SetColorTexture(0.54, 0.4, 0.19); rule:SetHeight(1)
+  rule:SetPoint("TOPLEFT", 18, y - 26); rule:SetPoint("TOPRIGHT", -18, y - 26)
+  local l = ns.text(f, 14, ns.INK); l:SetPoint("TOPLEFT", 18, y - 36); l:SetSpacing(7)
+  local r = ns.text(f, 14, ns.BROWN); r:SetPoint("TOPRIGHT", -18, y - 36); r:SetSpacing(7); r:SetJustifyH("RIGHT")
+  return function(rows)
+    local a, b = {}, {}
+    for i, row in ipairs(rows) do a[i], b[i] = row[1], row[2] or "" end
+    l:SetText(table.concat(a, "\n")); r:SetText(table.concat(b, "\n"))
+  end
+end
+for i = 1, 3 do
+  sheets[i] = CreateFrame("Frame", nil, stats)
+  ns.nine(sheets[i], "sheet", 10)
+end
+sheets.recent = sheetList(sheets[1], "Recent services", -16)
+sheets.rated = sheetList(sheets[2], "People I've rated", -16)
+sheets.customers = sheetList(sheets[3], "Customers I rated", -16)
+sheets.comments = sheetList(sheets[3], "Comments I left", -158)
 
 local fillStats
-local serviceButton -- one switch: off means no requests and no whispers from Ear Licker users
-local function paintService()
-  serviceButton:SetText(db.outOfService and "Service: OFF (no requests to me)" or "Service: ON (taking requests)")
+local settings = CreateFrame("Frame", nil, stats)
+settings:SetSize(864, 170)
+settings:SetPoint("TOPLEFT", 38, -490)
+ns.nine(settings, "box", 8)
+do
+  local t = ns.text(settings, 22, ns.GOLD, true); t:SetPoint("TOPLEFT", 18, -12); t:SetText("Settings")
 end
-serviceButton = button(stats, "", 280, 18, -540, function()
-  db.outOfService = not db.outOfService or nil
-  paintService()
-  wipe(sentTo) -- so the next ping to anyone carries the new status
+local function tellState() -- so the next ping to anyone carries the new status
+  wipe(sentTo)
   for peer, seen in pairs(peers) do
     if GetTime() - seen < WINDOW then ping(peer) end
   end
+end
+-- one switch: off means no requests and no whispers from Ear Licker users
+local serviceButton = ns.check(settings, "Taking requests", "Off means nobody can whisper you through the addon.", 18, -46, function(self)
+  db.outOfService = not db.outOfService or nil
+  self:Tick(not db.outOfService)
+  tellState()
 end)
-
+local trackButton = ns.check(settings, "Helper tracker", "Shows an arrow to the mage you asked, once they join your group.", 18, -96, function(self)
+  db.noTracker = not db.noTracker or nil
+  self:Tick(not db.noTracker)
+end)
 -- mages and warlocks only
-local clearButton = button(stats, "Clear my comments", 200, 320, -540, function()
+local clearButton = ns.button(settings, "Clear my comments", 250, 44, 596, -98, function()
   for _, targets in pairs(db.notes) do
     for _, raters in pairs(targets) do raters.me = nil end
   end
   fillStats()
-end)
-
-local trackButton
-local function paintTrack()
-  trackButton:SetText(db.noTracker and "Helper tracker: OFF" or "Helper tracker: ON")
-end
-trackButton = button(stats, "", 280, 18, -575, function()
-  db.noTracker = not db.noTracker or nil
-  paintTrack()
-end)
+end, "btn", 16)
 local helpButton -- warlocks only
 local function helpCooldown(left)
   helpButton:SetEnabled(left <= 0)
   helpButton:SetText(left > 0 and ("Called (" .. left .. "s)") or "Call for portal help")
   if left > 0 then C_Timer.After(1, function() helpCooldown(left - 1) end) end
 end
-helpButton = button(stats, "Call for portal help", 200, 320, -575, function()
+helpButton = ns.button(settings, "Call for portal help", 250, 44, 596, -44, function()
   local spot, zone = GetSubZoneText(), GetRealZoneText()
   local place = (spot and spot ~= "" and spot ~= zone) and (spot .. ", " .. zone) or zone
   local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
   send("Hey, could anyone nearby help me click a summoning portal? I'm at " .. place .. ". Whisper me for an invite. Thanks :)", "YELL")
   helpCooldown(60)
-end)
+end, "btn", 16)
 helpButton:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
   GameTooltip:SetText("Call for portal help")
@@ -1540,23 +1587,22 @@ helpButton:SetScript("OnEnter", function(self)
 end)
 helpButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-local function lineList(heading, rows)
-  local out = { heading }
-  for _, row in ipairs(rows) do out[#out + 1] = row end
-  return table.concat(out, "\n")
-end
-local custText = text(stats, "GameFontHighlight", "TOPLEFT", 18, -345)
-local noteText = text(stats, "GameFontHighlight", "TOPLEFT", 360, -345)
+local function cut(text, n) return #text > n and text:sub(1, n - 2) .. ".." or text end
+local function starRow(n) return ns.icon("star_on", 13):rep(n) .. ns.icon("star_off", 13):rep(5 - n) end
 function fillStats()
-  paintService()
-  paintTrack()
+  serviceButton:Tick(not db.outOfService)
+  trackButton:Tick(not db.noTracker)
   local _, class = UnitClass("player")
   local helper = class == "MAGE" or class == "WARLOCK"
   serviceButton:SetShown(helper)
-  custText:SetShown(helper)
-  noteText:SetShown(helper)
   clearButton:SetShown(helper)
   helpButton:SetShown(class == "WARLOCK")
+  trackButton:SetPoint("TOPLEFT", 18, helper and -96 or -54)
+  sheets[3]:SetShown(helper)
+  for i = 1, 3 do
+    sheets[i]:SetSize(helper and 280 or 426, 294)
+    sheets[i]:SetPoint("TOPLEFT", 38 + (i - 1) * (helper and 292 or 438), -181)
+  end
   local count = {}
   for _, h in ipairs(db.history) do count[h.kind] = (count[h.kind] or 0) + 1 end
   local total, votes = 0, 0 -- shown from 3 ratings up, so a single person's rating never stands out
@@ -1567,81 +1613,67 @@ function fillStats()
   cards[2].big:SetText(count.Water or 0)
   cards[3].big:SetText(count.Food or 0)
   cards[4].big:SetText(votes >= 3 and math.floor(total / votes + 0.5) or "-")
-  local lines = { "|cffff7a1fRECENT SERVICES|r" }
+  local short = { ["Mage port"] = "Portal", ["Warlock summon"] = "Summon" }
+  local rows = {}
   for i = 1, math.min(10, #db.history) do
     local h = db.history[i]
-    lines[#lines + 1] = ("%s  %s, %s"):format(date("%b %d", h.when), h.kind, h.name)
+    rows[i] = { cut((short[h.kind] or h.kind) .. ", " .. h.name, helper and 26 or 44), date("%b %d", h.when) }
   end
-  if #lines == 1 then lines[2] = "Nothing yet. Rate a service to count it." end
-  recent:SetText(table.concat(lines, "\n"))
-  -- the mages and warlocks I rated, newest first
-  lines = { "|cffff7a1fPEOPLE I'VE RATED|r" }
-  local list = {}
-  for name, r in pairs(db.ratings) do list[#list + 1] = { name, r.stars, r.when or 0 } end
-  table.sort(list, function(a, b)
-    if a[3] ~= b[3] then return a[3] > b[3] end
-    return a[1] < b[1]
-  end)
-  for i = 1, math.min(10, #list) do
-    lines[#lines + 1] = ("%s  %d / 5"):format(list[i][1], list[i][2])
+  if #rows == 0 then rows[1] = { "Nothing yet." } end
+  sheets.recent(rows)
+  local function byDate(ratings, most) -- newest first
+    local list, out = {}, {}
+    for name, r in pairs(ratings) do list[#list + 1] = { name, r.stars, r.when or 0 } end
+    table.sort(list, function(a, b)
+      if a[3] ~= b[3] then return a[3] > b[3] end
+      return a[1] < b[1]
+    end)
+    for i = 1, math.min(most, #list) do out[i] = { cut(list[i][1], helper and 20 or 36), starRow(list[i][2]) } end
+    if #out == 0 then out[1] = { "None yet." } end
+    return out
   end
-  if #list == 0 then lines[2] = "None yet" end
-  reviews:SetText(table.concat(lines, "\n"))
-
-  local rated = {}
-  for name, r in pairs(db.custRatings) do rated[#rated + 1] = name .. "  " .. r.stars .. " / 5" end
-  table.sort(rated)
-  while #rated > 6 do table.remove(rated) end
-  if #rated == 0 then rated[1] = "None yet" end
-  custText:SetText(lineList("|cffff7a1fCUSTOMERS I RATED|r", rated))
+  sheets.rated(byDate(db.ratings, 10))
+  sheets.customers(byDate(db.custRatings, 4))
   local mine = {}
   for _, targets in pairs(db.notes) do
     for target, raters in pairs(targets) do
-      if raters.me then mine[#mine + 1] = target .. ': "' .. raters.me.text:sub(1, 34) .. '"' end
+      if raters.me then mine[#mine + 1] = { cut(target .. ': "' .. raters.me.text .. '"', 34), "", raters.me.at or 0 } end
     end
   end
-  table.sort(mine)
-  while #mine > 6 do table.remove(mine) end
-  if #mine == 0 then mine[1] = "None yet" end
-  noteText:SetText(lineList("|cffff7a1fCOMMENTS I LEFT|r", mine))
+  table.sort(mine, function(a, b) return a[3] > b[3] end)
+  while #mine > 4 do table.remove(mine) end
+  if #mine == 0 then mine[1] = { "None yet." } end
+  sheets.comments(mine)
 end
 
-local showPage
-local pages = {}
-function showPage(i)
+local function showPage(i)
+  book:SetShown(i == 1)
   stats:SetShown(i == 2)
-  for n, b in ipairs(pages) do
-    b.bar:SetShown(n == i)
-    b:SetAlpha(n == i and 1 or 0.65)
-  end
-  for _, tab in ipairs(tabs) do tab:SetShown(i == 1 and tab.id ~= nil) end
   if i == 2 then fillStats() end
 end
-for i, info in ipairs({ { "Map", "INV_Misc_Map_01" }, { "Status", "INV_Misc_Note_01" } }) do
-  local b = button(win, "", 64, 0, 0, function() showPage(i) end)
-  b:SetSize(64, 66)
-  b:ClearAllPoints()
-  b:SetPoint("TOPLEFT", win, "TOPRIGHT", 3, -44 - (i - 1) * 72)
-  local icon = b:CreateTexture(nil, "ARTWORK")
-  icon:SetTexture("Interface\\Icons\\" .. info[2])
-  icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  icon:SetSize(34, 34)
-  icon:SetPoint("TOP", 0, -8)
-  text(b, "GameFontHighlightSmall", "BOTTOM", 0, 7):SetText(info[1])
-  b.bar = b:CreateTexture(nil, "OVERLAY")
-  b.bar:SetColorTexture(1, 0.48, 0.12, 1)
-  b.bar:SetPoint("TOPLEFT"); b.bar:SetPoint("BOTTOMLEFT"); b.bar:SetWidth(4)
-  pages[i] = b
-end
-
-do -- kept in its own block: Lua allows 200 locals per file
-local ver = CreateFrame("Frame", nil, win)
-ver:SetAllPoints()
-ver:SetFrameLevel(win:GetFrameLevel() + 60)
-local verText = ver:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-verText:SetPoint("BOTTOMRIGHT", -16, 14)
-local getMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-verText:SetText("v" .. (getMeta and getMeta("EarLicker", "Version") or "?"))
+do -- bookmarks on the book, tabs under the board
+  local function mark(parent, text, on, w, h, x, y, page, isTab)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(w, h)
+    b:SetPoint("TOPLEFT", x, y)
+    if isTab then ns.nine(b, on and "tab_on" or "tab_off", 10) else
+      local t = ns.art(b:CreateTexture(nil, "BACKGROUND"), on and "rib_on" or "rib_off")
+      t:SetAllPoints()
+    end
+    local f = ns.text(b, isTab and 17 or 15, on and ns.GOLD or ns.CREAM)
+    f:SetPoint("CENTER", isTab and 0 or -6, 0)
+    f:SetJustifyH("CENTER")
+    f:SetText(text)
+    b:SetScript("OnClick", function() showPage(page) end)
+  end
+  mark(book, "Map", true, 84, 50, 996, -124, 1)
+  mark(book, "Ratings/\nSettings", false, 84, 60, 996, -184, 2)
+  mark(stats, "Map", false, 116, 46, 100, -692, 1, true)
+  mark(stats, "Ratings/Settings", true, 172, 46, 224, -692, 2, true)
+  local getMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local version = "v" .. (getMeta and getMeta("EarLicker", "Version") or "?")
+  local v = ns.text(book, 13, ns.BROWN); v:SetPoint("TOPLEFT", 62, -630); v:SetText(version)
+  v = ns.text(stats, 13, { 0.85, 0.75, 0.56 }); v:SetPoint("BOTTOMRIGHT", -46, 28); v:SetText(version)
 end
 
 local function toggle()
@@ -1691,9 +1723,10 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     silver:SetText(db.silver or "0")
     if db.tier then pickTier(db.tier, true) end
     place()
+    C_Timer.After(12, function() if IsInGuild() then shareVersion("GUILD") end end)
     C_Timer.After(8, function() -- remind at login if a newer version was seen before
       if db.newer and vnum(db.newer) > vnum(myVersion) then
-        print("|cffff7a1fEar Licker Services:|r version " .. db.newer .. " is out. You have " .. myVersion .. ". Update it on CurseForge.")
+        print("|cffffb84dEar Licker Services:|r version " .. db.newer .. " is out. You have " .. myVersion .. ". Update it on CurseForge.")
       else
         db.newer = nil
       end
@@ -1730,6 +1763,7 @@ win:SetScript("OnEvent", function(_, event, name, sender)
       end
     end
     checkGroup()
+    shareGroup()
   elseif event == "PLAYER_LOGOUT" and db then
     db.gold, db.silver = gold:GetText(), silver:GetText()
   end
