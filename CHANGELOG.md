@@ -1,5 +1,16 @@
 # Ear Licker Services - Changelog
 
+## v1.3.1
+
+**Release name:** Ear Licker Services v1.3.1
+
+### Fixed
+- The add-on no longer switches on everyone's nameplates when your mage is near. If an older version left them on, they're put back the way you had them.
+- Fixed an error that kept repeating when you were close to your mage in a group. It also stopped the compass.
+
+### Changed
+- The halo above your mage now only shows if you have friendly nameplates switched on yourself. The compass works either way.
+
 ## v1.3.0
 
 **Release name:** Ear Licker Services v1.3.0

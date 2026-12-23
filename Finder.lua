@@ -124,8 +124,8 @@ local function place(unit)
 end
 
 -- A halo over the mage's head once they're near. Addons may not place the game's own raid markers,
--- so it hangs on the name above the player. That name only exists while friendly names are switched on:
--- if they're off, they are switched on just for the last stretch and put back afterwards.
+-- so it hangs on the name above the player, and only shows for people who have friendly names switched on.
+-- (v1.2.6 to v1.3.0 switched them on by themselves, but the game can only do that for everybody at once.)
 local NEAR = 60 -- yards
 local halo = CreateFrame("Frame", nil, UIParent)
 halo:SetSize(84, 42)
@@ -143,42 +143,31 @@ local function haloOff()
   if worn then worn = nil; halo:Hide(); halo:SetParent(UIParent); halo:ClearAllPoints() end
 end
 
-local getVar = (C_CVar and C_CVar.GetCVar) or GetCVar
 local setVar = (C_CVar and C_CVar.SetCVar) or SetCVar
-local function firstVar(...) -- the settings have different names in different versions of the game
-  for i = 1, select("#", ...) do
-    local ok, value = pcall(getVar, (select(i, ...)))
-    if ok and value ~= nil then return (select(i, ...)), value end
-  end
-end
-local function namesOn()
-  local db = EarLickerDB
-  if db.names or InCombatLockdown() then return end
-  local show, value = firstVar("nameplateShowFriendlyPlayers", "nameplateShowFriends")
-  if not show then return end
-  local saved = {}
-  local function set(name, old)
-    if name and old ~= "1" then saved[name] = old end
-  end
-  set(show, value)
-  if value ~= "1" then set(firstVar("nameplateShowOnlyNameForFriendlyPlayerUnits", "nameplateShowOnlyNames")) end -- names, no health bars
-  set(firstVar("nameplateShowAll"))
-  db.names = saved -- remembered, so it is put back even after a crash
-  for name in pairs(saved) do pcall(setVar, name, "1") end
-end
-local function namesBack()
+local function namesBack() -- undo what an older version may have left switched on
   local db = EarLickerDB
   if not (db and db.names) or InCombatLockdown() then return end
   for name, old in pairs(db.names) do pcall(setVar, name, old) end
   db.names = nil
 end
 
-local function wearHalo(unit, yards)
-  if not yards or yards > NEAR + 15 then haloOff() namesBack() return end
-  if yards <= NEAR then namesOn() end
-  local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
-  local frame = plate and not (plate.IsForbidden and plate:IsForbidden()) and plate.UnitFrame
-  if not frame or (frame.IsForbidden and frame:IsForbidden()) then haloOff() return end
+-- the game won't look up the nameplate of a party member, so go by the name on each nameplate in view
+local function plateFrame(name)
+  if not (C_NamePlate and C_NamePlate.GetNamePlates) then return end
+  for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
+    if not (plate.IsForbidden and plate:IsForbidden()) then
+      local frame, unit = plate.UnitFrame, plate.namePlateUnitToken
+      if frame and unit and not secret(unit) and not (frame.IsForbidden and frame:IsForbidden()) then
+        local full = GetUnitName(unit, true)
+        if full and not secret(full) and Ambiguate(full, "none") == name and UnitIsPlayer(unit) then return frame end
+      end
+    end
+  end
+end
+local function wearHalo(name, yards)
+  if not yards or yards > NEAR then haloOff() return end
+  local ok, frame = pcall(plateFrame, name) -- a halo is only decoration: it must never stop the compass
+  if not ok or not frame then haloOff() return end
   if worn == frame then return end
   worn = frame
   halo:SetParent(frame)
@@ -187,7 +176,7 @@ local function wearHalo(unit, yards)
   halo:SetPoint("BOTTOM", frame, "TOP", 0, 6)
   halo:Show()
 end
-local function stopAll() clearPin() haloOff() namesBack() end
+local function stopAll() clearPin() haloOff() end
 
 local turn, wanted -- the arrow glides to where it should point
 local followed, start = nil, 0
@@ -203,7 +192,7 @@ local function paint(unit, name, job)
   local yards, angle
   if online then yards, angle = locate(unit) end
   if online then movePin(yards) else clearPin() end
-  wearHalo(unit, yards)
+  wearHalo(name, yards)
   local here = yards and yards <= HERE
   wanted = yards and not here and angle or nil
   arrow:SetShown(wanted ~= nil)
@@ -244,6 +233,7 @@ box:SetScript("OnUpdate", function(_, elapsed)
 end)
 
 local function refresh()
+  namesBack()
   local grouped = IsInGroup() and not IsInRaid()
   if grouped and not wasGrouped then hidden = false end -- new party, show again
   wasGrouped = grouped
@@ -277,9 +267,5 @@ local function refresh()
 end
 
 C_Timer.NewTicker(0.1, refresh)
-local leaving = CreateFrame("Frame") -- never leave the game with the names still changed
-leaving:RegisterEvent("PLAYER_LOGOUT")
-leaving:SetScript("OnEvent", namesBack)
-
 SLASH_EARLICKERFIND1 = "/elfind" -- bring the panel back after closing it
 SlashCmdList.EARLICKERFIND = function() hidden = false; refresh() end
