@@ -4,9 +4,11 @@
 
 **Release name:** Ear Licker Services v1.2.6
 
-**Updating from v1.2.2 or older? Close WoW completely and start it again**, or the dungeon mascots may not show.
+**After updating, close WoW completely and start it again.** This version has new pictures, and /reload may not load them.
 
 ### New
+- A new tracker for finding your mage: a compass with an arrow that turns smoothly and goes from orange to gold to green as you get closer. It shows how many yards are left, about how long it takes, and a bar that fills up on the way.
+- If more than one mage you asked is in your group, click a name under the compass to follow them instead.
 - Say thank you: when a service is done and the rating window comes up, the addon whispers a thank you to the other person. Mages and warlocks thank their customers the same way.
 
 ### Changed

@@ -1,9 +1,10 @@
--- Party finder: an arrow and distance for each party member
+-- The tracker: a compass that points to the mage you asked, once they're in your group
 local _, ns = ...
 local hidden, wasGrouped = false, false
+local HERE = 8 -- yards: close enough
 
 local box = CreateFrame("Frame", "EarLickerFinder", UIParent)
-box:SetSize(250, 60)
+box:SetSize(318, 134)
 box:SetPoint("TOP", 0, -90)
 ns.nine(box, "panel", 12)
 box:SetMovable(true)
@@ -14,28 +15,46 @@ box:SetScript("OnDragStart", box.StartMoving)
 box:SetScript("OnDragStop", box.StopMovingOrSizing)
 box:Hide()
 
-local title = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-title:SetPoint("TOPLEFT", 14, -12)
-title:SetText("|cffffdb80Find your helper|r")
-local close = CreateFrame("Button", nil, box)
-close:SetSize(20, 20)
-close:SetPoint("TOPRIGHT", -8, -8)
-close:SetNormalFontObject("GameFontHighlight")
-close:SetText("X")
-close:SetScript("OnClick", function() hidden = true; box:Hide() end)
+local dial = ns.map(box:CreateTexture(nil, "ARTWORK"), "Dial")
+dial:SetSize(104, 104)
+dial:SetPoint("TOPLEFT", 14, -15)
+local arrow = ns.map(box:CreateTexture(nil, "OVERLAY"), "Arrow")
+arrow:SetSize(104, 104)
+arrow:SetPoint("CENTER", dial)
+local star = ns.put(box, "star_on", "OVERLAY", 46) -- takes the arrow's place on arrival
+star:SetPoint("CENTER", dial)
+local unknown = ns.text(box, 40, ns.GOLD, true)
+unknown:SetPoint("CENTER", dial)
+unknown:SetText("?")
 
+local nameText = ns.text(box, 18, ns.GOLD)
+nameText:SetPoint("TOPLEFT", 130, -17)
+nameText:SetWidth(150)
+nameText:SetJustifyH("LEFT")
+if nameText.SetWordWrap then nameText:SetWordWrap(false) end
+local pic = ns.put(box, "sq_water", "ARTWORK", 22)
+pic:SetPoint("TOPLEFT", 130, -40)
+local kindText = ns.text(box, 14, ns.CREAM)
+kindText:SetPoint("LEFT", pic, "RIGHT", 6, 0)
+local bigText = ns.text(box, 21, ns.CREAM)
+bigText:SetPoint("TOPLEFT", 130, -66)
+local smallText = ns.text(box, 13, { 0.85, 0.75, 0.56 })
+smallText:SetPoint("TOPLEFT", 130, -90)
+local BAR = 172 -- fills up on the way there
+local barBack = box:CreateTexture(nil, "ARTWORK")
+barBack:SetColorTexture(0.06, 0.04, 0.02, 0.9)
+barBack:SetSize(BAR, 7)
+barBack:SetPoint("TOPLEFT", 130, -111)
+local bar = box:CreateTexture(nil, "OVERLAY")
+bar:SetSize(1, 7)
+bar:SetPoint("TOPLEFT", barBack)
+ns.button(box, "X", 24, 22, 284, -10, function() hidden = true; box:Hide() end, "btn", 12)
+
+-- anyone else I asked who is also here: click to follow them instead
 local rows = {}
-for i = 1, 4 do
-  local row = CreateFrame("Frame", nil, box)
-  row:SetSize(236, 30)
-  row:SetPoint("TOPLEFT", 12, -30 - (i - 1) * 32)
-  row.arrow = row:CreateTexture(nil, "ARTWORK")
-  row.arrow:SetTexture("Interface\\Minimap\\MinimapArrow")
-  row.arrow:SetSize(30, 30)
-  row.arrow:SetPoint("LEFT")
-  row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  row.text:SetPoint("LEFT", 36, 0)
-  rows[i] = row
+local target, pinAt = nil, 0
+for i = 1, 3 do
+  rows[i] = ns.button(box, "", 290, 24, 14, -124 - (i - 1) * 27, function(self) target, pinAt = self.unit, 0 end, "btn", 13)
 end
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
@@ -52,7 +71,7 @@ local function locate(unit)
 end
 
 -- the game's own on-screen pin, moved along with the chosen party member
-local target, pinned, lastX, lastY, lastMap, pinAt = nil, false, nil, nil, nil, 0
+local pinned, lastX, lastY, lastMap = false, nil, nil, nil
 local function clearPin()
   if pinned then C_Map.ClearUserWaypoint() end -- only remove a pin we placed
   pinned, lastX, lastY, lastMap = false, nil, nil, nil
@@ -72,64 +91,122 @@ local function movePin(yards)
   C_SuperTrack.SetSuperTrackedUserWaypoint(true)
   pinned, lastX, lastY, lastMap = true, x, y, mapID
 end
-for _, row in ipairs(rows) do
-  row:EnableMouse(true)
-  row:SetScript("OnMouseUp", function(self)
-    target, pinAt = self.unit, 0 -- click a name to move the marker to them
-  end)
+local KINDS = { Water = { "sq_water", "Water" }, Food = { "sq_food", "Food" }, ["Mage port"] = { "sq_port", "Portal" } }
+-- the name I asked for a port, water or food in the last 30 minutes, or nil
+local function helperName(unit)
+  local db = EarLickerDB
+  local first, full = UnitName(unit), GetUnitName(unit, true)
+  if secret(first) or secret(full) or not (db and db.helpers and first and full) then return end
+  full = Ambiguate(full, "none")
+  for name, at in pairs(db.helpers) do
+    if time() - at < 1800 and (name == full or name:find(first .. " ", 1, true) == 1) then
+      local job = db.served and db.served[name]
+      if not (job and job.kind == "Warlock summon") then return name, job end -- a summon brings me to them
+    end
+  end
 end
 
--- true only for someone I asked for a port, water or food in the last 30 minutes
-local function isHelper(unit)
-  local helpers = EarLickerDB and EarLickerDB.helpers
-  local first, full = UnitName(unit), GetUnitName(unit, true)
-  if not (helpers and first and full) or secret(first) or secret(full) then return false end
-  full = Ambiguate(full, "none")
-  for name, at in pairs(helpers) do
-    if time() - at < 1800 and (name == full or name:find(first .. " ", 1, true) == 1) then return true end
-  end
-  return false
+local function color(yards) -- orange far away, gold on the way, green nearly there
+  if yards > 150 then return 1, 0.55, 0.2 elseif yards > 40 then return 1, 0.84, 0.35 end
+  return 0.45, 0.95, 0.4
 end
+local function away(yards)
+  local speed = GetUnitSpeed and GetUnitSpeed("player")
+  if not speed or secret(speed) or speed < 7 then speed = 7 end -- running
+  local s = yards / speed
+  if s >= 90 then return ("about %d minutes away"):format(math.floor(s / 60 + 0.5)) end
+  return ("about %d seconds away"):format(math.max(5, math.floor(s / 5 + 0.5) * 5))
+end
+local function place(unit)
+  local mapID = C_Map.GetBestMapForUnit(unit)
+  local info = mapID and not secret(mapID) and C_Map.GetMapInfo(mapID)
+  return info and info.name
+end
+
+local turn, wanted -- the arrow glides to where it should point
+local followed, start = nil, 0
+local function paint(unit, name, job)
+  if followed ~= name then followed, start, turn = name, 0, nil end
+  local kind = KINDS[job and job.kind] or KINDS["Mage port"]
+  local label = kind[2]
+  if job and (job.kind == "Water" or job.kind == "Food") and job.also and #job.also > 0 then label = "Food and water" end
+  ns.art(pic, kind[1])
+  nameText:SetText(name)
+  kindText:SetText(label)
+  local online = UnitIsConnected(unit)
+  local yards, angle
+  if online then yards, angle = locate(unit) end
+  if online then movePin(yards) else clearPin() end
+  local here = yards and yards <= HERE
+  wanted = yards and not here and angle or nil
+  arrow:SetShown(wanted ~= nil)
+  star:SetShown(here and true or false)
+  unknown:SetShown(not yards)
+  barBack:SetShown(yards ~= nil)
+  bar:SetShown(yards ~= nil)
+  if not yards then
+    bigText:SetText(online and "Too far to point" or "Offline")
+    bigText:SetTextColor(unpack(ns.CREAM))
+    local where = online and place(unit)
+    smallText:SetText(online and (where and "They're in " .. where or "Location unknown") or "Waiting for them to come back")
+    return
+  end
+  start = math.max(start, yards, 30)
+  local r, g, b = color(yards)
+  arrow:SetVertexColor(r, g, b)
+  bar:SetColorTexture(r, g, b, 1)
+  bar:SetWidth(math.max(1, BAR * (here and 1 or 1 - yards / start)))
+  bigText:SetTextColor(r, g, b)
+  if here then
+    bigText:SetText("Right here!")
+    smallText:SetText("Say hello to " .. name:match("^[^%s%-]+"))
+  else
+    bigText:SetText(math.floor(yards + 0.5) .. " yards")
+    smallText:SetText(away(yards))
+  end
+end
+
+box:SetScript("OnUpdate", function(_, elapsed)
+  if wanted then
+    turn = turn or wanted
+    local diff = (wanted - turn + math.pi) % (2 * math.pi) - math.pi -- the short way round
+    turn = turn + diff * math.min(1, elapsed * 12)
+    arrow:SetRotation(turn)
+  end
+  star:SetAlpha(0.75 + 0.25 * math.sin(GetTime() * 5))
+end)
 
 local function refresh()
   local grouped = IsInGroup() and not IsInRaid()
   if grouped and not wasGrouped then hidden = false end -- new party, show again
   wasGrouped = grouped
   if not grouped or hidden or IsInInstance() or (EarLickerDB and EarLickerDB.noTracker) then clearPin() box:Hide() return end
-  if not (target and UnitExists(target) and isHelper(target)) then target = nil end
-  local n = 0
+  local found = {}
   for i = 1, 4 do
     local unit = "party" .. i
-    if UnitExists(unit) and isHelper(unit) then
-      target = target or unit
-      n = n + 1
-      local row, name = rows[n], UnitName(unit)
-      local yards, angle = locate(unit)
-      row.unit = unit
-      if unit == target then
-        if UnitIsConnected(unit) then movePin(yards) else clearPin() end
-        name = "> " .. name
-      end
-      row.arrow:SetShown(yards ~= nil and yards > 8)
-      if not UnitIsConnected(unit) then
-        row.text:SetText(name .. ": offline")
-      elseif not yards then
-        local mapID = C_Map.GetBestMapForUnit(unit)
-        local info = mapID and C_Map.GetMapInfo(mapID)
-        row.text:SetText(name .. ": " .. (info and info.name or "location unknown"))
-      elseif yards <= 8 then
-        row.text:SetText("|cff55ff55" .. name .. ": right here|r")
-      else
-        row.arrow:SetRotation(angle)
-        row.text:SetText(("%s: %d yards"):format(name, yards))
-      end
-      row:Show()
+    if UnitExists(unit) then
+      local name, job = helperName(unit)
+      if name then found[#found + 1] = { unit = unit, name = name, job = job } end
     end
   end
-  if n == 0 then clearPin() end
-  for i = n + 1, 4 do rows[i]:Hide() end
-  box:SetHeight(42 + n * 32)
-  box:SetShown(n > 0)
+  if #found == 0 then clearPin() box:Hide() return end
+  local main = found[1]
+  for _, f in ipairs(found) do if f.unit == target then main = f end end
+  target = main.unit
+  paint(main.unit, main.name, main.job)
+  local n = 0
+  for _, f in ipairs(found) do
+    if f ~= main then
+      n = n + 1
+      local yards = UnitIsConnected(f.unit) and locate(f.unit)
+      rows[n].unit = f.unit
+      rows[n]:SetText(f.name .. (yards and (" - " .. math.floor(yards + 0.5) .. " yards") or ""))
+      rows[n]:Show()
+    end
+  end
+  for i = n + 1, 3 do rows[i]:Hide() end
+  box:SetHeight(134 + (n > 0 and n * 27 or 0))
+  box:Show()
 end
 
 C_Timer.NewTicker(0.1, refresh)
