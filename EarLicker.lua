@@ -552,12 +552,28 @@ local ratePopText = ratePop:CreateFontString(nil, "OVERLAY", "GameFontHighlight"
 ratePopText:SetPoint("TOP", 0, -17)
 for n = 1, 5 do
   button(ratePop, n .. " " .. ns.icon("star_on", 13), 42, 34 + (n - 1) * 52, -50, function()
+    ratePop.thank()
     if ratePop.mode == "customer" then saveCustomer(ratePop.target, ratePop.raw, n)
     else setRate(ratePop.target) saveRating(n) end
     ratePop:Hide()
   end)
 end
-button(ratePop, "Skip", 60, 130, -80, function() ratePop:Hide() end)
+ratePop.skip = button(ratePop, "Skip", 60, 130, -80, function() ratePop:Hide() end)
+-- a thank-you goes out with any number of stars, so it never gives the rating away
+ratePop.tick = button(ratePop, "", 136, 60, -80, function() db.noThanks = not db.noThanks or nil; ratePop.paint() end)
+function ratePop.paint()
+  ratePop.tick:SetText(ns.icon(db.noThanks and "check_off" or "check_on", 16) .. " Say thank you")
+end
+function ratePop.job() return (ratePop.mode == "customer" and db.requested or db.served)[ratePop.target] end
+function ratePop.thank()
+  local job = ratePop.job()
+  if db.noThanks or not ratePop.tick:IsShown() or not job or job.thanked then return end
+  if InCombatLockdown() or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()) then return end
+  job.thanked = true
+  local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+  -- must not name the service: the other side's addon would take it for a new request
+  send(ratePop.mode == "customer" and "Thank you, and safe travels! :)" or "Thank you so much for your help! :)", "WHISPER", nil, ratePop.raw or ratePop.target)
+end
 
 local function showRatePop(name, mode, raw)
   ratePop.mode, ratePop.target, ratePop.raw = mode, name, raw
@@ -566,6 +582,12 @@ local function showRatePop(name, mode, raw)
   else
     ratePopText:SetText("Thanks for using Ear Licker!\nHow was " .. who(name) .. "'s service?")
   end
+  local job = ratePop.job()
+  local fresh = job and not job.thanked and time() - job.at < 7200 -- too late to thank someone for yesterday
+  ratePop.tick:SetShown(fresh and true or false)
+  ratePop.skip:ClearAllPoints()
+  ratePop.skip:SetPoint("TOPLEFT", fresh and 202 or 130, -80)
+  ratePop.paint()
   ratePop:Show()
 end
 
@@ -1092,7 +1114,7 @@ local popupText = popup:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 popupText:SetPoint("TOP", 0, -18)
 popupText:SetSpacing(4)
 local onSend, onSkip
-button(popup, "Send whisper", 120, 20, -176, function() onSend() end)
+popup.send = button(popup, "Send whisper", 120, 20, -176, function() onSend() end)
 button(popup, "Skip", 90, 190, -176, function() onSkip() end)
 
 local function showCard(name, level, what, send, skip)
@@ -1111,7 +1133,21 @@ local function showCard(name, level, what, send, skip)
   for _, line in ipairs(commentsFor("h", name)) do lines[#lines + 1] = line end
   popupText:SetText(table.concat(lines, "\n"))
   popup:Show()
+  -- give their addon a few seconds to answer: people who have it get a shorter whisper
+  if popup.about == name then return end -- same card, only refreshed
+  popup.about = name
+  local tries = 0
+  local function check()
+    if popup.about ~= name then return end
+    local wait = not db.users[who(name)] and tries < 8 and not IsInInstance()
+    popup.send:SetEnabled(not wait)
+    popup.send:SetText(wait and "One moment..." or "Send whisper")
+    tries = tries + 1
+    if wait then C_Timer.After(0.5, check) end
+  end
+  check()
 end
+popup:SetScript("OnHide", function() popup.about = nil end)
 
 -- Whispering: one person at a time, a new one every 2 minutes.
 -- Mages and warlocks each have their own lane, so a summon can be asked for while waiting on water
