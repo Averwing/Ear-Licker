@@ -228,9 +228,9 @@ local function offerDrinks(mage)
   local key, name = look4place()
   name = (name or ""):gsub("^The ", "the ")
   for _, start in ipairs(THE) do if name:find(start) then name = "the " .. name break end end
-  local avg, n = core.score(mage.name)
-  show("Welcome to " .. name .. "!", "Hi, my name is " .. NAMES[key] .. "! Your mage is " .. mage.name .. (n > 0 and " " .. ns.icon("star_on", 13):rep(math.floor(avg + 0.5)) or "")
-    .. ". Would you like me to ask for some " .. (water and food and "food or water" or water and "water" or "food") .. "?", function() run.asked[mage.name] = true end)
+  askButton:SetText("Ask " .. mage.name:match("^[^%s%-]+"))
+  show("Welcome to " .. name .. "!", "Hi, my name is " .. NAMES[key] .. "! I've noticed that you have a mage friend with you. Would you like me to ask for some "
+    .. (water and food and "food or water" or water and "water" or "food") .. "?", function() run.asked[mage.name] = true end)
   return true
 end
 
