@@ -89,8 +89,8 @@ def _(p):
 @m('deadmines')  # pirate rat
 def _(p):
     critter(p,'9a8f86','ddd3c6',ears='big',inner='e8a79c',tail='thin'); p.el(61,43,7.2,7.6,H('2a2320'),1.5,shade=False); p.line([(37,30),(74,48)],lw=2); p.cur((20,29),[(30,24,34,4,50,8),(66,4,70,24,80,29),(62,20,38,20,20,29)],H('33302f')); p.el(50,17,3.6,3.4,W,0,shade=False); p.line([(45,23),(55,20)],W,1.6); p.line([(45,20),(55,23)],W,1.6)
-@m('shadowfang')  # wolf pup and moon
-def _(p): critter(p,'7d8596','dfe3ea',ears='pointy',tail='bush',iris=H('e0a020'),eyes='glow',back=lambda p:p.el(26,26,20,20,H('f6eec0'))); 
+@m('shadowfang')  # wolf pup
+def _(p): critter(p,'7d8596','dfe3ea',ears='pointy',tail='bush',iris=H('e0a020'),eyes='glow'); 
 @m('blackfathom')  # little turtle
 def _(p):
     p.el(50,74,33,22,H('3c7a6d')); [p.el(x,y,6.5,5.5,H('66b09a'),1.6) for x,y in ((28,76),(72,76),(38,88),(62,88))]; p.el(26,92,8,5,H('8fd0a5')); p.el(74,92,8,5,H('8fd0a5')); p.el(50,46,24,21,H('8fd0a5')); p.eyes(44,11,5.4); p.smile(53,3.6); p.cheeks(51); [p.el(x,y,r,r,H('bfe9ff'),1.6) for x,y,r in ((82,40,5),(89,26,3.5),(79,19,2.6))]
