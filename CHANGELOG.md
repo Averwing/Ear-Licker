@@ -1,5 +1,12 @@
 # Ear Licker Services - Changelog
 
+## v1.2.4
+
+**Release name:** Ear Licker Services v1.2.4
+
+### Changed
+- The dungeon mascot now checks your bags. If you already have enough mage food and water, it won't ask. If you only have one of them, it only offers the other. Fewer than 5, or food and water that is too low for your level, doesn't count.
+
 ## v1.2.3
 
 **Release name:** Ear Licker Services v1.2.3

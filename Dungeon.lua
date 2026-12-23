@@ -201,10 +201,27 @@ local function note(mage, kind, also, city)
   if kind ~= "Warlock summon" then db.run.helper = mage.name end
 end
 
-local function offerDrinks(mage)
+-- conjured food and water: item number = level needed to use it
+local WATER = { [5350] = 1, [2288] = 5, [2136] = 15, [3772] = 25, [8077] = 35, [8078] = 45, [8079] = 55 }
+local FOOD = { [5349] = 1, [1113] = 5, [1114] = 15, [1487] = 25, [8075] = 35, [8076] = 45, [22895] = 55 }
+local ENOUGH = 5
+local function carrying(items, best) -- enough in my bags already? Anything more than one rank too old doesn't count
+  local count, n = (C_Item and C_Item.GetItemCount) or GetItemCount, 0
+  for id, level in pairs(items) do
+    if level >= best - 10 then n = n + (open(count(id)) or 0) end
+  end
+  return n >= ENOUGH
+end
+local function needs(mage) -- the water and food this mage can make that I don't have yet
   local water = not NO_MANA[select(2, UnitClass("player"))] and core.bestTier(1, mage.level)
   local food = core.bestTier(2, mage.level)
+  return water and not carrying(WATER, water) and water or nil, food and not carrying(FOOD, food) and food or nil
+end
+local offeredMage, offeredNeeds -- who and what the open window is about
+local function offerDrinks(mage)
+  local water, food = needs(mage)
   if not (water or food) then return end
+  offeredMage, offeredNeeds = mage, (water and "w" or "") .. (food and "f" or "")
   local run = DB().run
   local x = 138
   for i, can in ipairs({ water or false, food or false }) do
@@ -464,11 +481,21 @@ local function look()
   if run.done then
     if shownFor == "drinks" then box:Hide() shownFor = nil end
     if not run.portal and not box:IsShown() and time() - run.doneAt >= 5 and time() - run.doneAt < 900 and offerPortal() then shownFor = "portal" end
+  elseif shownFor == "drinks" and box:IsShown() then
+    local water, food = needs(offeredMage) -- traded in the meantime?
+    if not (water or food) then
+      box.answered()
+      shownFor = nil
+    elseif (water and "w" or "") .. (food and "f" or "") ~= offeredNeeds then
+      offerDrinks(offeredMage)
+    end
   elseif not box:IsShown() then
     shownFor = nil
     for _, mage in ipairs(helpers("MAGE")) do
       if run.asked[mage.name] then break end -- one offer is enough, even with two mages
       if offerDrinks(mage) then shownFor = "drinks" break end
+      local water, food = core.bestTier(1, mage.level), core.bestTier(2, mage.level)
+      if water or food then run.asked[mage.name] = true break end -- I came with enough: don't pop up halfway through
     end
   end
 end
