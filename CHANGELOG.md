@@ -9,6 +9,10 @@
 - The button is only for mages the add-on found for you, not ones you asked in a dungeon or raid group. It can't be used during combat.
 - Sending a whisper now closes the chat tabs of people the add-on whispered before who never answered. Anyone who replied, joined your group, or got another message from you keeps their tab.
 
+### Changed
+- Whispers to a mage or warlock in your own dungeon or raid group are much shorter.
+- In dungeon and raid groups, the rating window only comes up if they really helped you: a finished trade, a portal, or a summon from your warlock. Before, it also came up when nothing happened, or when somebody else summoned you.
+
 ## v1.3.1
 
 **Release name:** Ear Licker Services v1.3.1

@@ -749,7 +749,7 @@ C_Timer.NewTicker(0.5, function()
     if hinst == inst and (hy - y) ^ 2 + (hx - x) ^ 2 <= NEAR ^ 2 then
       job.met = true
       if db.served[job.name] then db.served[job.name].near = true end -- remembered, in case of a reload
-      if job.summon and job.jumped and GetTime() - job.jumped < 15 then done = true end
+      if job.summon and job.jumped and GetTime() - job.jumped < 15 and (not job.grouped or ns.byLock(job.name)) then done = true end
     end
   end
   if not done and not job.summon then job.jumped = nil end -- moved before meeting the mage: not their portal

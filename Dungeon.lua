@@ -179,10 +179,10 @@ local function say(text, channel, name)
 end
 -- food and water are just for me, so that is a whisper
 local function whisper(mage, ask)
-  local msg = "Hey, could I get " .. ask .. ", please? We're in the same group."
+  local msg = "Hey, could I get " .. ask .. ", please? :)" -- short: we're already in a group together
   -- the add-on's name has to stay in: the mage's add-on looks for it to spot a request
-  if not DB().users[mage.name] then msg = msg .. " I'm using the Ear Licker Services addon, which also lets you turn these messages off once installed." end
-  if say(msg .. " Thanks :)", "WHISPER", mage.name) then
+  if not DB().users[mage.name] then msg = msg .. " (Ear Licker Services)" end
+  if say(msg, "WHISPER", mage.name) then
     core.noteAsked(mage.name, "me")
     return true
   end
@@ -192,13 +192,12 @@ end
 local function note(mage, kind, also, city)
   local db, old = DB(), DB().served[mage.name]
   also = also or {}
-  if old and old.grouped and not old.counted and time() - old.at < 21600 then -- one rating covers the water and the portal
+  if old and old.grouped and (old.met or old.done) and not old.counted and time() - old.at < 21600 then -- one rating covers the water and the portal
     also[#also + 1] = old.kind
     for _, k in ipairs(old.also or {}) do also[#also + 1] = k end
   end
   db.helpers[mage.name] = time()
   db.served[mage.name] = { at = time(), kind = kind, also = also, met = false, grouped = true, city = city }
-  if kind ~= "Warlock summon" then db.run.helper = mage.name end
 end
 
 -- conjured food and water: item number = level needed to use it
@@ -412,10 +411,20 @@ local function finish()
   if run and not run.done and inDungeon() then run.done, run.doneAt = true, time() end
 end
 
+local summonedBy
+local function byLock(lock) -- was it my warlock, and not a meeting stone or somebody else?
+  if type(summonedBy) ~= "string" or summonedBy == "" then return true end -- the game didn't say
+  local name = core.who(summonedBy)
+  return name == lock or lock:find(name .. " ", 1, true) == 1 -- the game may give the first name only
+end
+ns.byLock = byLock
 local events = CreateFrame("Frame")
 for _, e in ipairs({ "ENCOUNTER_END", "BOSS_KILL", "LFG_COMPLETION_REWARD", "CONFIRM_SUMMON" }) do pcall(events.RegisterEvent, events, e) end
 events:SetScript("OnEvent", function(_, event, _, name, _, _, success)
-  if event == "CONFIRM_SUMMON" then offered = GetTime()
+  if event == "CONFIRM_SUMMON" then
+    offered = GetTime()
+    local ok, from = pcall(function() return C_SummonInfo.GetSummonConfirmSummoner() end)
+    summonedBy = ok and open(from) or nil
   elseif event == "LFG_COMPLETION_REWARD" then finish()
   elseif isLast(name) and (event == "BOSS_KILL" or open(success) == 1) then finish() end
 end)
@@ -431,16 +440,8 @@ local function look()
     if shownFor and box:IsShown() then box:Hide() shownFor = nil end -- comes back after the fight
     return
   end
-  if run and run.helper then -- no trade seen (a table, or it was missed): ask once the dungeon or the group is over
-    local job = db.served[run.helper]
-    local together = core.partyHas(run.helper)
-    if job and job.grouped and not job.done and job.kind ~= "Mage port" and time() - job.at < 21600
-      and (not together or (run.done and not inside)) then
-      core.jobDone(run.helper)
-    end
-  end
   local job = db.lock and db.served[db.lock]
-  if job and dungeon and offered and GetTime() - offered < 180 and not job.done then -- summoned straight inside
+  if job and dungeon and offered and GetTime() - offered < 180 and not job.done and time() - job.at < 3600 and byLock(db.lock) then
     offered = nil
     core.jobDone(db.lock)
   end
