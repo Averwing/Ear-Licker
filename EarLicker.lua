@@ -1187,7 +1187,42 @@ local popupText = popup:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 popupText:SetPoint("TOP", 0, -18)
 popupText:SetSpacing(4)
 local onSend, onSkip
-popup.send = button(popup, "Send whisper", 120, 20, -176, function() onSend() end)
+-- Whisper tabs nobody answered: the game opens a tab for each person, so sending the next whisper closes the last.
+-- Closing goes through a real click on the tab (a macro on this button), so the game's chat stays untouched by the
+-- addon. If that person answers after all, the game opens a new tab by itself.
+ns.silent = {} -- name = "sending" or "waiting", for whispers from here without any answer yet
+local function silentTabs()
+  local lines = {}
+  for _, frameName in pairs(CHAT_FRAMES or {}) do
+    local f, tab = _G[frameName], _G[frameName .. "Tab"]
+    if f and tab and f.isTemporary and f.inUse and f.chatType == "WHISPER" then
+      local target = f.chatTarget
+      if target and not (issecretvalue and issecretvalue(target)) then
+        target = Ambiguate(target, "none")
+        for name in pairs(ns.silent) do
+          if name:lower() == target:lower() and not UnitInParty(name) and #lines < 6 then
+            lines[#lines + 1] = "/click " .. frameName .. "Tab MiddleButton"
+          end
+        end
+      end
+    end
+  end
+  return table.concat(lines, "\n")
+end
+do
+  local ok, b = pcall(CreateFrame, "Button", "EarLickerSendButton", popup, "InsecureActionButtonTemplate")
+  if not ok or not b then b = CreateFrame("Button", nil, popup) end
+  ns.dress(b, "btn", 12)
+  b:SetSize(120, 24)
+  b:SetPoint("TOPLEFT", 20, -176)
+  b:SetText("Send whisper")
+  b:RegisterForClicks("LeftButtonUp")
+  b:SetAttribute("type", "macro")
+  b:SetAttribute("useOnKeyDown", false)
+  b:SetScript("PreClick", function(self) self:SetAttribute("macrotext", silentTabs()) end)
+  b:SetScript("PostClick", function() onSend() end)
+  popup.send = b
+end
 button(popup, "Skip", 90, 190, -176, function() onSkip() end)
 
 local function showCard(name, level, what, send, skip)
@@ -1348,6 +1383,7 @@ local function offerNext(lane)
     end
     hideCard()
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    ns.silent[Ambiguate(name, "none")] = "sending"
     send(message(lane, person.tier, name), "WHISPER", nil, name)
     noteAsked(name, "me")
     db.helpers[who(name)] = lane.service <= 3 and time() or nil
@@ -2083,6 +2119,7 @@ win:RegisterEvent("WHO_LIST_UPDATE")
 win:RegisterEvent("PLAYER_LOGOUT")
 win:RegisterEvent("PLAYER_ENTERING_WORLD")
 win:RegisterEvent("CHAT_MSG_WHISPER")
+win:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
 win:RegisterEvent("GROUP_ROSTER_UPDATE")
 win:SetScript("OnEvent", function(_, event, name, sender)
   if event == "PLAYER_REGEN_DISABLED" then
@@ -2137,8 +2174,16 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     end
   elseif event == "WHO_LIST_UPDATE" and pending then
     showResults()
+  elseif event == "CHAT_MSG_WHISPER_INFORM" then -- I wrote to someone
+    if issecretvalue and issecretvalue(sender) then return end
+    local to = Ambiguate(sender, "none")
+    ns.silent[to] = ns.silent[to] == "sending" and "waiting" or nil -- I added something by hand: keep that tab
   elseif event == "CHAT_MSG_WHISPER" then
-    if issecretvalue and (issecretvalue(sender) or issecretvalue(name)) then return end
+    if issecretvalue and (issecretvalue(sender) or issecretvalue(name)) then
+      wipe(ns.silent) -- the game won't say who answered, so close nobody
+      return
+    end
+    ns.silent[Ambiguate(sender, "none")] = nil
     -- someone asked me through the addon (their whisper carries its name, or I know them as a user)
     local _, class = UnitClass("player")
     local low = name:lower()
