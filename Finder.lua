@@ -72,7 +72,9 @@ do
     b:SetPoint("TOPLEFT", 14, -124)
     b:RegisterForClicks("LeftButtonUp")
     b:SetAttribute("useOnKeyDown", false)
-    b:SetAttribute("type", "macro")
+    b:SetAttribute("type", "raidtarget") -- the game's own action for this; "/tm" from an addon's button gets refused
+    b:SetAttribute("marker", 1)
+    b:SetAttribute("action", "toggle")
     b:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
       GameTooltip:SetText("Star above their head")
@@ -99,7 +101,7 @@ local function showMark(unit, job)
   if not on then return false end
   if mark.unit ~= unit then
     mark.unit = unit
-    mark:SetAttribute("macrotext", "/tm [@" .. unit .. "] 1")
+    mark:SetAttribute("unit", unit)
   end
   local index = GetRaidTargetIndex(unit)
   mark.starred = not secret(index) and index == 1
