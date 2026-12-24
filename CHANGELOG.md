@@ -1,8 +1,8 @@
 # Ear Licker Services - Changelog
 
-## v1.3.4
+## v1.3.3
 
-**Release name:** Ear Licker Services v1.3.4
+**Release name:** Ear Licker Services v1.3.3
 
 ### New
 - Tip reminder: when you trade with someone you offered a tip, a small note above the trade window shows how much. It turns into a check mark once you've put the money in.
