@@ -11,10 +11,6 @@
 ### Changed
 - When two mages or warlocks are rated the same, the one who also has the add-on is asked first. They can answer with one click.
 
-## v1.3.3
-
-**Release name:** Ear Licker Services v1.3.3
-
 ### Fixed
 - "You aren't in a party" no longer shows up in chat because of this add-on. It could happen when you left a group before the add-on had shared its version with it.
 
