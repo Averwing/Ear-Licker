@@ -321,5 +321,62 @@ local function refresh()
 end
 
 C_Timer.NewTicker(0.1, refresh)
+-- Water, food and the tip for a portal change hands in a trade, so open it once I'm standing with the mage I asked (they have to be in my group,
+-- the game doesn't say where other people are). Only when nobody is busy, and at most twice, so closing it means closing it.
+do
+  local TRADE_YARDS, still, tried = 7, 0, nil
+  local wait = CreateFrame("Frame")
+  wait:RegisterEvent("TRADE_SHOW")
+  wait:SetScript("OnEvent", function() -- any trade with them counts, also one they opened
+    local with = EarLickerDB and UnitName("NPC")
+    if not with or secret(with) then return end
+    for name, job in pairs(EarLickerDB.served) do
+      if name == with or name:find(with .. " ", 1, true) == 1 then job.opened = 2 end
+    end
+  end)
+  local function casting(unit) -- making water, opening a portal... a hidden spell is still a spell
+    local cast, channel = UnitCastingInfo and UnitCastingInfo(unit), UnitChannelInfo and UnitChannelInfo(unit)
+    return secret(cast) or secret(channel) or cast ~= nil or channel ~= nil
+  end
+  local function wants(job) -- a portal only needs a trade for the tip I promised
+    if job.done or (job.opened or 0) >= 2 then return false end
+    return job.kind == "Water" or job.kind == "Food" or job.kind == "Mage port" and job.tip and not job.tipped
+  end
+  local function busy(unit)
+    if InCombatLockdown() or UnitIsDeadOrGhost("player") or UnitIsDeadOrGhost(unit) then return true end
+    if TradeFrame and TradeFrame:IsShown() or MerchantFrame and MerchantFrame:IsShown() then return true end
+    local speed = GetUnitSpeed("player")
+    if secret(speed) or speed > 0 then return true end
+    if casting("player") then return true end
+    for i = 1, 4 do -- let the mage finish, and anyone else in my group who is close by
+      local other = "party" .. i
+      if UnitExists(other) and casting(other) then
+        local yards = locate(other)
+        if other == unit or not yards or yards <= 40 then return true end
+      end
+    end
+  end
+  C_Timer.NewTicker(0.5, function()
+    local db = EarLickerDB
+    if not db or not db.served or db.noTrade or not IsInGroup() or IsInRaid() or IsInInstance() then still = 0 return end
+    for i = 1, 4 do
+      local unit = "party" .. i
+      local name, job = nil, nil
+      if UnitExists(unit) then name, job = helperName(unit) end
+      if job and wants(job) and GetTime() - (tried or -60) > 15 then
+        local yards = UnitIsConnected(unit) and locate(unit)
+        if yards and yards <= TRADE_YARDS and not busy(unit) then
+          still = still + 1
+          if still < 3 then return end -- standing together for a second
+          still, tried, job.opened = 0, GetTime(), (job.opened or 0) + 1
+          InitiateTrade(unit)
+          return
+        end
+      end
+    end
+    still = 0
+  end)
+end
+
 SLASH_EARLICKERFIND1 = "/elfind" -- bring the panel back after closing it
 SlashCmdList.EARLICKERFIND = function() hidden = false; refresh() end

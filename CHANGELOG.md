@@ -7,6 +7,7 @@
 ### New
 - Tip reminder: when you trade with someone you offered a tip, a small note above the trade window shows how much. It turns into a check mark once you've put the money in.
 - New players get a short welcome from Lantern Lou the first time they open the book. Type /earlicker welcome to see it again.
+- The trade window opens by itself when you reach the mage you asked, once they're in your group: for water and food, or to pay the tip you offered for a portal. It waits while the mage or anyone in your group nearby is casting. You can turn it off under Settings: "Open trade for me".
 
 ### Changed
 - When two mages or warlocks are rated the same, the one who also has the add-on is asked first. They can answer with one click.

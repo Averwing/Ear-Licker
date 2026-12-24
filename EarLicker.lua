@@ -1917,6 +1917,11 @@ local trackButton = ns.check(settings, "Helper tracker", "A compass to the mage 
   db.noTracker = not db.noTracker or nil
   self:Tick(not db.noTracker)
 end)
+ns.tradeButton = ns.check(settings, "Open trade for me", "When you reach the mage you asked.", 540, -46, function(self)
+  db.noTrade = not db.noTrade or nil
+  self:Tick(not db.noTrade)
+end)
+ns.tradeButton:SetWidth(370)
 local dungeonButton = ns.check(settings, "Dungeon pop-ups", "Offers food, water, portals and summons from your own group.", 18, -96, function(self)
   db.noDungeon = not db.noDungeon or nil
   self:Tick(not db.noDungeon)
@@ -1978,6 +1983,7 @@ local function cut(text, n) return #text > n and text:sub(1, n - 2) .. ".." or t
 function fillStats()
   serviceButton:Tick(not db.outOfService)
   trackButton:Tick(not db.noTracker)
+  ns.tradeButton:Tick(not db.noTrade)
   local _, class = UnitClass("player")
   local helper = class == "MAGE" or class == "WARLOCK"
   serviceButton:SetShown(helper)
@@ -1986,6 +1992,7 @@ function fillStats()
   dungeonButton:Tick(not db.noDungeon)
   serviceButton:SetPoint("TOPLEFT", 18, helper and -40 or -46)
   trackButton:SetPoint("TOPLEFT", 18, helper and -82 or -46)
+  ns.tradeButton:SetPoint("TOPLEFT", 540, helper and -40 or -46)
   dungeonButton:SetPoint("TOPLEFT", 18, helper and -124 or -96)
   sheets[3]:SetShown(helper)
   for i = 1, 3 do
