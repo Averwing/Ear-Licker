@@ -1038,12 +1038,20 @@ local function ratingPayload(to)
     .. "C;" .. pairsText(db.custRatings, them, 100, db.taken.c)
 end
 
+local function groupChannel()
+  if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+  return IsInRaid() and "RAID" or IsInGroup() and "PARTY" or nil
+end
+
 C_Timer.NewTicker(1.5, function() -- paced so the game doesn't throttle us
   if not db or InCombatLockdown() or IsInInstance() then return end
   local note = table.remove(notices, 1)
   if note then
     if note.dist then
-      if note.dist ~= "GUILD" or IsInGuild() then C_ChatInfo.SendAddonMessage(PREFIX, note.text, note.dist) end
+      -- a note can wait here through a fight or a dungeon, so look again: am I still in that guild or group?
+      local still
+      if note.dist == "GUILD" then still = IsInGuild() else still = note.dist == groupChannel() end
+      if still then C_ChatInfo.SendAddonMessage(PREFIX, note.text, note.dist) end
     else
       C_ChatInfo.SendAddonMessage(PREFIX, note.text, "WHISPER", note.to)
     end
@@ -1072,10 +1080,6 @@ local function askStatus(name) notices[#notices + 1] = { to = name, text = "?" }
 local recheckCard, onDeclined
 
 -- tell the guild and group which version this is, so one person updating lets everyone know
-local function groupChannel()
-  if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
-  return IsInRaid() and "RAID" or IsInGroup() and "PARTY" or nil
-end
 local function shareVersion(dist)
   if dist then notices[#notices + 1] = { dist = dist, text = "v=" .. myVersion .. ";" } end
 end

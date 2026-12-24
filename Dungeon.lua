@@ -262,6 +262,7 @@ local function offerPortal()
         if c then
           b:SetText(c[1])
           b.pick = function() -- a portal is for the whole group, so ask where everyone can see it; a raid is too big for that
+            if not IsInGroup() then box:Hide() return end -- left the group while the window was open
             local ask, sent = "could you open a portal to " .. c[1] .. ", please?", nil
             if IsInRaid() then
               sent = say("Thanks for the run! " .. ask:gsub("^%l", string.upper) .. " :)" .. (DB().users[mage.name] and "" or AD), "WHISPER", mage.name)

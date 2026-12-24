@@ -1,5 +1,12 @@
 # Ear Licker Services - Changelog
 
+## v1.3.3
+
+**Release name:** Ear Licker Services v1.3.3
+
+### Fixed
+- "You aren't in a party" no longer shows up in chat because of this add-on. It could happen when you left a group before the add-on had shared its version with it.
+
 ## v1.3.2
 
 **Release name:** Ear Licker Services v1.3.2
