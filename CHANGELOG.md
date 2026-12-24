@@ -1,5 +1,16 @@
 # Ear Licker Services - Changelog
 
+## v1.3.4
+
+**Release name:** Ear Licker Services v1.3.4
+
+### New
+- Tip reminder: when you trade with someone you offered a tip, a small note above the trade window shows how much. It turns into a check mark once you've put the money in.
+- New players get a short welcome from Lantern Lou the first time they open the book. Type /earlicker welcome to see it again.
+
+### Changed
+- When two mages or warlocks are rated the same, the one who also has the add-on is asked first. They can answer with one click.
+
 ## v1.3.3
 
 **Release name:** Ear Licker Services v1.3.3

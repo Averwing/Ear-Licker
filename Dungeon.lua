@@ -480,3 +480,107 @@ local function look()
   end
 end
 C_Timer.NewTicker(3, look)
+
+-- The first time someone opens the book, a mascot explains it in three steps ("/earlicker welcome" shows it again)
+do
+  local f
+  local function build(book)
+    f = CreateFrame("Frame", nil, book)
+    f:SetSize(560, 300)
+    f:SetPoint("CENTER", 0, 10)
+    f:SetFrameLevel(book:GetFrameLevel() + 80)
+    f:EnableMouse(true)
+    ns.nine(f, "panel", 12)
+    local back = ns.map(f:CreateTexture(nil, "ARTWORK"), "Mascots")
+    back:SetTexCoord(0.75, 1, 0.75, 1)
+    back:SetSize(130, 130)
+    back:SetPoint("TOPLEFT", 18, -58)
+    local lou = ns.map(f:CreateTexture(nil, "OVERLAY"), "Mascots") -- the first mascot in the picture
+    lou:SetTexCoord(0, 0.125, 0, 0.125)
+    lou:SetSize(120, 120)
+    lou:SetPoint("CENTER", back, 0, 4)
+    local name = ns.text(f, 17, ns.GOLD, true)
+    name:SetPoint("TOP", back, "BOTTOM", 0, -8)
+    name:SetText(NAMES.cave)
+    local head = ns.text(f, 20, ns.GOLD)
+    head:SetPoint("TOPLEFT", 166, -20)
+    head:SetText("Welcome to Ear Licker Services!")
+    local above = ns.text(f, 15, ns.CREAM)
+    above:SetPoint("TOPLEFT", 166, -50)
+    above:SetWidth(370)
+    above:SetText("Hi, my name is " .. NAMES.cave .. "! Getting help is easy:")
+    for i, step in ipairs({
+      "Pick what you need: water, food, a portal or a summon.",
+      "Going somewhere? Click the place on the map.",
+      "Press the red Whisper button. I'll find someone, and nothing is sent until you press Send whisper.",
+    }) do
+      local y = -80 - (i - 1) * 48
+      local n = ns.text(f, 24, ns.GOLD, true)
+      n:SetPoint("TOPLEFT", 168, y)
+      n:SetText(i)
+      local line = ns.text(f, 15, ns.CREAM)
+      line:SetPoint("TOPLEFT", 194, y - 4)
+      line:SetWidth(342)
+      line:SetSpacing(2)
+      line:SetText(step)
+    end
+    ns.button(f, "Got it!", 130, 30, 406, -252, function() DB().welcomed = true f:Hide() end, "btn", 15)
+  end
+  function ns.welcome(book)
+    if DB().welcomed then return end
+    if not f then build(book) end
+    f:Show()
+  end
+end
+
+-- "You offered 1g": a reminder on the trade window, for someone I promised a tip
+do
+  local f = CreateFrame("Frame", "EarLickerTipBox", UIParent)
+  f:SetSize(300, 62)
+  f:SetFrameStrata("HIGH")
+  f:SetClampedToScreen(true)
+  ns.nine(f, "panel", 12)
+  f:Hide()
+  local icon = ns.put(f, "coin_g", "ARTWORK", 32)
+  icon:SetPoint("LEFT", 16, 0)
+  local line = ns.text(f, 17, ns.GOLD)
+  line:SetPoint("TOPLEFT", 60, -12)
+  local small = ns.text(f, 13, ns.CREAM)
+  small:SetPoint("TOPLEFT", 60, -35)
+  small:SetWidth(226)
+  local job, name, paid
+  local WHAT = { Water = "the water", Food = "the food", ["Mage port"] = "the portal", ["Warlock summon"] = "the summon" }
+  local function copper(tip) return (tonumber(tip:match("(%d+)g")) or 0) * 10000 + (tonumber(tip:match("(%d+)s")) or 0) * 100 end
+  local function paint()
+    local put = GetPlayerTradeMoney and open(GetPlayerTradeMoney()) or 0
+    paid = put >= copper(job.tip)
+    ns.art(icon, paid and "check_on" or job.tip:find("g") and "coin_g" or "coin_s")
+    line:SetText(paid and "Tip added: " .. job.tip or "You offered " .. job.tip)
+    small:SetText(paid and "Thanks for keeping your word!" or "To " .. name:match("^%S+") .. ", for " .. (WHAT[job.kind] or "the help"))
+  end
+  local function find(with) -- the newest promise to the person I'm trading with, from the last hour
+    local best
+    for n, j in pairs(DB().served) do
+      if j.tip and not j.tipped and time() - j.at < 3600 and (n == with or n:find(with .. " ", 1, true) == 1)
+        and (not best or j.at > best.at) then best, name = j, n end
+    end
+    return best
+  end
+  for _, e in ipairs({ "TRADE_SHOW", "PLAYER_TRADE_MONEY", "TRADE_CLOSED", "UI_INFO_MESSAGE" }) do pcall(f.RegisterEvent, f, e) end
+  f:SetScript("OnEvent", function(_, event, _, text)
+    if event == "TRADE_SHOW" then
+      local with = open(UnitName("NPC"))
+      job, paid = with and DB() and find(with) or nil, false
+      if not job then f:Hide() return end
+      f:ClearAllPoints()
+      if TradeFrame then f:SetPoint("BOTTOM", TradeFrame, "TOP", 0, 6) else f:SetPoint("TOP", UIParent, "TOP", 0, -80) end
+      paint()
+      f:Show()
+    elseif not job then return
+    elseif event == "PLAYER_TRADE_MONEY" then if f:IsShown() then paint() end
+    elseif event == "TRADE_CLOSED" then f:Hide() -- the "complete" message can still follow
+    elseif paid and ERR_TRADE_COMPLETE and open(text) == ERR_TRADE_COMPLETE then
+      job.tipped, job = true, nil -- kept my word: no more reminders
+    end
+  end)
+end

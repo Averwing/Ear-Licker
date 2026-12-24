@@ -1386,7 +1386,8 @@ local function offerNext(lane)
     send(message(lane, person.tier, name), "WHISPER", nil, name)
     noteAsked(name, "me")
     db.helpers[who(name)] = lane.service <= 3 and time() or nil
-    db.served[who(name)] = { at = time(), kind = kinds[lane.service], met = false } -- met: we grouped up or finished a trade; a reply alone could be a "no"
+    db.served[who(name)] = { at = time(), kind = kinds[lane.service], met = false,
+      tip = lane.offer ~= "" and lane.offer or nil } -- tip: for the reminder when we trade. met: we grouped up or finished a trade; a reply alone could be a "no"
     tellPeers(name)
     tried[name], lane.asked[name], lane.last, db.last = true, true, name, name
     db.jobDone = nil
@@ -1488,10 +1489,12 @@ local function showResults()
       end
     end
   end
-  table.sort(queue, function(a, b) -- my water/food rank first, then best rated
+  table.sort(queue, function(a, b) -- my water/food rank first, then best rated, then people who have the addon too
     if service <= 2 and a.tier ~= b.tier then return a.tier > b.tier end
     local ra, rb = score(a.name), score(b.name)
     if ra ~= rb then return ra > rb end
+    local ua, ub = db.users[who(a.name)] and 1 or 0, db.users[who(b.name)] and 1 or 0
+    if ua ~= ub then return ua > ub end -- they get a proper request window, so they can answer with one click
     return a.level > b.level
   end)
   if #queue == 0 then
@@ -2083,7 +2086,7 @@ do -- bookmarks on the book, tabs on the right side of the board
   v = ns.text(stats, 13, { 0.85, 0.75, 0.56 }); v:SetPoint("BOTTOMRIGHT", -46, 28); v:SetText(version)
 end
 
-function ns.open(page) win:Show(); refreshTiers(); openWorld(); showPage(page) end -- prices follow my level
+function ns.open(page) win:Show(); refreshTiers(); openWorld(); showPage(page); ns.welcome(win) end -- prices follow my level
 local function toggle()
   if InCombatLockdown() then print("Ear Licker Services: can't open or close during combat.") return end
   if win:IsShown() then win:Hide() else ns.open(1) end
@@ -2103,7 +2106,13 @@ mini:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
 
 SLASH_EARLICKER1 = "/earlicker"
 SlashCmdList.EARLICKER = function(text)
-  if strtrim(text or ""):lower() ~= "portal" then return toggle() end
+  text = strtrim(text or ""):lower()
+  if text == "welcome" and not InCombatLockdown() then
+    db.welcomed = nil
+    if win:IsShown() then ns.welcome(win) else toggle() end
+    return
+  end
+  if text ~= "portal" then return toggle() end
   if not ns.offerPortal() then print("|cffffb84dEar Licker Services:|r there's no mage in your group who can open a city portal.") end
 end
 
@@ -2135,6 +2144,7 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     for _, list in pairs(db.taken) do
       for name, at in pairs(list) do if time() - at > 60 * 86400 then list[name] = nil end end
     end
+    if db.last or next(db.served) or next(db.ratings) then db.welcomed = true end -- not new here: no introduction needed
     if not db.metFixed then -- before 1.2.7 any reply put someone on the Rate list, so start that list clean
       for _, list in ipairs({ db.served, db.requested }) do
         for _, job in pairs(list) do
