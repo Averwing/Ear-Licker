@@ -177,11 +177,12 @@ local function say(text, channel, name)
   send(text, channel, nil, name)
   return true
 end
+local AD = " (Ear Licker Services addon)" -- short: we're already in a group together
 -- food and water are just for me, so that is a whisper
 local function whisper(mage, ask)
-  local msg = "Hey, could I get " .. ask .. ", please? :)" -- short: we're already in a group together
+  local msg = "Hey, could I get " .. ask .. ", please? :)"
   -- the add-on's name has to stay in: the mage's add-on looks for it to spot a request
-  if not DB().users[mage.name] then msg = msg .. " (Ear Licker Services)" end
+  if not DB().users[mage.name] then msg = msg .. AD end
   if say(msg, "WHISPER", mage.name) then
     core.noteAsked(mage.name, "me")
     return true
@@ -263,10 +264,10 @@ local function offerPortal()
           b.pick = function() -- a portal is for the whole group, so ask where everyone can see it; a raid is too big for that
             local ask, sent = "could you open a portal to " .. c[1] .. ", please?", nil
             if IsInRaid() then
-              sent = say("Thanks for the run! " .. ask:gsub("^%l", string.upper) .. " :)", "WHISPER", mage.name)
+              sent = say("Thanks for the run! " .. ask:gsub("^%l", string.upper) .. " :)" .. (DB().users[mage.name] and "" or AD), "WHISPER", mage.name)
             else
               local instance = LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
-              sent = say("Thanks for the run! " .. mage.name:match("^[^%s%-]+") .. ", " .. ask .. " :)", instance and "INSTANCE_CHAT" or "PARTY")
+              sent = say("Thanks for the run! " .. mage.name:match("^[^%s%-]+") .. ", " .. ask .. " :)" .. AD, instance and "INSTANCE_CHAT" or "PARTY")
             end
             if not sent then return end
             DB().run = DB().run or { at = time(), asked = {} }

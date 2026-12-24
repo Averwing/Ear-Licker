@@ -10,7 +10,7 @@
 - Sending a whisper now closes the chat tabs of people the add-on whispered before who never answered. Anyone who replied, joined your group, or got another message from you keeps their tab.
 
 ### Changed
-- Whispers to a mage or warlock in your own dungeon or raid group are much shorter.
+- Whispers to a mage or warlock in your own dungeon or raid group are much shorter. They still say you're using Ear Licker Services, and now the portal request after the last boss does too.
 - No more ratings for requests inside your own dungeon or raid group. The rating window and the Rate button don't show for those, on either side.
 
 ## v1.3.1
