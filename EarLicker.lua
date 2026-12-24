@@ -635,6 +635,7 @@ function ratePop.thank(name, mode, raw, tries)
     return
   end
   job.thanked = true
+  if ns.silent[ns.tabKey(raw or name)] then ns.sending(raw or name) end -- this one isn't me writing by hand
   local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
   -- must not name the service: the other side's addon would take it for a new request
   send(mode == "customer" and "Thank you, and safe travels! :)" or "Thank you so much for your help! :)", "WHISPER", nil, raw or name)
@@ -1190,23 +1191,36 @@ local onSend, onSkip
 -- Closing goes through a real click on the tab (a macro on this button), so the game's chat stays untouched by the
 -- addon. If that person answers after all, the game opens a new tab by itself.
 ns.silent = {} -- name = "sending" or "waiting", for whispers from here without any answer yet
-local function silentTabs()
-  local lines = {}
+function ns.tabKey(name) return (Ambiguate(name, "none"):match("^[^%-]+") or name):lower() end -- the same person, however the game writes it
+function ns.sending(name) ns.silent[ns.tabKey(name)] = "sending" end
+-- calls each(tab name, person, why it stays open or nil) for every whisper tab
+local function whisperTabs(each)
   for _, frameName in pairs(CHAT_FRAMES or {}) do
     local f, tab = _G[frameName], _G[frameName .. "Tab"]
-    if f and tab and f.isTemporary and f.inUse and f.chatType == "WHISPER" then
-      local target = f.chatTarget
-      if target and not (issecretvalue and issecretvalue(target)) then
-        target = Ambiguate(target, "none")
-        for name in pairs(ns.silent) do
-          if name:lower() == target:lower() and not UnitInParty(name) and #lines < 6 then
-            lines[#lines + 1] = "/click " .. frameName .. "Tab MiddleButton"
-          end
-        end
-      end
+    if f and tab and f.isTemporary and f.inUse and f.chatType == "WHISPER" and f.chatTarget then
+      local target, why = f.chatTarget, nil
+      if issecretvalue and issecretvalue(target) then target, why = "?", "the game hides the name"
+      elseif not ns.silent[ns.tabKey(target)] then why = "they answered, you wrote to them yourself, or it isn't from this add-on"
+      elseif UnitInParty(Ambiguate(target, "none")) then why = "in your group" end
+      each(frameName .. "Tab", target, why)
     end
   end
+end
+local function silentTabs()
+  local lines = {}
+  whisperTabs(function(tab, _, why)
+    if not why and #lines < 6 then lines[#lines + 1] = "/click " .. tab .. " MiddleButton" end
+  end)
   return table.concat(lines, "\n")
+end
+function ns.tabReport() -- "/earlicker tabs"
+  local n = 0
+  print("|cffffb84dEar Licker Services:|r whisper tabs (" .. tostring(GetCVar and GetCVar("whisperMode")) .. "), closed by the last Send: " .. (ns.lastTabs or "none"))
+  whisperTabs(function(tab, target, why)
+    n = n + 1
+    print("  " .. target .. ": " .. (why and "stays open, " .. why or "closes with your next whisper"))
+  end)
+  if n == 0 then print("  no whisper tabs open") end
 end
 do
   local ok, b = pcall(CreateFrame, "Button", "EarLickerSendButton", popup, "InsecureActionButtonTemplate")
@@ -1218,7 +1232,11 @@ do
   b:RegisterForClicks("LeftButtonUp")
   b:SetAttribute("type", "macro")
   b:SetAttribute("useOnKeyDown", false)
-  b:SetScript("PreClick", function(self) self:SetAttribute("macrotext", silentTabs()) end)
+  b:SetScript("PreClick", function(self) 
+    local clicks = silentTabs()
+    self:SetAttribute("macrotext", clicks)
+    ns.lastTabs = clicks ~= "" and clicks:gsub("/click ", ""):gsub(" MiddleButton", ""):gsub("\n", ", ") or nil
+  end)
   b:SetScript("PostClick", function() onSend() end)
   popup.send = b
 end
@@ -1382,7 +1400,7 @@ local function offerNext(lane)
     end
     hideCard()
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    ns.silent[Ambiguate(name, "none")] = "sending"
+    ns.sending(name)
     send(message(lane, person.tier, name), "WHISPER", nil, name)
     noteAsked(name, "me")
     db.helpers[who(name)] = lane.service <= 3 and time() or nil
@@ -1674,7 +1692,8 @@ end
 
 -- a reload or logging out doesn't reset anything: the whisper timer, the 10 minute breaks and the request go on
 function ns.saveTimers()
-  local now, t = GetTime(), { at = time(), me = UnitName("player"), ready = {}, asked = {}, lanes = {} }
+  local now, t = GetTime(), { at = time(), me = UnitName("player"), ready = {}, asked = {}, lanes = {}, silent = {} }
+  for name in pairs(ns.silent) do t.silent[name] = "waiting" end -- so a reload doesn't leave their tabs open
   for key, at in pairs(readyAt) do
     local left = at - now
     -- nothing sent and nobody on screen: only a short wait
@@ -1700,6 +1719,9 @@ function ns.loadTimers()
   db.timers = nil
   if not t then return end
   local now = GetTime()
+  if time() - t.at < 600 and t.me == UnitName("player") then
+    for name, state in pairs(t.silent or {}) do ns.silent[name] = state end
+  end
   for key, r in pairs(t.ready) do
     local left = math.min(r.at - time(), 120) -- in case the computer's clock was changed
     if left > 0 then readyAt[key], whispered[key] = now + left, r.sent end
@@ -2112,6 +2134,7 @@ SlashCmdList.EARLICKER = function(text)
     if win:IsShown() then ns.welcome(win) else toggle() end
     return
   end
+  if text == "tabs" then return ns.tabReport() end
   if text ~= "portal" then return toggle() end
   if not ns.offerPortal() then print("|cffffb84dEar Licker Services:|r there's no mage in your group who can open a city portal.") end
 end
@@ -2185,14 +2208,14 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     showResults()
   elseif event == "CHAT_MSG_WHISPER_INFORM" then -- I wrote to someone
     if issecretvalue and issecretvalue(sender) then return end
-    local to = Ambiguate(sender, "none")
+    local to = ns.tabKey(sender)
     ns.silent[to] = ns.silent[to] == "sending" and "waiting" or nil -- I added something by hand: keep that tab
   elseif event == "CHAT_MSG_WHISPER" then
     if issecretvalue and (issecretvalue(sender) or issecretvalue(name)) then
       wipe(ns.silent) -- the game won't say who answered, so close nobody
       return
     end
-    ns.silent[Ambiguate(sender, "none")] = nil
+    ns.silent[ns.tabKey(sender)] = nil
     -- someone asked me through the addon (their whisper carries its name, or I know them as a user)
     local _, class = UnitClass("player")
     local low = name:lower()

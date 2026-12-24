@@ -13,6 +13,7 @@
 
 ### Fixed
 - "You aren't in a party" no longer shows up in chat because of this add-on. It could happen when you left a group before the add-on had shared its version with it.
+- Whisper tabs nobody answered could stay open after a /reload, after the automatic thank-you, or when you asked your own dungeon group. They now close with your next whisper.
 
 ## v1.3.2
 

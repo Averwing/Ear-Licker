@@ -183,10 +183,12 @@ local function whisper(mage, ask)
   local msg = "Hey, could I get " .. ask .. ", please? :)"
   -- the add-on's name has to stay in: the mage's add-on looks for it to spot a request
   if not DB().users[mage.name] then msg = msg .. AD end
+  ns.sending(mage.name)
   if say(msg, "WHISPER", mage.name) then
     core.noteAsked(mage.name, "me")
     return true
   end
+  ns.silent[ns.tabKey(mage.name)] = nil -- it wasn't sent after all
 end
 
 -- remember the request. "grouped": asked inside my own dungeon or raid group, so there is no rating and no compass
