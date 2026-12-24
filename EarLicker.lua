@@ -641,6 +641,7 @@ function ratePop.thank(name, mode, raw, tries)
 end
 
 local function showRatePop(name, mode, raw, byHand)
+  if mode == "customer" and db.requested[name] and db.requested[name].grouped then return end -- from my own dungeon group
   ratePop.mode, ratePop.target, ratePop.raw, ratePop.byHand = mode, name, raw, byHand
   if mode == "customer" then
     ratePopText:SetText("Job done! How was " .. who(name) .. " as a customer?\nShared anonymously with Ear Licker users.")
@@ -656,6 +657,7 @@ local function jobDone(name) -- asks once per request; whispering them again sta
   if job then
     if job.done then return end
     job.done = true
+    if job.grouped then return end -- asked inside my own dungeon or raid group: no rating
   end
   setRate(name)
   db.jobDone = true
@@ -703,16 +705,14 @@ function checkGroup()
       pendingJob = nil
       -- they stay on the Rate list either way: only I know whether the service happened
       -- they left without ever being close to me: nothing was done, so nothing to rate
-      -- a summon asked for in my own group only counts once it really happened
-      if (job.met or not job.seen) and not (job.summon and job.grouped) then jobDone(job.name) end
+      if job.met or not job.seen then jobDone(job.name) end
     end
     return
   end
   for name, info in pairs(db.served) do
     if (info.kind == "Mage port" or info.kind == "Warlock summon")
-      and not info.done and time() - info.at < 1800 and partyHas(name) then
-      pendingJob = { name = name, at = GetTime(), summon = info.kind == "Warlock summon", grouped = info.grouped, city = info.city,
-        met = info.near or info.grouped and info.kind ~= "Warlock summon" }
+      and not info.done and not info.grouped and time() - info.at < 1800 and partyHas(name) then
+      pendingJob = { name = name, at = GetTime(), summon = info.kind == "Warlock summon", met = info.near }
       lastX = nil
       status:SetText("Grouped with " .. who(name) .. ". You can rate them once you arrive.")
       return
@@ -731,11 +731,6 @@ C_Timer.NewTicker(0.5, function()
     if issecretvalue and (issecretvalue(y) or issecretvalue(x) or issecretvalue(inst)) then return end
     if y and x then return y, x, inst end
   end
-  if job.city and not IsInInstance() and GetRealZoneText() == job.city then -- asked in a dungeon, now in that city
-    pendingJob = nil
-    jobDone(job.name)
-    return
-  end
   local y, x, inst = spot("player")
   if not y then return end -- loading screen or a dungeon: keep the last known place
   if lastX and (inst ~= lastInst or (y - lastY) ^ 2 + (x - lastX) ^ 2 > 150 ^ 2) and not IsInInstance() then
@@ -749,7 +744,7 @@ C_Timer.NewTicker(0.5, function()
     if hinst == inst and (hy - y) ^ 2 + (hx - x) ^ 2 <= NEAR ^ 2 then
       job.met = true
       if db.served[job.name] then db.served[job.name].near = true end -- remembered, in case of a reload
-      if job.summon and job.jumped and GetTime() - job.jumped < 15 and (not job.grouped or ns.byLock(job.name)) then done = true end
+      if job.summon and job.jumped and GetTime() - job.jumped < 15 then done = true end
     end
   end
   if not done and not job.summon then job.jumped = nil end -- moved before meeting the mage: not their portal
@@ -1983,7 +1978,7 @@ function fillStats()
   local function unrated(list, most, line)
     local found, out = {}, {}
     for name, job in pairs(list) do
-      if (job.met or job.done) and not job.counted and not job.rated and time() - job.at < 86400 then
+      if (job.met or job.done) and not job.grouped and not job.counted and not job.rated and time() - job.at < 86400 then
         found[#found + 1] = { name = name, job = job }
       end
     end
@@ -2191,7 +2186,8 @@ win:SetScript("OnEvent", function(_, event, name, sender)
       or low:find("water", 1, true) or low:find("food", 1, true)
     if (class == "MAGE" or class == "WARLOCK") and looksLikeRequest
       and (name:find("Ear Licker", 1, true) or db.users[Ambiguate(sender, "none")]) then
-      db.requested[Ambiguate(sender, "none")] = { at = time(), raw = sender, met = false }
+      db.requested[Ambiguate(sender, "none")] = { at = time(), raw = sender, met = false,
+        grouped = low:find("please?", 1, true) and true or nil } -- only requests from my own group say please like that
       if not db.outOfService then showRequest(Ambiguate(sender, "none"), sender) end
     end
     for _, lane in pairs(lanes) do

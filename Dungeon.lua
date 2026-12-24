@@ -188,16 +188,10 @@ local function whisper(mage, ask)
   end
 end
 
--- remember the request, so the rating window can follow
-local function note(mage, kind, also, city)
-  local db, old = DB(), DB().served[mage.name]
-  also = also or {}
-  if old and old.grouped and (old.met or old.done) and not old.counted and time() - old.at < 21600 then -- one rating covers the water and the portal
-    also[#also + 1] = old.kind
-    for _, k in ipairs(old.also or {}) do also[#also + 1] = k end
-  end
-  db.helpers[mage.name] = time()
-  db.served[mage.name] = { at = time(), kind = kind, also = also, met = false, grouped = true, city = city }
+-- remember the request. "grouped": asked inside my own dungeon or raid group, so there is no rating and no compass
+local function note(mage, kind)
+  DB().helpers[mage.name] = time()
+  DB().served[mage.name] = { at = time(), kind = kind, met = false, grouped = true }
 end
 
 -- conjured food and water: item number = level needed to use it
@@ -242,7 +236,7 @@ local function offerDrinks(mage)
     elseif w then ask = ("some level %d water"):format(w)
     elseif f then ask = ("some level %d food"):format(f) end
     if ask and whisper(mage, ask) then
-      note(mage, w and "Water" or "Food", w and f and { "Food" } or nil)
+      note(mage, w and "Water" or "Food")
       box.answered()
     end
   end
@@ -276,7 +270,7 @@ local function offerPortal()
             end
             if not sent then return end
             DB().run = DB().run or { at = time(), asked = {} }
-            note(mage, "Mage port", nil, c[2])
+            note(mage, "Mage port")
             core.checkGroup()
             box.answered()
           end
@@ -371,7 +365,7 @@ local function summoner() -- the warlock to ask, with the place
   key, name = dungeonOf(list[1].unit)
   return list[1], key, name
 end
-local offered -- when the game last asked me to accept a summon
+
 local function offerSummon(lock, key, name)
   for _, b in ipairs(cities) do b:Hide() end
   for _, b in ipairs(ticks) do b:Hide() end
@@ -380,10 +374,8 @@ local function offerSummon(lock, key, name)
   askButton:Show()
   box.ask = function()
     if whisper(lock, "a summon to " .. nice(name)) then
-      offered = nil
       note(lock, "Warlock summon")
       core.checkGroup()
-      DB().lock = lock.name
       box.answered()
     end
   end
@@ -411,21 +403,10 @@ local function finish()
   if run and not run.done and inDungeon() then run.done, run.doneAt = true, time() end
 end
 
-local summonedBy
-local function byLock(lock) -- was it my warlock, and not a meeting stone or somebody else?
-  if type(summonedBy) ~= "string" or summonedBy == "" then return true end -- the game didn't say
-  local name = core.who(summonedBy)
-  return name == lock or lock:find(name .. " ", 1, true) == 1 -- the game may give the first name only
-end
-ns.byLock = byLock
 local events = CreateFrame("Frame")
-for _, e in ipairs({ "ENCOUNTER_END", "BOSS_KILL", "LFG_COMPLETION_REWARD", "CONFIRM_SUMMON" }) do pcall(events.RegisterEvent, events, e) end
+for _, e in ipairs({ "ENCOUNTER_END", "BOSS_KILL", "LFG_COMPLETION_REWARD" }) do pcall(events.RegisterEvent, events, e) end
 events:SetScript("OnEvent", function(_, event, _, name, _, _, success)
-  if event == "CONFIRM_SUMMON" then
-    offered = GetTime()
-    local ok, from = pcall(function() return C_SummonInfo.GetSummonConfirmSummoner() end)
-    summonedBy = ok and open(from) or nil
-  elseif event == "LFG_COMPLETION_REWARD" then finish()
+  if event == "LFG_COMPLETION_REWARD" then finish()
   elseif isLast(name) and (event == "BOSS_KILL" or open(success) == 1) then finish() end
 end)
 
@@ -439,11 +420,6 @@ local function look()
   if busy then
     if shownFor and box:IsShown() then box:Hide() shownFor = nil end -- comes back after the fight
     return
-  end
-  local job = db.lock and db.served[db.lock]
-  if job and dungeon and offered and GetTime() - offered < 180 and not job.done and time() - job.at < 3600 and byLock(db.lock) then
-    offered = nil
-    core.jobDone(db.lock)
   end
   if not dungeon then
     if not inside then outside = GetRealZoneText() end

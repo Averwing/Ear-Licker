@@ -153,7 +153,7 @@ local function helperName(unit)
   for name, at in pairs(db.helpers) do
     if time() - at < 1800 and (name == full or name:find(first .. " ", 1, true) == 1) then
       local job = db.served and db.served[name]
-      if not (job and job.kind == "Warlock summon") then return name, job end -- a summon brings me to them
+      if not (job and (job.kind == "Warlock summon" or job.grouped)) then return name, job end -- a summon brings me to them
     end
   end
 end
