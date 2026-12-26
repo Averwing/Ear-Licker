@@ -13,6 +13,7 @@
 - Water and food cost less below level 15, so an offer stays cheaper than buying from a vendor.
 - Next to the stacks drop-down, the book now says what a vendor asks for the same number, so you can see your offer is cheaper.
 - The stacks list shows the vendor price beside each number.
+- From level 55, where mage water is stronger than anything a vendor sells, the vendor price is for the same amount of mana.
 
 ## v1.3.7
 

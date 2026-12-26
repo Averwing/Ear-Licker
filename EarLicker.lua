@@ -531,11 +531,17 @@ local function tierPrice(i) -- gold, silver, and how it reads on the button
   return g, sv, table.concat(label, " ")
 end
 function ns.vendor(n) -- what a vendor asks for that many stacks, in silver and in words
-  local cost, level = 0, UnitLevel("player") or 0
+  local cost, level, drinks = 0, UnitLevel("player") or 0, nil
   for _, row in ipairs(drinkPrices) do
     if level >= row[1] then cost = row[5] * n break end
   end
-  return cost, (((cost >= 100 and math.floor(cost / 100) .. "g " or "") .. (cost % 100 > 0 and cost % 100 .. "s" or "")):gsub(" $", ""))
+  -- from 55 a mage's Crystal Water (5048 mana) beats the best a vendor has (Morning Glory Dew, 3525),
+  -- so count the vendor drinks holding the same mana; they are sold five at a time, 40s for five
+  if selected == 1 and level >= 55 then
+    drinks = math.ceil(n * 20 * 5048 / 3525)
+    cost = math.ceil(drinks / 5) * 40
+  end
+  return cost, (((cost >= 100 and math.floor(cost / 100) .. "g " or "") .. (cost % 100 > 0 and cost % 100 .. "s" or "")):gsub(" $", "")), drinks
 end
 local tierButtons = {}
 local function pickTier(i, silent)
@@ -622,14 +628,18 @@ do
     end
     paint()
     -- say how the offer compares with buying the same number from a vendor
-    local cost, asks = ns.vendor(count())
+    local cost, asks, same = ns.vendor(count())
     local offer = (tonumber(gold:GetText()) or 0) * 100 + (tonumber(silver:GetText()) or 0)
     local g, sv = tierPrice(3)
     local versus = currentTier and g * 100 + sv < cost and "All three are cheaper than a vendor, who asks " .. asks .. "."
       or offer < cost and "Still cheaper than a vendor, who asks " .. asks .. "."
       or offer == cost and "The same as a vendor asks: " .. asks .. "."
       or "A vendor asks only " .. asks .. "."
-    hint:SetText(currentTier and versus or "About " .. stacksText(count()) .. ". " .. versus)
+    if same then -- say what it would take to get the same mana from a vendor
+      versus = offer < cost and "Same mana from a vendor: " .. same .. " drinks, " .. asks .. "."
+        or "Same mana at a vendor: " .. asks .. "."
+    end
+    hint:SetText((currentTier or same) and versus or "About " .. stacksText(count()) .. ". " .. versus)
   end
   function ns.stacks() return count() end
 end
