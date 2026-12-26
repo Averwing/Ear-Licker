@@ -1906,10 +1906,10 @@ do
   end)
 
   local lines = {
-    morning = { "Good morning, %s! Where are we off to?", "Morning, %s! Fresh day, fresh portals." },
-    afternoon = { "Good afternoon, %s! Need a lift?", "Afternoon, %s! Where to?" },
-    evening = { "Good evening, %s! Where can I point you?", "Evening, %s! One more adventure?" },
-    night = { "Up late, %s? I've got my lantern.", "Night travels, %s? Stick with me." },
+    morning = { "Good morning, %s! Where to?", "Rise and shine, %s! Portal time?", "Morning, %s! I saved you a shortcut." },
+    afternoon = { "Good afternoon, %s! Where to?", "Hi %s! Let's skip the long walk.", "%s! Ready when you are." },
+    evening = { "Good evening, %s! Where to?", "Evening, %s! Let's get you there.", "Welcome back, %s! Need a lift?" },
+    night = { "Good to see you, %s! Where to?", "Late one, %s? I'll light the way.", "The stars are out, %s. Where to?" },
     water = { "Thirsty? A mage can fix that.", "Water run! Stay hydrated." },
     food = { "Snack time! Let's find a mage.", "Fresh bread sounds good to me." },
     port = { "A portal! Pick a city on the map.", "Portals are my favourite." },
