@@ -583,14 +583,14 @@ end
 -- water and food: how many stacks I'm asking for. The Normal price is about 4, so paying less suggests fewer
 do
   local pick, list
-  local hint = label(15, ns.INK, 704, -413, 268) -- what I pay against a vendor
+  local hint = label(13, ns.INK, 704, -415, 268) -- what I pay against a vendor
   local rows = {}
   local typed -- what a price I typed myself is about
   local function chosen() return math.min(6, db and db.stacks or 4) end -- the trade window takes 6
   local function count() return not currentTier and typed or chosen() end
   local function stacksText(n) return n .. (n == 1 and " stack" or " stacks") end
   local function paint() -- the button, the list and the level prices for that many
-    pick:SetText("Stacks: " .. count() .. "  |TInterface\\Buttons\\Arrow-Down-Up:16|t")
+    pick:SetText("Stacks: " .. count() .. "  |TInterface\\Buttons\\Arrow-Down-Up:16:16:0:-3|t")
     for i, b in ipairs(tierButtons) do b:SetText(select(3, tierPrice(i)) .. "\n" .. tiers3[i][1]) end
   end
   local function open() -- each row says what that many would cost at the level picked
@@ -637,7 +637,7 @@ do
     local pay = ns.coins(offer)
     local first = same and "Mage: +5,048 mana. You pay " .. pay or "From a mage you pay " .. pay
     if offer < cost then first = "|cff2f6b22" .. first .. "|r" end
-    hint:SetText(first .. "\n" .. (same and "Vendor: +3,525 mana. As much: " .. asks or "A vendor asks " .. asks .. " for these"))
+    hint:SetText(first .. "\n" .. (same and "Vendor: +3,525 mana. Costs " .. asks or "A vendor asks " .. asks .. " for these"))
   end
   function ns.stacks() return count() end
 end
