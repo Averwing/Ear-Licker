@@ -1,5 +1,12 @@
 # Ear Licker Services - Changelog
 
+## v1.3.8
+
+**Release name:** Ear Licker Services v1.3.8
+
+- Waypoint greets you by time of day, and chats as you pick water, food, a portal or a summon, choose a place and search for someone.
+- He now sits right on the book, without the circle.
+
 ## v1.3.7
 
 **Release name:** Ear Licker Services v1.3.7

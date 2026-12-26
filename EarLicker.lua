@@ -121,6 +121,7 @@ local function setDest(name, zone)
   clearRows()
   paintDots()
   if portButton and name then portButton.auto() end
+  if name and ns.chat then ns.chat(destCity and "city" or "place", shown) end
 end
 
 -- the chosen place gets a ring: blue for a mage port, purple for a warlock
@@ -1397,12 +1398,14 @@ local function offerNext(lane)
   lane.nextAt = nil
   if not person then
     stop(lane, "No one left to try for " .. kinds[lane.service]:lower() .. ". Click Whisper to search again.")
+    ns.chat("nobody")
     return
   end
   local name = person.name
   askStatus(name) -- ask for their current status before you decide
   ping(name)
   status:SetText("Choose Send whisper or Skip.")
+  ns.chat("found")
   cardName, cardLane, lane.card = name, lane, person
   showCard(name, person.level, kinds[lane.service] .. (lane.offer ~= "" and (" for " .. lane.offer) or ""), function()
     if InCombatLockdown() then
@@ -1433,6 +1436,7 @@ local function offerNext(lane)
     db.jobDone = nil
     setRate(nil) -- no stars until the job is done
     status:SetText("Whispered " .. who(name) .. ". Next person shows in 2 minutes unless they reply.")
+    ns.chat("sent")
     lane.nextAt, waitDismissed = GetTime() + 120, false
     readyAt[lane.key], whispered[lane.key] = lane.nextAt, true
     if lane.ticker then lane.ticker:Cancel() end
@@ -1503,6 +1507,7 @@ local function search(self)
   pending = mine
   muteWho()
   status:SetText("Searching " .. searchZone .. "...")
+  ns.chat("search")
   self:SetAttribute("macrotext", "/who " .. query)
   C_Timer.After(5, function()
     if pending == mine then
@@ -1539,6 +1544,7 @@ local function showResults()
   end)
   if #queue == 0 then
     stop(lane, "Nobody new found in " .. searchZone .. ".")
+    ns.chat("nobody")
     return
   end
   offerNext(lane)
@@ -1650,7 +1656,7 @@ for i, info in ipairs({ { "water", "Water" }, { "food", "Food" }, { "port", "Por
   t:SetPoint("TOP", 0, -80)
   t:SetText(info[2])
   function b:Allow(on) self:SetEnabled(on); self:SetAlpha(on and 1 or 0.4) end
-  b:SetScript("OnClick", function() choose(i) end)
+  b:SetScript("OnClick", function() choose(i); ns.chat(info[1]) end)
   kindButtons[i] = b
 end
 portButton, summonButton = kindButtons[3], kindButtons[4]
@@ -1786,27 +1792,71 @@ whisperButton:SetScript("PreClick", search)
 whisperButton:SetScript("PostClick", function() if started then started = false; paintWhisper() end end)
 ns.button(book, "Stop", 84, 46, 888, -452, function() stopAll("Stopped.") end, "btn", 18)
 
--- Waypoint the fox helps with portals: click him for the tour
+-- Waypoint the fox helps with portals: he chats about what I'm doing, and a click starts the tour
 do
-  local lou = CreateFrame("Button", nil, book)
-  lou:SetSize(84, 84)
-  lou:SetPoint("TOPLEFT", 452, -16)
-  lou:SetFrameLevel(book:GetFrameLevel() + 20)
-  local back = ns.map(lou:CreateTexture(nil, "ARTWORK"), "Mascots")
-  back:SetTexCoord(0.75, 1, 0.75, 1)
-  back:SetAllPoints()
-  local pet = ns.map(lou:CreateTexture(nil, "OVERLAY"), "Mascots")
+  local fox = CreateFrame("Button", nil, book)
+  fox:SetSize(96, 96)
+  fox:SetPoint("TOPLEFT", 446, -4)
+  fox:SetFrameLevel(book:GetFrameLevel() + 20)
+  local pet = ns.map(fox:CreateTexture(nil, "OVERLAY"), "Mascots")
   pet:SetTexCoord(0, 0.125, 0, 0.125)
-  pet:SetSize(78, 78)
-  pet:SetPoint("CENTER", 0, 3)
-  lou:SetScript("OnClick", function() db.welcomed = nil; ns.welcome(win) end)
-  lou:SetScript("OnEnter", function(self)
+  pet:SetAllPoints()
+  local bubble = CreateFrame("Frame", nil, fox)
+  bubble:SetSize(340, 52)
+  bubble:SetPoint("BOTTOM", fox, "TOP", 0, -2)
+  bubble:SetClampedToScreen(true)
+  ns.nine(bubble, "box", 8)
+  local words = ns.text(bubble, 15, ns.GOLD)
+  words:SetPoint("CENTER")
+  words:SetWidth(312)
+  words:SetJustifyH("CENTER")
+  bubble:Hide()
+
+  local lines = {
+    morning = { "Good morning, %s! Where are we off to?", "Morning, %s! Fresh day, fresh portals." },
+    afternoon = { "Good afternoon, %s! Need a lift?", "Afternoon, %s! Where to?" },
+    evening = { "Good evening, %s! Where can I point you?", "Evening, %s! One more adventure?" },
+    night = { "Up late, %s? I've got my lantern.", "Night travels, %s? Stick with me." },
+    water = { "Thirsty? A mage can fix that.", "Water run! Stay hydrated." },
+    food = { "Snack time! Let's find a mage.", "Fresh bread sounds good to me." },
+    port = { "A portal! Pick a city on the map.", "Portals are my favourite." },
+    summon = { "A summon! Pick a spot on the map.", "Why walk? A warlock can pull you there." },
+    city = { "%s it is! A mage can open the way.", "Off to %s. Mind the portal!" },
+    place = { "%s? A warlock can summon you there.", "Off to %s. I'll light the way." },
+    search = { "Sniffing around for someone...", "Hang on, I'm looking!", "Let me shine my lantern around..." },
+    found = { "Found someone! Want to ask them?", "Got one! Have a look." },
+    sent = { "Sent! Fingers crossed. Paws, too.", "Whisper's on its way!" },
+    nobody = { "No one around right now. Try again soon.", "I looked everywhere. Nobody yet!" },
+  }
+  local last, turn = {}, 0
+  -- say one of the lines for this moment, not the same one twice in a row
+  function ns.chat(what, name)
+    if not fox:IsVisible() then return end
+    local set = lines[what]
+    local i = math.random(#set)
+    if i == last[what] then i = i % #set + 1 end
+    last[what] = i
+    words:SetText(set[i]:format(name or ""))
+    bubble:SetHeight(math.max(44, words:GetStringHeight() + 24))
+    bubble:Show()
+    turn = turn + 1
+    local mine = turn
+    C_Timer.After(8, function() if turn == mine then bubble:Hide() end end)
+  end
+  win:HookScript("OnShow", function()
+    local hour = tonumber(date("%H"))
+    local part = (hour < 5 or hour >= 22) and "night" or hour < 12 and "morning" or hour < 17 and "afternoon" or "evening"
+    ns.chat(part, (UnitName("player")))
+  end)
+
+  fox:SetScript("OnClick", function() db.welcomed = nil; bubble:Hide(); ns.welcome(win) end)
+  fox:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText("Waypoint")
     GameTooltip:AddLine("Click me for a quick tour!", 1, 1, 1)
     GameTooltip:Show()
   end)
-  lou:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  fox:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
 -- Minimap button
