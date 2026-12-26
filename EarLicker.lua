@@ -521,7 +521,8 @@ local function tierPrice(i) -- gold, silver, and how it reads on the button
       if level >= row[1] then price, vendor = row[i + 1], row[5] break end
     end
     price = math.floor(price * stacks / 4 + 0.5)
-    if vendor then price = math.min(price, vendor * stacks - 1) end
+    if ns.perFive then vendor = ns.perFive(level) * 4 end -- a price seen at a vendor counts
+    if vendor then price = math.min(price, math.ceil(vendor * stacks) - 1) end
     price = math.max(1, price)
   end
   local g, sv = math.floor(price / 100), price % 100
@@ -566,6 +567,7 @@ do -- how much a mage's and a vendor's drink or food give, read from the game's 
           local number = text:match("Restores ([%d,%.]+) " .. word)
           if number then
             known[id] = tonumber((number:gsub("[,%.]", "")))
+            if db and db.amounts then db.amounts[id] = known[id] end -- kept for next time
             return known[id]
           end
         end
@@ -576,18 +578,66 @@ do -- how much a mage's and a vendor's drink or food give, read from the game's 
       if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
     end
   end
-  function ns.gives(level) -- what one of the mage's and one of the vendor's give me, and the word for it
-    local best, sold = 1, 1
-    for need in pairs(mage[1]) do
-      if level >= need then
-        best = math.max(best, need)
-        if need <= 45 then sold = math.max(sold, need) end
+  local seeded = {} -- the items the book starts out knowing
+  for _, set in ipairs({ mage, shop }) do
+    for _, list in ipairs(set) do
+      for _, id in pairs(list) do seeded[id] = true end
+    end
+  end
+  local function number(text) return text and tonumber((text:gsub("[,%.]", ""))) end
+  -- any other food or drink I come across: what it gives, the level for it, and whether a mage made it
+  local function describe(id)
+    local info = C_Item and C_Item.GetItemInfo or GetItemInfo
+    if not info then return end
+    local name, _, _, _, needs = info(id)
+    if not name then return end
+    local found
+    for _, text in ipairs(lines(id)) do
+      if type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
+        if text == (ITEM_CONJURED or "Conjured Item") then found = found or {}; found.conjured = true end
+        if text:find("seated", 1, true) then
+          local h, m = text:match("Restores ([%d,%.]+) health and ([%d,%.]+) mana over")
+          h = h or text:match("Restores ([%d,%.]+) health over")
+          m = m or text:match("Restores ([%d,%.]+) mana over")
+          if h or m then found = found or {}; found.health, found.mana = number(h), number(m) end
+        end
       end
     end
-    local word = selected == 1 and "mana" or "health"
-    local heard = db and db.amounts or {} -- another player's game, for when mine can't say
-    local a = read(mage[selected][best], best, word) or heard[mage[selected][best]]
-    local b = read(shop[selected][sold], sold, word) or heard[shop[selected][sold]]
+    if found and (found.health or found.mana) then
+      found.level = math.max(1, needs or 1)
+      return found
+    end
+  end
+  function ns.discover(id, price) -- price: copper for five, when a vendor sells it
+    if seeded[id] or not (db and db.sources) then return end
+    local found = describe(id)
+    if not found or (not price and not found.conjured) then return end
+    if not found.conjured then found.price = price end
+    found.at, found.mine = time(), true
+    db.sources[id] = found
+    return true
+  end
+  -- the most a mage, or a vendor, can give me at this level; for a vendor, also what five cost
+  local function best(level, word, conjured)
+    local set, top = conjured and mage or shop, 1
+    local list = set[word == "health" and 2 or 1]
+    for need in pairs(list) do
+      if level >= need then top = math.max(top, need) end
+    end
+    local id = list[top]
+    local amount = read(id, top, word) or (db and db.amounts and db.amounts[id])
+    local price
+    for _, found in pairs(db and db.sources or {}) do
+      if (found.conjured and true or false) == conjured and found[word] and found.level <= level
+        and (conjured or found.price) and found[word] > (amount or 0) then
+        amount, price = found[word], found.price
+      end
+    end
+    return amount, price, id
+  end
+  function ns.gives(level) -- what one of the mage's and one of the vendor's give me, and the word for it
+    local word = selected == 2 and "health" or "mana"
+    local a, b = best(level, word, true), best(level, word, false)
     if a and b then return a, b, word end
   end
   local function each(fn)
@@ -617,6 +667,110 @@ do -- how much a mage's and a vendor's drink or food give, read from the game's 
     end
   end
   C_Timer.After(8, ns.amounts) -- ask the game for all of them soon after logging in
+
+  -- vendor prices: the usual ones, until a vendor shows otherwise. Kept, and passed on
+  local usual = { [1] = 25, [5] = 125, [15] = 500, [25] = 1000, [35] = 2000, [45] = 4000 } -- copper for five
+  local sells = {} -- item number -> usual price
+  for _, list in ipairs(shop) do
+    for level, id in pairs(list) do sells[id] = usual[level] end
+  end
+  function ns.perFive(level) -- silver for five of the best a vendor sells me at this level
+    local word = selected == 2 and "health" or "mana"
+    local sold = 1
+    for need in pairs(usual) do
+      if level >= need then sold = math.max(sold, need) end
+    end
+    local _, price, id = best(level, word, false)
+    local seen = db and db.prices and db.prices[id]
+    return (price or (seen and seen.price) or usual[sold]) / 100
+  end
+  local function fullPrice(price, normal) -- take my reputation discount off again
+    local rank = UnitReaction and UnitReaction("npc", "player") or 4
+    if rank <= 4 then return price end
+    for off = 0, normal and 20 or -1, 5 do
+      if math.abs(price - normal * (100 - off) / 100) < 1 then return normal end
+    end
+    return math.floor(price / (1 - math.min(4, rank - 4) * 0.05) / 100 + 0.5) * 100
+  end
+  local function lookAtVendor()
+    if not (db and db.prices and GetMerchantNumItems and GetMerchantItemID) then return end
+    for i = 1, GetMerchantNumItems() do
+      local id = GetMerchantItemID(i)
+      if id then
+        local price, count, special
+        if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+          local item = C_MerchantFrame.GetItemInfo(i)
+          price, count, special = item and item.price, item and item.stackCount, item and item.hasExtendedCost
+        elseif GetMerchantItemInfo then
+          local _, _, cost, stack, _, _, _, extended = GetMerchantItemInfo(i)
+          price, count, special = cost, stack, extended
+        end
+        if price and count and price > 0 and count > 0 and not special then -- gold only, not tokens
+          local five = fullPrice(math.floor(price * 5 / count + 0.5), sells[id])
+          if sells[id] then db.prices[id] = { price = five, at = time(), mine = true }
+          else ns.discover(id, five) end
+        end
+      end
+    end
+    if win:IsShown() and ns.repaint then ns.repaint() end
+  end
+  local looked = {}
+  local bags = CreateFrame("Frame")
+  bags:RegisterEvent("BAG_UPDATE_DELAYED")
+  bags:SetScript("OnEvent", function()
+    if not (C_Container and C_Container.GetContainerNumSlots) or InCombatLockdown() then return end
+    for bag = 0, 4 do
+      for slot = 1, C_Container.GetContainerNumSlots(bag) do
+        local id = C_Container.GetContainerItemID(bag, slot)
+        if id and not looked[id] then looked[id] = ns.discover(id) end
+      end
+    end
+  end)
+  -- what I found myself goes to others with the add-on
+  function ns.finds()
+    local out = ""
+    for id, f in pairs(db.sources) do
+      if f.mine then
+        local part = table.concat({ id, f.mana or 0, f.health or 0, f.level, f.price or 0, f.conjured and 1 or 0, f.at }, ":") .. ";"
+        if #out + #part <= 250 then out = out .. part end
+      end
+    end
+    if out ~= "" then return "S|" .. out end
+  end
+  function ns.heardFinds(text)
+    for part in text:sub(3):gmatch("([^;]+);") do
+      local id, m, h, level, price, conjured, at = part:match("^(%d+):(%d+):(%d+):(%d+):(%d+):([01]):(%d+)$")
+      id, m, h, level, price, at = tonumber(id), tonumber(m), tonumber(h), tonumber(level), tonumber(price), tonumber(at)
+      local old = id and db.sources[id]
+      if id and not seeded[id] and m <= 100000 and h <= 100000 and m + h >= 10 and level >= 1 and level <= 90
+        and (conjured == "1" or (price >= 1 and price <= 1000000)) and at <= time() + 3600
+        and (not old or (not old.mine and at > old.at)) then
+        db.sources[id] = { mana = m > 0 and m or nil, health = h > 0 and h or nil, level = level,
+          price = conjured == "0" and price or nil, conjured = conjured == "1" or nil, at = at }
+      end
+    end
+  end
+  local stall = CreateFrame("Frame")
+  stall:RegisterEvent("MERCHANT_SHOW")
+  stall:RegisterEvent("MERCHANT_UPDATE")
+  stall:SetScript("OnEvent", lookAtVendor)
+  function ns.prices() -- only what I saw myself
+    local out = ""
+    for id, seen in pairs(db.prices) do
+      local part = seen.mine and sells[id] and (id .. ":" .. seen.price .. ":" .. seen.at .. ";")
+      if part and #out + #part <= 250 then out = out .. part end
+    end
+    if out ~= "" then return "P|" .. out end
+  end
+  function ns.heardPrices(text)
+    for id, price, at in text:gmatch("(%d+):(%d+):(%d+);") do
+      id, price, at = tonumber(id), tonumber(price), tonumber(at)
+      local normal, old = sells[id], db.prices[id]
+      if normal and price >= normal / 4 and price <= normal * 4 and at <= time() + 3600 and (not old or at > old.at) then
+        db.prices[id] = { price = price, at = at } -- the newest sighting wins
+      end
+    end
+  end
   local watch = CreateFrame("Frame")
   watch:RegisterEvent("GET_ITEM_INFO_RECEIVED")
   watch:SetScript("OnEvent", function(_, _, id)
@@ -631,7 +785,8 @@ function ns.vendor(n) -- what a vendor asks to match that many stacks from a mag
   for _, row in ipairs(drinkPrices) do
     if level >= row[1] then per = row[5] break end
   end
-  cost = per * n
+  if ns.perFive then per = ns.perFive(level) * 4 end
+  cost = math.ceil(per * n)
   local mine, theirs, word
   if selected <= 2 then mine, theirs, word = ns.gives(level) end
   -- a vendor sells five at a time, so count the fives that hold as much as the mage's stacks
@@ -671,6 +826,7 @@ for _, box in ipairs({ gold, silver }) do
     if byHand and currentTier then pickTier(nil) elseif byHand then ns.suggest() end
   end)
 end
+ns.repaint = refreshTiers
 -- water and food: how many stacks I'm asking for. The Normal price is about 4, so paying less suggests fewer
 do
   local pick, list
@@ -1262,8 +1418,10 @@ C_Timer.NewTicker(1.5, function() -- paced so the game doesn't throttle us
   if name then
     C_ChatInfo.SendAddonMessage(PREFIX, ratingPayload(name), "WHISPER", name)
     for _, t in ipairs(myNoteTexts(name)) do notices[#notices + 1] = { to = name, text = t } end
-    local amounts = ns.amounts()
+    local amounts, prices, finds = ns.amounts(), ns.prices(), ns.finds()
+    if finds then notices[#notices + 1] = { to = name, text = finds } end
     if amounts then notices[#notices + 1] = { to = name, text = amounts } end
+    if prices then notices[#notices + 1] = { to = name, text = prices } end
   end
 end)
 
@@ -1286,8 +1444,10 @@ local recheckCard, onDeclined
 local function shareVersion(dist)
   if not dist then return end
   notices[#notices + 1] = { dist = dist, text = "v=" .. myVersion .. ";" }
-  local amounts = ns.amounts()
+  local amounts, prices, finds = ns.amounts(), ns.prices(), ns.finds()
+  if finds then notices[#notices + 1] = { dist = dist, text = finds } end
   if amounts then notices[#notices + 1] = { dist = dist, text = amounts } end
+  if prices then notices[#notices + 1] = { dist = dist, text = prices } end
 end
 local shareGroup, answered = nil, {}
 do
@@ -1332,6 +1492,14 @@ share:SetScript("OnEvent", function(_, event, arg1, text, dist, sender)
     end
     if text:sub(1, 2) == "A|" then -- what drinks and food give
       ns.heardAmounts(text)
+      return
+    end
+    if text:sub(1, 2) == "S|" then -- food or drink someone came across
+      ns.heardFinds(text)
+      return
+    end
+    if text:sub(1, 2) == "P|" then -- what a vendor asked
+      ns.heardPrices(text)
       return
     end
     local nr, nname, nstars, ntext = text:match("^N|(%a)|([^|]+)|([1-5])|(.*)$")
@@ -2585,7 +2753,7 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     db.helpers, db.served = db.helpers or {}, db.served or {}
     db.requested, db.custRatings = db.requested or {}, db.custRatings or {}
     db.heardCust, db.notes = db.heardCust or {}, db.notes or {}
-    db.amounts = db.amounts or {}
+    db.amounts, db.prices, db.sources = db.amounts or {}, db.prices or {}, db.sources or {}
     db.taken = db.taken or { h = {}, c = {} } -- ratings I took back, so others drop them when we meet
     for _, list in pairs(db.taken) do
       for name, at in pairs(list) do if time() - at > 60 * 86400 then list[name] = nil end end
