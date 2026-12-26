@@ -76,8 +76,8 @@ def dragon(c,b,**k):
     return f
 M=[]
 def m(key): return lambda f: M.append((key,f)) or f
-@m('cave')  # any other dungeon: a mouse with a lantern
-def _(p): critter(p,'b9a58c','efe2cc',ears='big',tail='thin'); p.line([(74,70),(84,62)],H('7a4b22'),3); p.el(84,74,8,9,H('ffd765')); p.poly([(77,65),(91,65),(84,59)],H('8a5a2b'),2.2)
+@m('cave')  # Lantern Lou, the book's mascot (also any other dungeon): a fox with a lantern
+def _(p): critter(p,'e8742c','fff0d8',ears='pointy',inner='3a241a',tail='bush',mz='fff0d8'); p.el(90,60,5,7,H('fff0d8'),1.8,rot=20); p.line([(26,70),(16,64)],H('7a4b22'),3); p.el(16,76,8,9,H('ffd765')); p.poly([(9,67),(23,67),(16,61)],H('8a5a2b'),2.2)
 @m('banner')  # any other raid: a lion cub with a crown
 def _(p):
     critter(p,'e8b65a','fbe7b8',back=lambda p:[p.el(50+30*math.cos(a/12*6.283),44+27*math.sin(a/12*6.283),9,9,H('a65a22')) for a in range(12)]); p.poly([(37,24),(35,9),(43,16),(50,6),(57,16),(65,9),(63,24)],H('ffd24a'))
