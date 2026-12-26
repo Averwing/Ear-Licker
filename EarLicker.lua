@@ -1858,7 +1858,7 @@ whisperButton:SetScript("PreClick", search)
 whisperButton:SetScript("PostClick", function() if started then started = false; paintWhisper() end end)
 ns.button(book, "Stop", 84, 46, 888, -452, function() stopAll("Stopped.") end, "btn", 18)
 
--- Waypoint the fox helps with portals: he chats about what I'm doing, and a click starts the tour
+-- Waypoint the fox helps with portals: he chats about what I'm doing. Clicking him does nothing
 do
   local fox = CreateFrame("Button", nil, book)
   fox:SetSize(76, 76)
@@ -1952,11 +1952,9 @@ do
     ns.chat(part, (UnitName("player")))
   end)
 
-  fox:SetScript("OnClick", function() db.welcomed = nil; ns.welcome(win) end)
   fox:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText("Waypoint")
-    GameTooltip:AddLine("Click me for a quick tour!", 1, 1, 1)
     GameTooltip:Show()
   end)
   fox:SetScript("OnLeave", function() GameTooltip:Hide() end)

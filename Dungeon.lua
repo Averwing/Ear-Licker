@@ -585,6 +585,7 @@ do
     if DB().welcomed then return end
     if not f then build(book) end
     f:Show()
+    DB().welcomed = true -- only ever once by itself, however it gets closed
   end
 end
 

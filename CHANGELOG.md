@@ -7,6 +7,7 @@
 - Waypoint greets you by time of day, and chats as you pick water, food, a portal or a summon, choose a place and search for someone.
 - He has moved to the bottom of the book, without the circle. He hops under what you pick, and his comments are written on the page.
 - He also has something to say when you send a rating, a comment or a thank-you.
+- Clicking him no longer starts the tour, and the welcome only shows the first time you open the book.
 - Water and food: a new "How many stacks?" drop-down, 1 to 6 (what the trade window holds). Picking a number changes the price to match, typing your own price suggests a number, and your whisper says it.
 
 ## v1.3.7
