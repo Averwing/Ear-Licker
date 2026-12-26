@@ -502,7 +502,7 @@ local function tierPrice(i) -- gold, silver, and how it reads on the button
     for _, row in ipairs(drinkPrices) do
       if level >= row[1] then price = row[i + 1] break end
     end
-    price = math.max(1, math.floor(price * (db and db.stacks or 4) / 4 + 0.5))
+    price = math.max(1, math.floor(price * math.min(6, db and db.stacks or 4) / 4 + 0.5))
   end
   local g, sv = math.floor(price / 100), price % 100
   local label = {}
@@ -545,41 +545,56 @@ for _, box in ipairs({ gold, silver }) do
 end
 -- water and food: how many stacks I'm asking for. The Normal price is about 4, so paying less suggests fewer
 do
-  local pick
-  local typed -- what a price I typed myself is about
-  local function count() return not currentTier and typed or db and db.stacks or 4 end
+  local pick, list
   local hint = label(13, ns.BROWN, 800, -414, 172)
-  local function paint() -- the button, and the level prices for that many
-    pick:SetText("How many stacks? " .. count())
+  local rows = {}
+  local typed -- what a price I typed myself is about
+  local function chosen() return math.min(6, db and db.stacks or 4) end -- the trade window takes 6
+  local function count() return not currentTier and typed or chosen() end
+  local function stacksText(n) return n .. (n == 1 and " stack" or " stacks") end
+  local function paint() -- the button, the list and the level prices for that many
+    pick:SetText("How many stacks? " .. count() .. "  v")
     for i, b in ipairs(tierButtons) do b:SetText(select(3, tierPrice(i)) .. "\n" .. tiers3[i][1]) end
   end
-  pick = ns.button(book, "", 224, 34, 564, -412, function(_, mouse)
-    db.stacks = mouse == "RightButton" and (count() + 8) % 10 + 1 or count() % 10 + 1
-    typed = nil
-    paint()
-    pickTier(currentTier or 1) -- the price follows the number
+  local function open() -- each row says what that many would cost at the level picked
+    local tier, keep = currentTier or 1, db.stacks
+    for n, row in ipairs(rows) do
+      db.stacks = n
+      row:SetText(stacksText(n) .. "   " .. select(3, tierPrice(tier)))
+      ns.choose(row, n == count())
+    end
+    db.stacks = keep
+    list:Show()
+  end
+  pick = ns.button(book, "", 224, 34, 564, -412, function()
+    if list:IsShown() then list:Hide() else open() end
   end, "lite", 15)
-  pick:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  pick:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText("How many stacks you want")
-    GameTooltip:AddLine("Click for more, right-click for fewer.", 1, 1, 1)
-    GameTooltip:AddLine("The price changes to match.", 1, 1, 1)
-    GameTooltip:Show()
-  end)
-  pick:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  list = CreateFrame("Frame", nil, book)
+  list:SetSize(224, 6 * 30 + 12)
+  list:SetPoint("TOPLEFT", book, "TOPLEFT", 564, -448)
+  list:SetFrameLevel(book:GetFrameLevel() + 40) -- over the Whisper button and Waypoint
+  list:EnableMouse(true)
+  ns.nine(list, "panel", 12)
+  list:Hide()
+  for n = 1, 6 do
+    rows[n] = ns.button(list, "", 212, 28, 6, -6 - (n - 1) * 30, function()
+      db.stacks, typed = n, nil
+      list:Hide()
+      pickTier(currentTier or 1) -- the price follows the number
+    end, "lite", 14)
+  end
+  book:HookScript("OnHide", function() list:Hide() end)
   function ns.suggest()
     local drink = selected <= 2
-    pick:SetShown(drink); hint:SetShown(drink)
+    pick:SetShown(drink); hint:SetShown(drink); list:Hide()
     if not drink then return end
     if not currentTier then -- I typed a price: suggest how many stacks it's about
       local g, sv = tierPrice(1) -- the Normal price for the number I last picked
       local offer = (tonumber(gold:GetText()) or 0) * 100 + (tonumber(silver:GetText()) or 0)
-      typed = math.max(1, math.min(10, math.floor(offer * (db and db.stacks or 4) / math.max(1, g * 100 + sv))))
+      typed = math.max(1, math.min(6, math.floor(offer * chosen() / math.max(1, g * 100 + sv))))
     end
     paint()
-    hint:SetText(currentTier and "The price changes with the number." or
-      ("Your price is about %d %s."):format(count(), count() == 1 and "stack" or "stacks"))
+    hint:SetText(currentTier and "The price changes with the number." or "Your price is about " .. stacksText(count()) .. ".")
   end
   function ns.stacks() return count() end
 end
@@ -1911,7 +1926,7 @@ do
     declined = { "They passed. Let's try the next one.", "No luck there. On to the next!" },
     yell = { "Help is on the way, I hope!", "I shouted for clickers. Fingers crossed!" },
   }
-  local last, turn = {}, 0
+  local last = {}
   -- say one of the lines for this moment, not the same one twice in a row
   function ns.chat(what, name)
     if not fox:IsVisible() then -- rated or thanked from a pop-up, with the book shut: he says it in chat
@@ -1925,11 +1940,13 @@ do
     write(selected)
     words:SetText(set[i]:format(name or ""))
     words:Show()
-    turn = turn + 1
-    local mine = turn
-    C_Timer.After(12, function() if turn == mine then words:Hide() end end)
   end
-  win:HookScript("OnShow", function()
+  -- greet on the first frame the book page is really on screen, once each time the window is opened
+  local greeted
+  win:HookScript("OnHide", function() greeted = nil; words:Hide() end)
+  CreateFrame("Frame", nil, book):SetScript("OnUpdate", function()
+    if greeted or not fox:IsVisible() then return end
+    greeted = true
     local hour = tonumber(date("%H"))
     local part = (hour < 5 or hour >= 22) and "night" or hour < 12 and "morning" or hour < 17 and "afternoon" or "evening"
     ns.chat(part, (UnitName("player")))
