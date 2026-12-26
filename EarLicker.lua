@@ -1962,35 +1962,35 @@ local trackButton = ns.check(settings, "Helper tracker", "A compass to the mage 
   db.noTracker = not db.noTracker or nil
   self:Tick(not db.noTracker)
 end)
-ns.tradeButton = ns.check(settings, "Open trade for me", "When you reach the mage you asked.", 540, -46, function(self)
+ns.tradeButton = ns.check(settings, "Open trade for me", "When you reach the mage you asked.", 450, -46, function(self)
   db.noTrade = not db.noTrade or nil
   self:Tick(not db.noTrade)
 end)
 ns.tradeButton:SetWidth(370)
-local dungeonButton = ns.check(settings, "Dungeon pop-ups", "Offers food, water, portals and summons from your own group.", 18, -96, function(self)
+local dungeonButton = ns.check(settings, "Dungeon pop-ups", "Food, water, portals and summons from your group.", 450, -100, function(self)
   db.noDungeon = not db.noDungeon or nil
   self:Tick(not db.noDungeon)
 end)
 -- mages and warlocks only
-local clearButton = ns.button(settings, "Clear my comments", 250, 44, 596, -98, function()
+local clearButton = ns.button(settings, "Clear my comments", 196, 32, 650, -8, function()
   for _, targets in pairs(db.notes) do
     for _, raters in pairs(targets) do raters.me = nil end
   end
   fillStats()
-end, "btn", 16)
+end, "btn", 15)
 local helpButton -- warlocks only
 local function helpCooldown(left)
   helpButton:SetEnabled(left <= 0)
   helpButton:SetText(left > 0 and ("Called (" .. left .. "s)") or "Call for portal help")
   if left > 0 then C_Timer.After(1, function() helpCooldown(left - 1) end) end
 end
-helpButton = ns.button(settings, "Call for portal help", 250, 44, 596, -44, function()
+helpButton = ns.button(settings, "Call for portal help", 196, 32, 446, -8, function()
   local spot, zone = GetSubZoneText(), GetRealZoneText()
   local place = (spot and spot ~= "" and spot ~= zone) and (spot .. ", " .. zone) or zone
   local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
   send("Hey, could anyone nearby help me click a summoning portal? I'm at " .. place .. ". Whisper me for an invite. Thanks :)", "YELL")
   helpCooldown(60)
-end, "btn", 16)
+end, "btn", 15)
 helpButton:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
   GameTooltip:SetText("Call for portal help")
@@ -2035,10 +2035,11 @@ function fillStats()
   clearButton:SetShown(helper)
   helpButton:SetShown(class == "WARLOCK")
   dungeonButton:Tick(not db.noDungeon)
-  serviceButton:SetPoint("TOPLEFT", 18, helper and -40 or -46)
-  trackButton:SetPoint("TOPLEFT", 18, helper and -82 or -46)
-  ns.tradeButton:SetPoint("TOPLEFT", 540, helper and -40 or -46)
-  dungeonButton:SetPoint("TOPLEFT", 18, helper and -124 or -96)
+  -- two columns of switches; the mage and warlock buttons sit up beside the heading
+  serviceButton:SetPoint("TOPLEFT", 18, -52)
+  trackButton:SetPoint("TOPLEFT", 18, helper and -106 or -52)
+  ns.tradeButton:SetPoint("TOPLEFT", 450, -52)
+  dungeonButton:SetPoint("TOPLEFT", 450, -106)
   sheets[3]:SetShown(helper)
   for i = 1, 3 do
     sheets[i]:SetSize(helper and 280 or 426, 294)
