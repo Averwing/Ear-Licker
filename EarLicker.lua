@@ -537,11 +537,6 @@ function ns.vendor(n) -- what a vendor asks for that many stacks, in silver and 
   end
   return cost, (((cost >= 100 and math.floor(cost / 100) .. "g " or "") .. (cost % 100 > 0 and cost % 100 .. "s" or "")):gsub(" $", ""))
 end
-function ns.tierFace(i) -- a level button: its price, its name, and for water and food whether it beats the vendor
-  local g, sv, price = tierPrice(i)
-  local under = selected <= 2 and g * 100 + sv < ns.vendor(math.min(6, db and db.stacks or 4))
-  return price .. "\n" .. tiers3[i][1] .. (under and "\n|cff2f6b22under vendor|r" or "")
-end
 local tierButtons = {}
 local function pickTier(i, silent)
   currentTier = i
@@ -558,14 +553,14 @@ local function pickTier(i, silent)
   if ns.suggest then ns.suggest() end
 end
 for i, t in ipairs(tiers3) do
-  tierButtons[i] = ns.button(book, ns.tierFace(i), 130, 58, 564 + (i - 1) * 139, -263, function() pickTier(i) end, "lite", 15)
+  tierButtons[i] = ns.button(book, select(3, tierPrice(i)) .. "\n" .. t[1], 130, 52, 564 + (i - 1) * 139, -266, function() pickTier(i) end, "lite", 15)
   tierButtons[i]:SetScript("OnEnter", function() tierText:SetText(t[4]) end)
   tierButtons[i]:SetScript("OnLeave", function()
     tierText:SetText(currentTier and tiers3[currentTier][4] or "Pick a level for a ready-made offer, or type your own.")
   end)
 end
 local function refreshTiers() -- after switching service: right prices on the buttons and in the offer
-  for i, b in ipairs(tierButtons) do b:SetText(ns.tierFace(i)) end
+  for i, b in ipairs(tierButtons) do b:SetText(select(3, tierPrice(i)) .. "\n" .. tiers3[i][1]) end
   if currentTier then pickTier(currentTier, true) end
   summonNote:SetShown(selected == 4)
   if ns.suggest then ns.suggest() end
@@ -586,7 +581,7 @@ do
   local function stacksText(n) return n .. (n == 1 and " stack" or " stacks") end
   local function paint() -- the button, the list and the level prices for that many
     pick:SetText("How many stacks? " .. count() .. "  |TInterface\\Buttons\\Arrow-Down-Up:16|t")
-    for i, b in ipairs(tierButtons) do b:SetText(ns.tierFace(i)) end
+    for i, b in ipairs(tierButtons) do b:SetText(select(3, tierPrice(i)) .. "\n" .. tiers3[i][1]) end
   end
   local function open() -- each row says what that many would cost at the level picked
     local tier, keep, picked = currentTier or 1, db.stacks, count()
