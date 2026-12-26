@@ -12,6 +12,7 @@
 - Map: in a city, one sign now says which city you're in. City names are smaller, so they cover less of the map.
 - Water and food cost less below level 15, so an offer stays cheaper than buying from a vendor.
 - Next to the stacks drop-down, the book now says what a vendor asks for the same number, so you can see your offer is cheaper.
+- Each water and food price is marked "under vendor", and the stacks list shows the vendor price beside each number.
 
 ## v1.3.7
 

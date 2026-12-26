@@ -530,6 +530,18 @@ local function tierPrice(i) -- gold, silver, and how it reads on the button
   if sv > 0 then label[#label + 1] = sv .. " " .. ns.icon("coin_s", 16) end
   return g, sv, table.concat(label, " ")
 end
+function ns.vendor(n) -- what a vendor asks for that many stacks, in silver and in words
+  local cost, level = 0, UnitLevel("player") or 0
+  for _, row in ipairs(drinkPrices) do
+    if level >= row[1] then cost = row[5] * n break end
+  end
+  return cost, (((cost >= 100 and math.floor(cost / 100) .. "g " or "") .. (cost % 100 > 0 and cost % 100 .. "s" or "")):gsub(" $", ""))
+end
+function ns.tierFace(i) -- a level button: its price, its name, and for water and food whether it beats the vendor
+  local g, sv, price = tierPrice(i)
+  local under = selected <= 2 and g * 100 + sv < ns.vendor(math.min(6, db and db.stacks or 4))
+  return price .. "\n" .. tiers3[i][1] .. (under and "\n|cff2f6b22under vendor|r" or "")
+end
 local tierButtons = {}
 local function pickTier(i, silent)
   currentTier = i
@@ -546,14 +558,14 @@ local function pickTier(i, silent)
   if ns.suggest then ns.suggest() end
 end
 for i, t in ipairs(tiers3) do
-  tierButtons[i] = ns.button(book, select(3, tierPrice(i)) .. "\n" .. t[1], 130, 52, 564 + (i - 1) * 139, -266, function() pickTier(i) end, "lite", 15)
+  tierButtons[i] = ns.button(book, ns.tierFace(i), 130, 58, 564 + (i - 1) * 139, -263, function() pickTier(i) end, "lite", 15)
   tierButtons[i]:SetScript("OnEnter", function() tierText:SetText(t[4]) end)
   tierButtons[i]:SetScript("OnLeave", function()
     tierText:SetText(currentTier and tiers3[currentTier][4] or "Pick a level for a ready-made offer, or type your own.")
   end)
 end
 local function refreshTiers() -- after switching service: right prices on the buttons and in the offer
-  for i, b in ipairs(tierButtons) do b:SetText(select(3, tierPrice(i)) .. "\n" .. tiers3[i][1]) end
+  for i, b in ipairs(tierButtons) do b:SetText(ns.tierFace(i)) end
   if currentTier then pickTier(currentTier, true) end
   summonNote:SetShown(selected == 4)
   if ns.suggest then ns.suggest() end
@@ -574,14 +586,14 @@ do
   local function stacksText(n) return n .. (n == 1 and " stack" or " stacks") end
   local function paint() -- the button, the list and the level prices for that many
     pick:SetText("How many stacks? " .. count() .. "  |TInterface\\Buttons\\Arrow-Down-Up:16|t")
-    for i, b in ipairs(tierButtons) do b:SetText(select(3, tierPrice(i)) .. "\n" .. tiers3[i][1]) end
+    for i, b in ipairs(tierButtons) do b:SetText(ns.tierFace(i)) end
   end
   local function open() -- each row says what that many would cost at the level picked
-    local tier, keep = currentTier or 1, db.stacks
+    local tier, keep, picked = currentTier or 1, db.stacks, count()
     for n, row in ipairs(rows) do
       db.stacks = n
-      row:SetText(stacksText(n) .. "   " .. select(3, tierPrice(tier)))
-      ns.choose(row, n == count())
+      row:SetText(stacksText(n) .. "   " .. select(3, tierPrice(tier)) .. "   |cff2f6b22vendor " .. select(2, ns.vendor(n)) .. "|r")
+      ns.choose(row, n == picked)
     end
     db.stacks = keep
     list:Show()
@@ -590,14 +602,14 @@ do
     if list:IsShown() then list:Hide() else open() end
   end, "lite", 15)
   list = CreateFrame("Frame", nil, book)
-  list:SetSize(224, 6 * 30 + 12)
+  list:SetSize(300, 6 * 30 + 12)
   list:SetPoint("TOPLEFT", book, "TOPLEFT", 564, -448)
   list:SetFrameLevel(book:GetFrameLevel() + 40) -- over the Whisper button and Waypoint
   list:EnableMouse(true)
   ns.nine(list, "panel", 12)
   list:Hide()
   for n = 1, 6 do
-    rows[n] = ns.button(list, "", 212, 28, 6, -6 - (n - 1) * 30, function()
+    rows[n] = ns.button(list, "", 288, 28, 6, -6 - (n - 1) * 30, function()
       db.stacks, typed = n, nil
       list:Hide()
       pickTier(currentTier or 1) -- the price follows the number
@@ -615,13 +627,11 @@ do
     end
     paint()
     -- say how the offer compares with buying the same number from a vendor
-    local cost, level = 0, UnitLevel("player") or 0
-    for _, row in ipairs(drinkPrices) do
-      if level >= row[1] then cost = row[5] * count() break end
-    end
+    local cost, asks = ns.vendor(count())
     local offer = (tonumber(gold:GetText()) or 0) * 100 + (tonumber(silver:GetText()) or 0)
-    local asks = ((cost >= 100 and math.floor(cost / 100) .. "g " or "") .. (cost % 100 > 0 and cost % 100 .. "s" or "")):gsub(" $", "")
-    local versus = offer < cost and "Still cheaper than a vendor, who asks " .. asks .. "."
+    local g, sv = tierPrice(3)
+    local versus = currentTier and g * 100 + sv < cost and "All three are cheaper than a vendor, who asks " .. asks .. "."
+      or offer < cost and "Still cheaper than a vendor, who asks " .. asks .. "."
       or offer == cost and "The same as a vendor asks: " .. asks .. "."
       or "A vendor asks only " .. asks .. "."
     hint:SetText(currentTier and versus or "About " .. stacksText(count()) .. ". " .. versus)
