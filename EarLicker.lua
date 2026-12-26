@@ -534,18 +534,109 @@ function ns.coins(n) -- silver in words: 9g 20s
   local words = ((n >= 100 and math.floor(n / 100) .. "g " or "") .. (n % 100 > 0 and n % 100 .. "s" or "")):gsub(" $", "")
   return words == "" and "0s" or words
 end
-function ns.vendor(n) -- what a vendor asks for that many stacks, in silver and in words
-  local cost, level, drinks = 0, UnitLevel("player") or 0, nil
+do -- how much a mage's and a vendor's drink or food give, read from the game's own item descriptions
+  -- item numbers by the level needed to use them
+  local mage = { { [1] = 5350, [5] = 2288, [15] = 2136, [25] = 3772, [35] = 8077, [45] = 8078, [55] = 8079 }, -- conjured water
+    { [1] = 5349, [5] = 1113, [15] = 1114, [25] = 1487, [35] = 8075, [45] = 8076, [55] = 22895 } } -- conjured food
+  local shop = { { [1] = 159, [5] = 1179, [15] = 1205, [25] = 1708, [35] = 1645, [45] = 8766 }, -- vendor drinks
+    { [1] = 4540, [5] = 4541, [15] = 4542, [25] = 4544, [35] = 4601, [45] = 8950 } } -- vendor bread and pie
+  local known, waiting, asked, scan = {}, {}, {}, nil
+  local function lines(id)
+    local out = {}
+    if C_TooltipInfo and C_TooltipInfo.GetItemByID then
+      local data = C_TooltipInfo.GetItemByID(id)
+      for _, l in ipairs(data and data.lines or {}) do out[#out + 1] = l.leftText end
+    else
+      scan = scan or CreateFrame("GameTooltip", "EarLickerScan", nil, "GameTooltipTemplate")
+      scan:SetOwner(UIParent, "ANCHOR_NONE")
+      scan:ClearLines()
+      scan:SetItemByID(id)
+      for i = 1, scan:NumLines() do out[#out + 1] = _G["EarLickerScanTextLeft" .. i]:GetText() end
+    end
+    return out
+  end
+  local function read(id, level, word) -- nil when the game can't say (yet)
+    if known[id] then return known[id] end
+    local info = C_Item and C_Item.GetItemInfo or GetItemInfo
+    if not info then return end
+    local name, _, _, _, needs = info(id)
+    if name and math.max(1, needs or 1) == level then -- the level check guards against reading a different item
+      for _, text in ipairs(lines(id)) do
+        if type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
+          local number = text:match("Restores ([%d,%.]+) " .. word)
+          if number then
+            known[id] = tonumber((number:gsub("[,%.]", "")))
+            return known[id]
+          end
+        end
+      end
+    end
+    if not asked[id] then -- ask the game for it once, or an item it can't describe would be asked for forever
+      asked[id], waiting[id] = true, true
+      if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+    end
+  end
+  function ns.gives(level) -- what one of the mage's and one of the vendor's give me, and the word for it
+    local best, sold = 1, 1
+    for need in pairs(mage[1]) do
+      if level >= need then
+        best = math.max(best, need)
+        if need <= 45 then sold = math.max(sold, need) end
+      end
+    end
+    local word = selected == 1 and "mana" or "health"
+    local heard = db and db.amounts or {} -- another player's game, for when mine can't say
+    local a = read(mage[selected][best], best, word) or heard[mage[selected][best]]
+    local b = read(shop[selected][sold], sold, word) or heard[shop[selected][sold]]
+    if a and b then return a, b, word end
+  end
+  local function each(fn)
+    for _, set in ipairs({ mage, shop }) do
+      for kind, list in ipairs(set) do
+        for level, id in pairs(list) do fn(id, level, kind == 1 and "mana" or "health") end
+      end
+    end
+  end
+  -- passed around between players with the add-on: only what my own game told me, never second hand
+  function ns.amounts()
+    local out, ids = "", {}
+    each(function(id, level, word) if read(id, level, word) then ids[#ids + 1] = id end end)
+    table.sort(ids)
+    for _, id in ipairs(ids) do
+      local part = id .. ":" .. known[id] .. ";"
+      if #out + #part <= 250 then out = out .. part end
+    end
+    if out ~= "" then return "A|" .. out end
+  end
+  function ns.heardAmounts(text)
+    local ours = {}
+    each(function(id) ours[id] = true end)
+    for id, v in text:gmatch("(%d+):(%d+);") do
+      id, v = tonumber(id), tonumber(v)
+      if ours[id] and v >= 10 and v <= 100000 then db.amounts[id] = v end
+    end
+  end
+  C_Timer.After(8, ns.amounts) -- ask the game for all of them soon after logging in
+  local watch = CreateFrame("Frame")
+  watch:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+  watch:SetScript("OnEvent", function(_, _, id)
+    if not waiting[id] then return end
+    waiting[id] = nil
+    C_Timer.After(0.2, function() if win:IsShown() and ns.suggest then ns.suggest() end end)
+  end)
+end
+function ns.vendor(n) -- what a vendor asks to match that many stacks from a mage: silver, words, and what each gives
+  local cost, level = 0, UnitLevel("player") or 0
+  local per = 0
   for _, row in ipairs(drinkPrices) do
-    if level >= row[1] then cost = row[5] * n break end
+    if level >= row[1] then per = row[5] break end
   end
-  -- from 55 a mage's Crystal Water (5048 mana) beats the best a vendor has (Morning Glory Dew, 3525),
-  -- so count the vendor drinks holding the same mana; they are sold five at a time, 40s for five
-  if selected == 1 and level >= 55 then
-    drinks = math.ceil(n * 20 * 5048 / 3525)
-    cost = math.ceil(drinks / 5) * 40
-  end
-  return cost, ns.coins(cost), drinks
+  cost = per * n
+  local mine, theirs, word
+  if selected <= 2 then mine, theirs, word = ns.gives(level) end
+  -- a vendor sells five at a time, so count the fives that hold as much as the mage's stacks
+  if mine then cost = math.ceil(math.ceil(n * 20 * mine / theirs / 5) * per / 4) end
+  return cost, ns.coins(cost), mine, theirs, word
 end
 local tierButtons = {}
 local function pickTier(i, silent)
@@ -631,13 +722,14 @@ do
       typed = math.max(1, math.min(6, math.floor(offer * chosen() / math.max(1, g * 100 + sv))))
     end
     paint()
-    -- two lines: what I pay, and what a vendor takes for the same (for water from 55, the same mana)
-    local cost, asks, same = ns.vendor(count())
+    -- two lines: what I pay, and what a vendor takes to give the same
+    local cost, asks, mine, theirs, word = ns.vendor(count())
     local offer = (tonumber(gold:GetText()) or 0) * 100 + (tonumber(silver:GetText()) or 0)
     local pay = ns.coins(offer)
-    local first = same and "Mage: +5,048 mana. You pay " .. pay or "From a mage you pay " .. pay
+    local function each(x) return (tostring(x):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")) end
+    local first = mine and "Mage: +" .. each(mine) .. " " .. word .. ". You pay " .. pay or "From a mage you pay " .. pay
     if offer < cost then first = "|cff2f6b22" .. first .. "|r" end
-    hint:SetText(first .. "\n" .. (same and "Vendor: +3,525 mana. Costs " .. asks or "A vendor asks " .. asks .. " for these"))
+    hint:SetText(first .. "\n" .. (mine and "Vendor: +" .. each(theirs) .. " " .. word .. ". Costs " .. asks or "A vendor asks " .. asks .. " for these"))
   end
   function ns.stacks() return count() end
 end
@@ -1170,6 +1262,8 @@ C_Timer.NewTicker(1.5, function() -- paced so the game doesn't throttle us
   if name then
     C_ChatInfo.SendAddonMessage(PREFIX, ratingPayload(name), "WHISPER", name)
     for _, t in ipairs(myNoteTexts(name)) do notices[#notices + 1] = { to = name, text = t } end
+    local amounts = ns.amounts()
+    if amounts then notices[#notices + 1] = { to = name, text = amounts } end
   end
 end)
 
@@ -1190,7 +1284,10 @@ local recheckCard, onDeclined
 
 -- tell the guild and group which version this is, so one person updating lets everyone know
 local function shareVersion(dist)
-  if dist then notices[#notices + 1] = { dist = dist, text = "v=" .. myVersion .. ";" } end
+  if not dist then return end
+  notices[#notices + 1] = { dist = dist, text = "v=" .. myVersion .. ";" }
+  local amounts = ns.amounts()
+  if amounts then notices[#notices + 1] = { dist = dist, text = amounts } end
 end
 local shareGroup, answered = nil, {}
 do
@@ -1231,6 +1328,10 @@ share:SetScript("OnEvent", function(_, event, arg1, text, dist, sender)
     end
     if text == "X" then -- a helper declined; move on to the next one
       if onDeclined then onDeclined(from) end
+      return
+    end
+    if text:sub(1, 2) == "A|" then -- what drinks and food give
+      ns.heardAmounts(text)
       return
     end
     local nr, nname, nstars, ntext = text:match("^N|(%a)|([^|]+)|([1-5])|(.*)$")
@@ -1362,7 +1463,7 @@ button(popup, "Skip", 90, 190, -176, function() onSkip() end)
 local function showCard(name, level, what, send, skip)
   onSend, onSkip = send, skip
   local avg, n = score(name)
-  local lines = { ("%s (level %d)"):format(who(name), level) }
+  local lines = { level > 0 and ("%s (level %d)"):format(who(name), level) or who(name) }
   if n == 0 then
     lines[2] = "No ratings yet"
   else
@@ -1515,7 +1616,7 @@ local function offerNext(lane)
   status:SetText("Choose Send whisper or Skip.")
   ns.chat("found")
   cardName, cardLane, lane.card = name, lane, person
-  showCard(name, person.level, (lane.stacks and lane.service <= 2 and (lane.stacks .. " x ") or "") .. kinds[lane.service] .. (lane.offer ~= "" and (" for " .. lane.offer) or ""), function()
+  showCard(name, person.level, (lane.stacks and lane.service <= 2 and (lane.stacks .. " x ") or "") .. kinds[lane.service] .. (lane.offer ~= "" and (" for " .. lane.offer) or "") .. (person.ad and "\nThey offered this in chat" or ""), function()
     if InCombatLockdown() then
       status:SetText("Can't send during combat. Try again after.")
       return
@@ -1577,6 +1678,74 @@ local function paintWhisper()
   whisperButton:SetText((selected == 4 and "Whisper a warlock" or "Whisper a mage") .. (left > 0 and " (" .. left .. "s)" or ""))
 end
 C_Timer.NewTicker(0.2, paintWhisper)
+
+-- people offering in trade, general, say or yell go to the front of the queue
+do
+  local ads = {} -- who -> what they offered, and where I heard it
+  local words = { -- what's offered, by the service number: water, food, portal, summon
+    { water = true }, { food = true }, { portal = true, portals = true, port = true, ports = true, porting = true },
+    { summon = true, summons = true, summ = true, summs = true, summoning = true } }
+  local function has(text, ...)
+    for i = 1, select("#", ...) do
+      if text:find(" " .. select(i, ...) .. " ", 1, true) then return true end
+    end
+  end
+  function ns.offers(text) -- which services a chat line is offering (none for someone who is asking)
+    text = " " .. text:lower():gsub("[^%w]+", " ") .. " "
+    if has(text, "wtb", "buying", "paying") then return end
+    if not has(text, "wts") and has(text, "lf", "lfm", "lf1m", "lf2m", "lf3m", "lf4m", "need", "needs", "needed", "looking", "any", "anyone", "anybody", "can") then return end
+    if not has(text, "wts", "selling", "offering", "for sale") then
+      if has(text, "pls", "plz", "please") then return end
+      if not has(text, "free", "available", "avail", "open", "tips", "tip", "lfw", "pst", "whisper me", "w me") then return end
+    end
+    local found
+    for service, list in ipairs(words) do
+      for word in pairs(list) do
+        if has(text, word) then found = found or {}; found[service] = true end
+      end
+    end
+    return found
+  end
+  local function heard(event, text, sender, guid, channel)
+    local found = ns.offers(text)
+    if not found or not guid or not GetPlayerInfoByGUID then return end
+    local _, class = GetPlayerInfoByGUID(guid)
+    if class ~= "MAGE" and class ~= "WARLOCK" then return end
+    local any
+    for service in pairs(found) do
+      if services[service].class == class then any = true else found[service] = nil end
+    end
+    if not any then return end
+    -- say, yell and general chat only carry from nearby; trade reaches every city
+    local near = (event ~= "CHAT_MSG_CHANNEL" or (channel or ""):find("General", 1, true)) and GetRealZoneText() or nil
+    ads[who(sender)] = { at = GetTime(), name = sender, class = class, offers = found, near = near }
+  end
+  local ear = CreateFrame("Frame")
+  for _, event in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL" }) do ear:RegisterEvent(event) end
+  ear:SetScript("OnEvent", function(_, event, text, sender, ...)
+    local channel, guid = select(7, ...), select(10, ...) -- the event's 9th and 12th values
+    if issecretvalue and (issecretvalue(text) or issecretvalue(sender) or issecretvalue(guid) or issecretvalue(channel)) then return end
+    if not text or not sender or who(sender) == UnitName("player") then return end
+    heard(event, text, sender, guid, channel)
+  end)
+  function ns.adFor(name, service) -- did they offer this in the last 10 minutes?
+    local ad = ads[who(name)]
+    return ad and GetTime() - ad.at < 600 and ad.offers[service] and ad or nil
+  end
+  -- put them first: anyone the search found, then those heard close by that it missed
+  function ns.addAds(queue, service, zone)
+    local inList = {}
+    for _, p in ipairs(queue) do inList[who(p.name)] = true; p.ad = ns.adFor(p.name, service) and score(p.name) >= 2.5 or nil end
+    if service == 4 then return end -- a summoner can be anywhere, so only the search can place them
+    for short, ad in pairs(ads) do
+      if not inList[short] and ns.adFor(short, service) and ad.near == zone and score(short) >= 2.5
+        and short ~= db.last and not tried[ad.name] and not tried[short] then
+        local tier = service <= 2 and bestTier(service, 60) or nil
+        if service > 2 or tier then queue[#queue + 1] = { name = ad.name, level = 0, tier = tier, ad = true } end
+      end
+    end
+  end
+end
 
 local started
 local function search(self)
@@ -1643,7 +1812,9 @@ local function showResults()
       end
     end
   end
-  table.sort(queue, function(a, b) -- my water/food rank first, then best rated, then people who have the addon too
+  ns.addAds(queue, service, searchZone)
+  table.sort(queue, function(a, b) -- people offering in chat first, then my water/food rank, then best rated, then people who have the addon too
+    if (a.ad and 1 or 0) ~= (b.ad and 1 or 0) then return a.ad and true or false end
     if service <= 2 and a.tier ~= b.tier then return a.tier > b.tier end
     local ra, rb = score(a.name), score(b.name)
     if ra ~= rb then return ra > rb end
@@ -2414,6 +2585,7 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     db.helpers, db.served = db.helpers or {}, db.served or {}
     db.requested, db.custRatings = db.requested or {}, db.custRatings or {}
     db.heardCust, db.notes = db.heardCust or {}, db.notes or {}
+    db.amounts = db.amounts or {}
     db.taken = db.taken or { h = {}, c = {} } -- ratings I took back, so others drop them when we meet
     for _, list in pairs(db.taken) do
       for name, at in pairs(list) do if time() - at > 60 * 86400 then list[name] = nil end end

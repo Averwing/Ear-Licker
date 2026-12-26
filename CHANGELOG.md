@@ -13,8 +13,9 @@
 - Water and food cost less below level 15, so an offer stays cheaper than buying from a vendor.
 - Next to the stacks drop-down, the book now says what a vendor asks for the same number, so you can see your offer is cheaper.
 - The stacks list shows the vendor price beside each number.
-- From level 55, where mage water is stronger than anything a vendor sells, the vendor price is for the same amount of mana.
-- Beside the stacks drop-down, two clear lines show what you pay, what a vendor would charge and, from 55, the mana in each drink.
+- Beside the stacks drop-down, two lines show what you pay, what a vendor would charge to give you the same, and the mana or health in each one, read from your game.
+- Players with the add-on pass those mana and health numbers to each other, the same way ratings travel.
+- Mages and warlocks who offer water, food, portals or summons in trade, general, say or yell are suggested first.
 
 ## v1.3.7
 
