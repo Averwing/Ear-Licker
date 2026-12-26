@@ -1,5 +1,11 @@
 # Ear Licker Services - Changelog
 
+## v1.3.6
+
+**Release name:** Ear Licker Services v1.3.6
+
+- Settings: "Open trade for me" no longer sits on top of "Call for portal help".
+
 ## v1.3.5
 
 **Release name:** Ear Licker Services v1.3.5
