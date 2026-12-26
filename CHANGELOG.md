@@ -5,7 +5,8 @@
 **Release name:** Ear Licker Services v1.3.8
 
 - Waypoint greets you by time of day, and chats as you pick water, food, a portal or a summon, choose a place and search for someone.
-- He now sits right on the book, without the circle.
+- He has moved to the bottom of the book, without the circle. He hops under what you pick, and his comments are written on the page.
+- He also has something to say when you send a rating, a comment or a thank-you.
 
 ## v1.3.7
 

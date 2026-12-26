@@ -585,6 +585,7 @@ local function saveRating(i)
   end
   setRate(db.rate)
   if rated then rated(db.rate) end
+  if ns.chat then ns.chat("rated") end
   local avg, n = score(db.rate)
   status:SetText(("Saved %d stars for %s. Their average: %d from %d rating(s)."):format(i, db.rate, math.floor(avg + 0.5), n))
 end
@@ -640,6 +641,7 @@ function ratePop.thank(name, mode, raw, tries)
   local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
   -- must not name the service: the other side's addon would take it for a new request
   send(mode == "customer" and "Thank you, and safe travels! :)" or "Thank you so much for your help! :)", "WHISPER", nil, raw or name)
+  if ns.chat then ns.chat("thanks") end
 end
 
 local function showRatePop(name, mode, raw, byHand)
@@ -832,6 +834,7 @@ function saveCustomer(name, raw, n)
   if n <= LOW then openComment("c", name, n) else clearNote("c", name) end
   if rated then rated(who(name)) end
   status:SetText("Rated " .. who(name) .. " " .. n .. " stars.")
+  if ns.chat then ns.chat("rated") end
 end
 
 -- comments left with low ratings: db.notes[role][target][rater] = { stars, text, at }; "me" is my own
@@ -867,6 +870,7 @@ button(commentBox, "Post comment", 120, 16, -98, function()
     db.notes[box.role][box.name] = db.notes[box.role][box.name] or {}
     db.notes[box.role][box.name].me = { stars = box.stars, text = text:sub(1, 80), at = time() }
     status:SetText("Comment saved. Others who meet " .. box.name .. " will see it.")
+    ns.chat("comment")
   end
   box:Hide()
 end)
@@ -1555,7 +1559,7 @@ function onDeclined(from)
     if lane.nextAt and lane.last and who(lane.last) == from then
       lane.ticker:Cancel()
       offerNext(lane)
-      if cardLane == lane then status:SetText(from .. " declined. Here is the next person.") end
+      if cardLane == lane then status:SetText(from .. " declined. Here is the next person."); ns.chat("declined") end
     end
   end
 end
@@ -1795,22 +1799,49 @@ ns.button(book, "Stop", 84, 46, 888, -452, function() stopAll("Stopped.") end, "
 -- Waypoint the fox helps with portals: he chats about what I'm doing, and a click starts the tour
 do
   local fox = CreateFrame("Button", nil, book)
-  fox:SetSize(96, 96)
-  fox:SetPoint("TOPLEFT", 446, -4)
+  fox:SetSize(76, 76)
   fox:SetFrameLevel(book:GetFrameLevel() + 20)
   local pet = ns.map(fox:CreateTexture(nil, "OVERLAY"), "Mascots")
   pet:SetTexCoord(0, 0.125, 0, 0.125)
   pet:SetAllPoints()
-  local bubble = CreateFrame("Frame", nil, fox)
-  bubble:SetSize(340, 52)
-  bubble:SetPoint("BOTTOM", fox, "TOP", 0, -2)
-  bubble:SetClampedToScreen(true)
-  ns.nine(bubble, "box", 8)
-  local words = ns.text(bubble, 15, ns.GOLD)
-  words:SetPoint("CENTER")
-  words:SetWidth(312)
-  words:SetJustifyH("CENTER")
-  bubble:Hide()
+  -- what he says is written straight onto the page, beside him
+  local words = ns.text(fox, 16, ns.BROWN)
+  words:Hide()
+
+  -- he stands at the foot of the right page, under whichever of water, food, portal or summon is picked
+  -- while the rating stars are up he steps aside, above them, so they're never covered
+  local x, shown = 571, nil
+  local function stand(at, hop)
+    fox:ClearAllPoints()
+    fox:SetPoint("TOPLEFT", book, "TOPLEFT", at, (stars[1]:IsShown() and -515 or -572) + (hop or 0))
+  end
+  local function write(column) -- on whichever side of him has more room
+    words:ClearAllPoints()
+    if stars[1]:IsShown() then
+      words:SetPoint("LEFT", book, "TOPLEFT", 564, -567)
+      words:SetWidth(306)
+      words:SetJustifyH("RIGHT")
+      return
+    end
+    local left = column <= 2 and 571 + (column - 1) * 103 + 82 or 564
+    local right = column <= 2 and 972 or 571 + (column - 1) * 103 - 6
+    words:SetPoint("LEFT", book, "TOPLEFT", left, -610)
+    words:SetWidth(right - left)
+    words:SetJustifyH(column <= 2 and "LEFT" or "RIGHT")
+  end
+  stand(x)
+  write(1)
+  CreateFrame("Frame", nil, book):SetScript("OnUpdate", function(_, elapsed)
+    local rating = stars[1]:IsShown()
+    fox:SetShown(not (rating and (lanes.MAGE.nextAt or lanes.WARLOCK.nextAt))) -- no room beside stars and timers both
+    local goal = rating and 884 or 571 + (selected - 1) * 103
+    local place = rating and 0 or selected
+    if shown ~= place then shown = place; write(selected); stand(x) end
+    if x == goal then return end
+    local step = (elapsed or 1) * 700
+    x = goal > x and math.min(goal, x + step) or math.max(goal, x - step)
+    stand(x, x ~= goal and math.abs(math.sin(x / 33)) * 14 or 0)
+  end)
 
   local lines = {
     morning = { "Good morning, %s! Where are we off to?", "Morning, %s! Fresh day, fresh portals." },
@@ -1827,21 +1858,29 @@ do
     found = { "Found someone! Want to ask them?", "Got one! Have a look." },
     sent = { "Sent! Fingers crossed. Paws, too.", "Whisper's on its way!" },
     nobody = { "No one around right now. Try again soon.", "I looked everywhere. Nobody yet!" },
+    rated = { "Rating sent! Thanks for helping out.", "Sent your stars. That helps everyone!" },
+    comment = { "Comment saved and sent. Thank you!", "Noted! Others will see your comment." },
+    thanks = { "Thank-you sent. Good manners!", "I passed along your thanks." },
+    declined = { "They passed. Let's try the next one.", "No luck there. On to the next!" },
+    yell = { "Help is on the way, I hope!", "I shouted for clickers. Fingers crossed!" },
   }
   local last, turn = {}, 0
   -- say one of the lines for this moment, not the same one twice in a row
   function ns.chat(what, name)
-    if not fox:IsVisible() then return end
+    if not fox:IsVisible() then -- rated or thanked from a pop-up, with the book shut: he says it in chat
+      if what == "rated" or what == "thanks" then print("|cffffcc66Waypoint:|r " .. lines[what][math.random(#lines[what])]) end
+      return
+    end
     local set = lines[what]
     local i = math.random(#set)
     if i == last[what] then i = i % #set + 1 end
     last[what] = i
+    write(selected)
     words:SetText(set[i]:format(name or ""))
-    bubble:SetHeight(math.max(44, words:GetStringHeight() + 24))
-    bubble:Show()
+    words:Show()
     turn = turn + 1
     local mine = turn
-    C_Timer.After(8, function() if turn == mine then bubble:Hide() end end)
+    C_Timer.After(12, function() if turn == mine then words:Hide() end end)
   end
   win:HookScript("OnShow", function()
     local hour = tonumber(date("%H"))
@@ -1849,7 +1888,7 @@ do
     ns.chat(part, (UnitName("player")))
   end)
 
-  fox:SetScript("OnClick", function() db.welcomed = nil; bubble:Hide(); ns.welcome(win) end)
+  fox:SetScript("OnClick", function() db.welcomed = nil; ns.welcome(win) end)
   fox:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText("Waypoint")
@@ -2039,6 +2078,7 @@ helpButton = ns.button(settings, "Call for portal help", 196, 32, 446, -8, funct
   local place = (spot and spot ~= "" and spot ~= zone) and (spot .. ", " .. zone) or zone
   local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
   send("Hey, could anyone nearby help me click a summoning portal? I'm at " .. place .. ". Whisper me for an invite. Thanks :)", "YELL")
+  if ns.chat then ns.chat("yell") end
   helpCooldown(60)
 end, "btn", 15)
 helpButton:SetScript("OnEnter", function(self)
