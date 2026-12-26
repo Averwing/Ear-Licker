@@ -509,16 +509,20 @@ local summonNote = label(14, ns.RED, 564, -414, 408)
 summonNote:SetText("Summons start at 2g because the warlock has to find extra people to help.")
 summonNote:Hide()
 local currentTier
--- food and water cost less for lower levels: from this level, Normal, High and Urgent in silver
-local drinkPrices = { { 55, 100, 300, 500 }, { 45, 75, 150, 300 }, { 35, 50, 100, 200 }, { 25, 25, 50, 100 }, { 15, 10, 25, 50 }, { 0, 5, 10, 20 } }
+-- food and water cost less for lower levels: from this level, Normal, High and Urgent in silver for 4 stacks,
+-- then what a vendor asks for one stack of 20 at that level: every offer stays under the vendor
+local drinkPrices = { { 55, 100, 300, 500, 160 }, { 45, 75, 150, 300, 160 }, { 35, 50, 100, 200, 80 }, { 25, 25, 50, 100, 40 }, { 15, 10, 25, 50, 20 }, { 5, 3, 6, 12, 5 }, { 0, 1, 2, 3, 1 } }
 local function tierPrice(i) -- gold, silver, and how it reads on the button
   local price = tiers3[i][selected == 4 and 5 or 3] * 100
   if selected <= 2 then
     local level = UnitLevel("player") or 0
+    local stacks, vendor = math.min(6, db and db.stacks or 4), nil
     for _, row in ipairs(drinkPrices) do
-      if level >= row[1] then price = row[i + 1] break end
+      if level >= row[1] then price, vendor = row[i + 1], row[5] break end
     end
-    price = math.max(1, math.floor(price * math.min(6, db and db.stacks or 4) / 4 + 0.5))
+    price = math.floor(price * stacks / 4 + 0.5)
+    if vendor then price = math.min(price, vendor * stacks - 1) end
+    price = math.max(1, price)
   end
   local g, sv = math.floor(price / 100), price % 100
   local label = {}
