@@ -329,20 +329,30 @@ local function toEntrance(unit, key) -- yards to the nearest entrance in the zon
   end
   return best, name
 end
-local function dungeonOf(unit) -- mascot and name of the dungeon they're in, or standing at the door of
+local function firstName(n) return n and n:match("^[^%s%-]+") end
+local function rosterZone(unit) -- where the group list says they are
   local full = open(GetUnitName(unit, true))
-  local zone
+  if not full then return end
+  local loose, matches = nil, 0
   for i = 1, GetRaidRosterInfo and GetNumGroupMembers() or 0 do
     local name, _, _, _, _, _, where = GetRaidRosterInfo(i)
-    if full and open(name) == full then zone = open(where) end
+    name = open(name)
+    if name == full then return open(where) end
+    -- the list can write a two-part name differently: go by the first name, if only one person has it
+    if name and firstName(name) == firstName(full) then loose, matches = open(where), matches + 1 end
   end
+  if matches == 1 then return loose end
+end
+local DOOR = 300 -- yards: some entrances are a long walk in from the mark on the map
+local function dungeonOf(unit) -- mascot and name of the dungeon they're in, or standing at the door of
+  local zone = rosterZone(unit)
   local _, _, inst = spot(unit)
   local map = onMap(unit)
   if MASCOT[inst] then return MASCOT[inst], zone or map end
   if zone and petFor(zone) then return petFor(zone), zone end
   if map and petFor(map) then return petFor(map), map end
   local yards, name = toEntrance(unit)
-  if yards and yards < 150 then return petFor(name) or "cave", name end
+  if yards and yards < DOOR then return petFor(name) or "cave", name end
 end
 local function amFar(unit, key)
   local y, x, inst = spot("player")
@@ -387,6 +397,48 @@ local function offerSummon(lock, key, name)
     .. ", and you're still far away. Would you like me to ask for a summon?", function() DB().summons[lock.name .. key] = time() end)
 end
 
+-- "/earlicker summon": says why the summon window is or isn't there, and opens it if it can
+function ns.summonReport()
+  local db = DB()
+  local function out(t) print("|cffffb84dEar Licker Services:|r " .. t) end
+  if select(2, UnitClass("player")) == "WARLOCK" then return out("you're the warlock, so there is no one to ask.") end
+  if not IsInGroup() then return out("you aren't in a group.") end
+  if IsInInstance() then return out("you're already inside a dungeon or raid.") end
+  if db.noDungeon then return out("the dungeon pop-ups are switched off in the settings.") end
+  if InCombatLockdown() then return out("try again after combat.") end
+  local found, warlocks = nil, 0
+  for i = 1, IsInRaid() and 40 or 4 do
+    local unit = (IsInRaid() and "raid" or "party") .. i
+    if UnitExists(unit) and open(select(2, UnitClass(unit))) == "WARLOCK" then
+      warlocks = warlocks + 1
+      local name, level = open(GetUnitName(unit, true)) or "?", open(UnitLevel(unit)) or 0
+      local key, place = dungeonOf(unit)
+      local _, _, inst = spot(unit)
+      local map = onMap(unit)
+      local yards, door = toEntrance(unit)
+      local why
+      if not UnitIsConnected(unit) then why = "they're offline"
+      elseif level < 20 then why = "they're too low to summon"
+      elseif db.off[core.who(name)] then why = "they aren't taking requests"
+      elseif not (key and place) then why = "I can't tell that they're at a dungeon"
+      elseif not amFar(unit, key) then why = "you're close enough to walk"
+      else
+        why = "opening the window"
+        found = found or { lock = { name = core.who(name), level = level, unit = unit }, key = key, place = place }
+      end
+      out(("%s (level %d): %s."):format(name, level, why))
+      print(("   list zone: %s, map: %s, area: %s, door: %s %s"):format(tostring(rosterZone(unit)), tostring(map), tostring(inst),
+        tostring(door), yards and (math.floor(yards) .. " yd") or ""))
+    end
+  end
+  if warlocks == 0 then return out("there's no warlock in your group.") end
+  if found then
+    db.summons = db.summons or {}
+    db.summons[found.lock.name .. found.key], db.summons.done = nil, nil -- I'm asking to see it again
+    ns.showSummon(found.lock, found.key, found.place)
+  end
+end
+
 local function isLast(name)
   name = open(name)
   if type(name) ~= "string" then return end
@@ -415,6 +467,7 @@ events:SetScript("OnEvent", function(_, event, _, name, _, _, success)
 end)
 
 local shownFor
+function ns.showSummon(lock, key, name) offerSummon(lock, key, name) shownFor = "summon" end
 local function look()
   local db = DB()
   if not (db and db.served) then return end

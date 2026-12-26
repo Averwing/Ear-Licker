@@ -1,5 +1,12 @@
 # Ear Licker Services - Changelog
 
+## v1.3.5
+
+**Release name:** Ear Licker Services v1.3.5
+
+- The warlock summon offer is better at telling that your warlock is at the dungeon.
+- New: type /earlicker summon to ask for the offer yourself, or see why it isn't showing.
+
 ## v1.3.4
 
 **Release name:** Ear Licker Services v1.3.4

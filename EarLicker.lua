@@ -2187,6 +2187,7 @@ SlashCmdList.EARLICKER = function(text)
     return
   end
   if text == "tabs" then return ns.tabReport() end
+  if text == "summon" then return ns.summonReport() end
   if text ~= "portal" then return toggle() end
   if not ns.offerPortal() then print("|cffffb84dEar Licker Services:|r there's no mage in your group who can open a city portal.") end
 end
