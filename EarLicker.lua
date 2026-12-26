@@ -151,8 +151,13 @@ do
   local signText = ns.text(sign, 10, ns.CREAM)
   signText:SetPoint("CENTER")
   signText:SetText("You are here")
-  function you.sign(left, top) -- my place in the view: the sign goes under the arrow near the top, and never over the side
-    local dx = math.max(0, 43 - left) - math.max(0, left + 43 - view:GetWidth())
+  function you.sign(left, top, city) -- my place in the view: the sign goes under the arrow near the top, and never over the side
+    signText:SetText(city and "You're in " .. city or "You are here")
+    local half = city and math.ceil(signText:GetStringWidth() / 2) + 11 or 40
+    sign:SetWidth(half * 2)
+    you.city = city
+    arrow:SetSize(city and 28 or 34, city and 28 or 34)
+    local dx = math.max(0, half + 3 - left) - math.max(0, left + half + 3 - view:GetWidth())
     if left < 0 or left > view:GetWidth() then dx = 0 end
     sign:ClearAllPoints()
     if top < 38 then sign:SetPoint("TOP", you, "CENTER", dx, -15) else sign:SetPoint("BOTTOM", you, "CENTER", dx, 15) end
@@ -161,7 +166,8 @@ do
     local facing = GetPlayerFacing()
     if facing and not (issecretvalue and issecretvalue(facing)) then arrow:SetRotation(facing) end
     local pulse = math.sin(GetTime() * 4)
-    ring:SetSize(29 + 4 * pulse, 29 + 4 * pulse)
+    local size = (you.city and 40 or 29) + 4 * pulse -- around a city's marker, not across it
+    ring:SetSize(size, size)
     ring:SetAlpha(0.85 + 0.15 * pulse)
   end)
 end
@@ -190,9 +196,18 @@ function you.move()
   if pos then x, y = pos:GetXY() end
   if issecretvalue and issecretvalue(x) then x = nil end
   you:SetShown(x ~= nil)
+  -- standing on a city's marker: the sign names the city, so its name underneath is put away
+  local zone, city = x and GetRealZoneText and cityZones[GetRealZoneText() or ""], nil
+  for _, d in ipairs(dots) do
+    if d.city then
+      local near = zone == d.city and ((d.x - x) * map:GetWidth() * zoom) ^ 2 + ((d.y - y) * map:GetHeight() * zoom) ^ 2 < 900
+      d.text:SetShown(not near)
+      if near then city = d.city end
+    end
+  end
   if not x then return end
   place(you, x, y)
-  you.sign((x * map:GetWidth() - panX) * zoom, (y * map:GetHeight() - panY) * zoom)
+  you.sign((x * map:GetWidth() - panX) * zoom, (y * map:GetHeight() - panY) * zoom, city)
 end
 C_Timer.NewTicker(0.25, function() if view:IsShown() and win:IsShown() then you.move() end end) -- follows me as I walk
 
@@ -209,7 +224,7 @@ local function newDot()
   d.ring:SetPoint("CENTER")
   d.fill = ns.put(d, "mk_fly")
   d.fill:SetPoint("CENTER")
-  d.text = ns.text(d, 14, ns.CREAM, false, "OUTLINE")
+  d.text = ns.text(d, 11, ns.CREAM, false, "OUTLINE")
   d.text:SetPoint("TOP", d, "BOTTOM", 0, 1)
   d:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -314,7 +329,7 @@ local function drawEntrances(id, n)
 end
 
 local function drawDots(id)
-  for _, d in ipairs(dots) do d:Hide(); d.place, d.bg, d.kind = nil, nil, nil end
+  for _, d in ipairs(dots) do d:Hide(); d.place, d.bg, d.kind, d.city = nil, nil, nil, nil; d.text:Show() end
   local mine = UnitFactionGroup("player") == "Horde" and 1 or 2
   local n = 0
   for _, node in ipairs(C_TaxiMap.GetTaxiNodesForMap(id) or {}) do
@@ -330,6 +345,7 @@ local function drawDots(id)
       d.place, d.zone, d.x, d.y = spot == "Rut'theran Village" and "Darnassus" or spot, zone, x, y
       dress(d, city and 26 or 17, city and "mk_city" or "mk_fly")
       d.text:SetText(city or "")
+      d.city = city
       d:Show()
     end
   end

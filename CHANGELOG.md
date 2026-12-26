@@ -9,6 +9,7 @@
 - He also has something to say when you send a rating, a comment or a thank-you.
 - Clicking him no longer starts the tour, and the welcome only shows the first time you open the book.
 - Water and food: a new "How many stacks?" drop-down, 1 to 6 (what the trade window holds). Picking a number changes the price to match, typing your own price suggests a number, and your whisper says it.
+- Map: in a city, one sign now says which city you're in. City names are smaller, so they cover less of the map.
 
 ## v1.3.7
 
