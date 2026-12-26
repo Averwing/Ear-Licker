@@ -76,7 +76,7 @@ def dragon(c,b,**k):
     return f
 M=[]
 def m(key): return lambda f: M.append((key,f)) or f
-@m('cave')  # Lantern Lou, the book's mascot (also any other dungeon): a fox with a lantern
+@m('cave')  # Waypoint, the book's mascot (also any other dungeon): a fox with a lantern
 def _(p): critter(p,'e8742c','fff0d8',ears='pointy',inner='3a241a',tail='bush',mz='fff0d8'); p.el(90,60,5,7,H('fff0d8'),1.8,rot=20); p.line([(26,70),(16,64)],H('7a4b22'),3); p.el(16,76,8,9,H('ffd765')); p.poly([(9,67),(23,67),(16,61)],H('8a5a2b'),2.2)
 @m('banner')  # any other raid: a lion cub with a crown
 def _(p):

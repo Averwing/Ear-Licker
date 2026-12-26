@@ -4,7 +4,7 @@
 
 **Release name:** Ear Licker Services v1.3.7
 
-- Lantern Lou, the mascot on the book, is now a fox.
+- The mascot on the book is now Waypoint, a fox who helps with portals.
 - Restart WoW after updating, so the new picture loads.
 
 ## v1.3.6

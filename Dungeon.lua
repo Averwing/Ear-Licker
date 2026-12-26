@@ -19,7 +19,7 @@ local EXACT = { ["hakkar"] = true } -- the Sunken Temple has an Avatar of Hakkar
 -- mascots, in the order they are drawn in Textures/Mascots.tga (8 in a row)
 local ORDER = { "cave", "banner", "ragefire", "wailing", "deadmines", "shadowfang", "blackfathom", "stockade", "gnomeregan", "kraul", "downs", "scarlet", "uldaman", "farrak", "maraudon", "sunken", "depths", "spire", "diremaul", "scholo", "stratholme", "onyxia", "molten", "blackwing", "gurub", "ruins", "ahnqiraj", "naxx", "thanes", "lordaeron", "excavation", "dalaran", "drowned", "krolok", "alcaz", "blackmaw", "shaper", "barrow", "hyjal" }
 local NAMES = {
-  cave = "Lantern Lou", banner = "Captain Mane", ragefire = "Cinder", wailing = "Snoozle", deadmines = "Patches",
+  cave = "Waypoint", banner = "Captain Mane", ragefire = "Cinder", wailing = "Snoozle", deadmines = "Patches",
   shadowfang = "Howie", blackfathom = "Bubbles", stockade = "Bandit", gnomeregan = "Sprocket", kraul = "Bramble",
   downs = "Rattles", scarlet = "Rosie", uldaman = "Pebble", farrak = "Dusty", maraudon = "Gemma",
   sunken = "Dozer", depths = "Digsby", spire = "Smokey", diremaul = "Paige", scholo = "Professor Flap",

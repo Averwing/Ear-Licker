@@ -1786,7 +1786,7 @@ whisperButton:SetScript("PreClick", search)
 whisperButton:SetScript("PostClick", function() if started then started = false; paintWhisper() end end)
 ns.button(book, "Stop", 84, 46, 888, -452, function() stopAll("Stopped.") end, "btn", 18)
 
--- Lantern Lou looks after the book: click him for the tour
+-- Waypoint the fox helps with portals: click him for the tour
 do
   local lou = CreateFrame("Button", nil, book)
   lou:SetSize(84, 84)
@@ -1802,7 +1802,7 @@ do
   lou:SetScript("OnClick", function() db.welcomed = nil; ns.welcome(win) end)
   lou:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText("Lantern Lou")
+    GameTooltip:SetText("Waypoint")
     GameTooltip:AddLine("Click me for a quick tour!", 1, 1, 1)
     GameTooltip:Show()
   end)
