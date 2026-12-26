@@ -1,5 +1,22 @@
 # Ear Licker Services - Changelog
 
+## v1.3.8
+
+**Release name:** Ear Licker Services v1.3.8
+
+- Waypoint greets you by time of day, and chats as you pick water, food, a portal or a summon, choose a place and search for someone.
+- He has moved to the bottom of the book, without the circle. He hops under what you pick, and his comments are written on the page.
+- He also has something to say when you send a rating, a comment or a thank-you.
+- Clicking him no longer starts the tour, and the welcome only shows the first time you open the book.
+- Water and food: a new "Stacks" drop-down, 1 to 6 (what the trade window holds). Picking a number changes the price to match, typing your own price suggests a number, and your whisper says it.
+- Map: in a city, one sign now says which city you're in. City names are smaller, so they cover less of the map.
+- Water and food cost less below level 15, so an offer stays cheaper than buying from a vendor.
+- The stacks list shows the vendor price beside each number.
+- Beside the stacks drop-down, two lines show what you pay, what a vendor would charge to give you the same, and the mana or health in each one, read from your game.
+- Vendor prices are noted when you open a water or food vendor. Prices, mana and health are saved, and passed between players with the add-on.
+- New food and drink, sold by a vendor or made by a mage, is added to the comparison when you come across it.
+- Mages and warlocks who offer water, food, portals or summons in trade, general, say or yell are suggested first.
+
 ## v1.3.7
 
 **Release name:** Ear Licker Services v1.3.7
