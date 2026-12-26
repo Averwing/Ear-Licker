@@ -614,7 +614,17 @@ do
       typed = math.max(1, math.min(6, math.floor(offer * chosen() / math.max(1, g * 100 + sv))))
     end
     paint()
-    hint:SetText(currentTier and "The price changes with the number." or "Your price is about " .. stacksText(count()) .. ".")
+    -- say how the offer compares with buying the same number from a vendor
+    local cost, level = 0, UnitLevel("player") or 0
+    for _, row in ipairs(drinkPrices) do
+      if level >= row[1] then cost = row[5] * count() break end
+    end
+    local offer = (tonumber(gold:GetText()) or 0) * 100 + (tonumber(silver:GetText()) or 0)
+    local asks = ((cost >= 100 and math.floor(cost / 100) .. "g " or "") .. (cost % 100 > 0 and cost % 100 .. "s" or "")):gsub(" $", "")
+    local versus = offer < cost and "Still cheaper than a vendor, who asks " .. asks .. "."
+      or offer == cost and "The same as a vendor asks: " .. asks .. "."
+      or "A vendor asks only " .. asks .. "."
+    hint:SetText(currentTier and versus or "About " .. stacksText(count()) .. ". " .. versus)
   end
   function ns.stacks() return count() end
 end

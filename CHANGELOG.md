@@ -11,6 +11,7 @@
 - Water and food: a new "How many stacks?" drop-down, 1 to 6 (what the trade window holds). Picking a number changes the price to match, typing your own price suggests a number, and your whisper says it.
 - Map: in a city, one sign now says which city you're in. City names are smaller, so they cover less of the map.
 - Water and food cost less below level 15, so an offer stays cheaper than buying from a vendor.
+- Next to the stacks drop-down, the book now says what a vendor asks for the same number, so you can see your offer is cheaper.
 
 ## v1.3.7
 
