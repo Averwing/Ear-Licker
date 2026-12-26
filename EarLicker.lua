@@ -502,6 +502,7 @@ local function tierPrice(i) -- gold, silver, and how it reads on the button
     for _, row in ipairs(drinkPrices) do
       if level >= row[1] then price = row[i + 1] break end
     end
+    price = math.max(1, math.floor(price * (db and db.stacks or 4) / 4 + 0.5))
   end
   local g, sv = math.floor(price / 100), price % 100
   local label = {}
@@ -522,6 +523,7 @@ local function pickTier(i, silent)
   end
   tierText:SetText(i and tiers3[i][4] or "Pick a level for a ready-made offer, or type your own.")
   if db and not silent then db.tier = i end
+  if ns.suggest then ns.suggest() end
 end
 for i, t in ipairs(tiers3) do
   tierButtons[i] = ns.button(book, select(3, tierPrice(i)) .. "\n" .. t[1], 130, 52, 564 + (i - 1) * 139, -266, function() pickTier(i) end, "lite", 15)
@@ -534,9 +536,52 @@ local function refreshTiers() -- after switching service: right prices on the bu
   for i, b in ipairs(tierButtons) do b:SetText(select(3, tierPrice(i)) .. "\n" .. tiers3[i][1]) end
   if currentTier then pickTier(currentTier, true) end
   summonNote:SetShown(selected == 4)
+  if ns.suggest then ns.suggest() end
 end
 for _, box in ipairs({ gold, silver }) do
-  box:SetScript("OnTextChanged", function(_, byHand) if byHand and currentTier then pickTier(nil) end end)
+  box:SetScript("OnTextChanged", function(_, byHand)
+    if byHand and currentTier then pickTier(nil) elseif byHand then ns.suggest() end
+  end)
+end
+-- water and food: how many stacks I'm asking for. The Normal price is about 4, so paying less suggests fewer
+do
+  local pick
+  local typed -- what a price I typed myself is about
+  local function count() return not currentTier and typed or db and db.stacks or 4 end
+  local hint = label(13, ns.BROWN, 800, -414, 172)
+  local function paint() -- the button, and the level prices for that many
+    pick:SetText("How many stacks? " .. count())
+    for i, b in ipairs(tierButtons) do b:SetText(select(3, tierPrice(i)) .. "\n" .. tiers3[i][1]) end
+  end
+  pick = ns.button(book, "", 224, 34, 564, -412, function(_, mouse)
+    db.stacks = mouse == "RightButton" and (count() + 8) % 10 + 1 or count() % 10 + 1
+    typed = nil
+    paint()
+    pickTier(currentTier or 1) -- the price follows the number
+  end, "lite", 15)
+  pick:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  pick:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText("How many stacks you want")
+    GameTooltip:AddLine("Click for more, right-click for fewer.", 1, 1, 1)
+    GameTooltip:AddLine("The price changes to match.", 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  pick:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  function ns.suggest()
+    local drink = selected <= 2
+    pick:SetShown(drink); hint:SetShown(drink)
+    if not drink then return end
+    if not currentTier then -- I typed a price: suggest how many stacks it's about
+      local g, sv = tierPrice(1) -- the Normal price for the number I last picked
+      local offer = (tonumber(gold:GetText()) or 0) * 100 + (tonumber(silver:GetText()) or 0)
+      typed = math.max(1, math.min(10, math.floor(offer * (db and db.stacks or 4) / math.max(1, g * 100 + sv))))
+    end
+    paint()
+    hint:SetText(currentTier and "The price changes with the number." or
+      ("Your price is about %d %s."):format(count(), count() == 1 and "stack" or "stacks"))
+  end
+  function ns.stacks() return count() end
 end
 
 -- Star ratings: rate the person who helped you; only your own ratings are shared
@@ -1320,7 +1365,8 @@ local function message(lane, tier, name)
   local s = services[lane.service]
   local ask
   if lane.service <= 2 then
-    ask = ("could I buy some level %d %s?"):format(tier, s.name:lower())
+    local n = lane.stacks or 1
+    ask = ("could I buy %d %s of level %d %s?"):format(n, n == 1 and "stack" or "stacks", tier, s.name:lower())
   else
     ask = s.ask:format(lane.dest)
   end
@@ -1411,7 +1457,7 @@ local function offerNext(lane)
   status:SetText("Choose Send whisper or Skip.")
   ns.chat("found")
   cardName, cardLane, lane.card = name, lane, person
-  showCard(name, person.level, kinds[lane.service] .. (lane.offer ~= "" and (" for " .. lane.offer) or ""), function()
+  showCard(name, person.level, (lane.stacks and lane.service <= 2 and (lane.stacks .. " x ") or "") .. kinds[lane.service] .. (lane.offer ~= "" and (" for " .. lane.offer) or ""), function()
     if InCombatLockdown() then
       status:SetText("Can't send during combat. Try again after.")
       return
@@ -1491,6 +1537,7 @@ local function search(self)
   local lane = laneFor(selected)
   stop(lane)
   lane.service, lane.dest, lane.offer = selected, destName, offerText()
+  lane.stacks = selected <= 2 and ns.stacks() or nil
   pendingLane = lane
   lastSearch, started = GetTime(), true
   lane.key = coolKey()
@@ -1739,7 +1786,7 @@ function ns.saveTimers()
     local onCard = cardLane == lane
     if lane.service and (lane.nextAt or onCard or lane.ticker) then
       if onCard then table.insert(lane.queue, 1, lane.card) end -- the person on screen comes back first
-      t.lanes[class] = { service = lane.service, dest = lane.dest, offer = lane.offer, key = lane.key, last = lane.last,
+      t.lanes[class] = { service = lane.service, dest = lane.dest, offer = lane.offer, stacks = lane.stacks, key = lane.key, last = lane.last,
         asked = lane.asked, queue = lane.queue, at = t.at + (lane.nextAt and lane.nextAt - now or 0), choosing = not lane.nextAt or nil }
       t.selected, t.dest, t.zone = selected, destName, destZone
     end
