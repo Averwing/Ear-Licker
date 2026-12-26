@@ -1,6 +1,14 @@
 # Ear-Licker
 World of Warcraft addon for finding a mage or warlock for water, food, ports and summons.
 
+[Get it on CurseForge](https://www.curseforge.com/wow/addons/ear-licker-services)
+
+- Click where you're going on the map, then send a ready-made whisper. Nothing is sent until you press Send whisper.
+- A compass leads you to your mage once they join your group.
+- In dungeons and raids, ask your own group for food, water, portals and summons.
+- Mages and warlocks get requests on a card, and can turn requests off when busy.
+- Open it with the minimap button or `/earlicker`.
+
 ## Support
 
 This addon is free. If you'd like to support it, you can donate:
