@@ -530,6 +530,10 @@ local function tierPrice(i) -- gold, silver, and how it reads on the button
   if sv > 0 then label[#label + 1] = sv .. " " .. ns.icon("coin_s", 16) end
   return g, sv, table.concat(label, " ")
 end
+function ns.coins(n) -- silver in words: 9g 20s
+  local words = ((n >= 100 and math.floor(n / 100) .. "g " or "") .. (n % 100 > 0 and n % 100 .. "s" or "")):gsub(" $", "")
+  return words == "" and "0s" or words
+end
 function ns.vendor(n) -- what a vendor asks for that many stacks, in silver and in words
   local cost, level, drinks = 0, UnitLevel("player") or 0, nil
   for _, row in ipairs(drinkPrices) do
@@ -541,7 +545,7 @@ function ns.vendor(n) -- what a vendor asks for that many stacks, in silver and 
     drinks = math.ceil(n * 20 * 5048 / 3525)
     cost = math.ceil(drinks / 5) * 40
   end
-  return cost, (((cost >= 100 and math.floor(cost / 100) .. "g " or "") .. (cost % 100 > 0 and cost % 100 .. "s" or "")):gsub(" $", "")), drinks
+  return cost, ns.coins(cost), drinks
 end
 local tierButtons = {}
 local function pickTier(i, silent)
@@ -579,14 +583,14 @@ end
 -- water and food: how many stacks I'm asking for. The Normal price is about 4, so paying less suggests fewer
 do
   local pick, list
-  local hint = label(13, ns.BROWN, 800, -414, 172)
+  local hint = label(15, ns.INK, 704, -413, 268) -- what I pay against a vendor
   local rows = {}
   local typed -- what a price I typed myself is about
   local function chosen() return math.min(6, db and db.stacks or 4) end -- the trade window takes 6
   local function count() return not currentTier and typed or chosen() end
   local function stacksText(n) return n .. (n == 1 and " stack" or " stacks") end
   local function paint() -- the button, the list and the level prices for that many
-    pick:SetText("How many stacks? " .. count() .. "  |TInterface\\Buttons\\Arrow-Down-Up:16|t")
+    pick:SetText("Stacks: " .. count() .. "  |TInterface\\Buttons\\Arrow-Down-Up:16|t")
     for i, b in ipairs(tierButtons) do b:SetText(select(3, tierPrice(i)) .. "\n" .. tiers3[i][1]) end
   end
   local function open() -- each row says what that many would cost at the level picked
@@ -599,7 +603,7 @@ do
     db.stacks = keep
     list:Show()
   end
-  pick = ns.button(book, "", 224, 34, 564, -412, function()
+  pick = ns.button(book, "", 130, 34, 564, -412, function()
     if list:IsShown() then list:Hide() else open() end
   end, "lite", 15)
   list = CreateFrame("Frame", nil, book)
@@ -627,19 +631,13 @@ do
       typed = math.max(1, math.min(6, math.floor(offer * chosen() / math.max(1, g * 100 + sv))))
     end
     paint()
-    -- say how the offer compares with buying the same number from a vendor
+    -- two lines: what I pay, and what a vendor takes for the same (for water from 55, the same mana)
     local cost, asks, same = ns.vendor(count())
     local offer = (tonumber(gold:GetText()) or 0) * 100 + (tonumber(silver:GetText()) or 0)
-    local g, sv = tierPrice(3)
-    local versus = currentTier and g * 100 + sv < cost and "All three are cheaper than a vendor, who asks " .. asks .. "."
-      or offer < cost and "Still cheaper than a vendor, who asks " .. asks .. "."
-      or offer == cost and "The same as a vendor asks: " .. asks .. "."
-      or "A vendor asks only " .. asks .. "."
-    if same then -- say what it would take to get the same mana from a vendor
-      versus = offer < cost and "Same mana from a vendor: " .. same .. " drinks, " .. asks .. "."
-        or "Same mana at a vendor: " .. asks .. "."
-    end
-    hint:SetText((currentTier or same) and versus or "About " .. stacksText(count()) .. ". " .. versus)
+    local pay = ns.coins(offer)
+    local first = same and "Mage: +5,048 mana. You pay " .. pay or "From a mage you pay " .. pay
+    if offer < cost then first = "|cff2f6b22" .. first .. "|r" end
+    hint:SetText(first .. "\n" .. (same and "Vendor: +3,525 mana. As much: " .. asks or "A vendor asks " .. asks .. " for these"))
   end
   function ns.stacks() return count() end
 end

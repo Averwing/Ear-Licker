@@ -8,12 +8,13 @@
 - He has moved to the bottom of the book, without the circle. He hops under what you pick, and his comments are written on the page.
 - He also has something to say when you send a rating, a comment or a thank-you.
 - Clicking him no longer starts the tour, and the welcome only shows the first time you open the book.
-- Water and food: a new "How many stacks?" drop-down, 1 to 6 (what the trade window holds). Picking a number changes the price to match, typing your own price suggests a number, and your whisper says it.
+- Water and food: a new "Stacks" drop-down, 1 to 6 (what the trade window holds). Picking a number changes the price to match, typing your own price suggests a number, and your whisper says it.
 - Map: in a city, one sign now says which city you're in. City names are smaller, so they cover less of the map.
 - Water and food cost less below level 15, so an offer stays cheaper than buying from a vendor.
 - Next to the stacks drop-down, the book now says what a vendor asks for the same number, so you can see your offer is cheaper.
 - The stacks list shows the vendor price beside each number.
 - From level 55, where mage water is stronger than anything a vendor sells, the vendor price is for the same amount of mana.
+- Beside the stacks drop-down, two clear lines show what you pay, what a vendor would charge and, from 55, the mana in each drink.
 
 ## v1.3.7
 
