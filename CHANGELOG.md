@@ -1,5 +1,15 @@
 # Ear Licker Services - Changelog
 
+## v1.3.4
+
+**Release name:** Ear Licker Services v1.3.4
+
+- The "Send whisper" card has an X: it closes the card and stops that search, without sending anything.
+- Closing the book closes that card too.
+- You can drag that card anywhere on the screen, and it comes back where you left it.
+- Lantern Lou now lives on the book. Click him for a quick tour.
+- The "You are here" marker on the map is smaller.
+
 ## v1.3.3
 
 **Release name:** Ear Licker Services v1.3.3

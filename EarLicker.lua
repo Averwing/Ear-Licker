@@ -134,33 +134,33 @@ end
 
 -- where I am: an arrow that turns with me, a pulsing ring and a sign, above every other marker
 local you = CreateFrame("Frame", nil, map)
-you:SetSize(20, 20)
+you:SetSize(16, 16)
 you:SetFrameLevel(map:GetFrameLevel() + 12)
 do
   local ring = ns.put(you, "mk_sel", "BACKGROUND", 40)
   ring:SetPoint("CENTER")
   ring:SetVertexColor(0.05, 0.75, 0.85)
   local arrow = ns.map(you:CreateTexture(nil, "OVERLAY"), "Arrow")
-  arrow:SetSize(50, 50)
+  arrow:SetSize(34, 34)
   arrow:SetPoint("CENTER")
   arrow:SetVertexColor(0.35, 0.95, 1)
   local sign = CreateFrame("Frame", nil, you)
-  sign:SetSize(104, 23)
-  ns.nine(sign, "btn", 8)
-  local signText = ns.text(sign, 13, ns.CREAM)
+  sign:SetSize(80, 18)
+  ns.nine(sign, "btn", 6)
+  local signText = ns.text(sign, 10, ns.CREAM)
   signText:SetPoint("CENTER")
   signText:SetText("You are here")
   function you.sign(left, top) -- my place in the view: the sign goes under the arrow near the top, and never over the side
-    local dx = math.max(0, 56 - left) - math.max(0, left + 56 - view:GetWidth())
+    local dx = math.max(0, 43 - left) - math.max(0, left + 43 - view:GetWidth())
     if left < 0 or left > view:GetWidth() then dx = 0 end
     sign:ClearAllPoints()
-    if top < 50 then sign:SetPoint("TOP", you, "CENTER", dx, -21) else sign:SetPoint("BOTTOM", you, "CENTER", dx, 21) end
+    if top < 38 then sign:SetPoint("TOP", you, "CENTER", dx, -15) else sign:SetPoint("BOTTOM", you, "CENTER", dx, 15) end
   end
   you:SetScript("OnUpdate", function()
     local facing = GetPlayerFacing()
     if facing and not (issecretvalue and issecretvalue(facing)) then arrow:SetRotation(facing) end
     local pulse = math.sin(GetTime() * 4)
-    ring:SetSize(42 + 6 * pulse, 42 + 6 * pulse)
+    ring:SetSize(29 + 4 * pulse, 29 + 4 * pulse)
     ring:SetAlpha(0.85 + 0.15 * pulse)
   end)
 end
@@ -1182,6 +1182,15 @@ popup:SetPoint("TOP", 0, -120)
 popup:SetFrameStrata("FULLSCREEN_DIALOG")
 panel(popup)
 popup:EnableMouse(true)
+popup:SetMovable(true)
+popup:SetClampedToScreen(true)
+popup:RegisterForDrag("LeftButton")
+popup:SetScript("OnDragStart", popup.StartMoving)
+popup:SetScript("OnDragStop", function(self)
+  self:StopMovingOrSizing()
+  local point, _, to, x, y = self:GetPoint()
+  if point then db.cardPos = { point, to, x, y } end -- it comes back where I left it
+end)
 popup:Hide()
 local popupText = popup:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 popupText:SetPoint("TOP", 0, -18)
@@ -1257,6 +1266,8 @@ local function showCard(name, level, what, send, skip)
   table.insert(lines, 1, "|cffffb84d" .. what .. "|r")
   for _, line in ipairs(commentsFor("h", name)) do lines[#lines + 1] = line end
   popupText:SetText(table.concat(lines, "\n"))
+  local at = db.cardPos
+  if at then popup:ClearAllPoints(); popup:SetPoint(at[1], UIParent, at[2], at[3], at[4]) end
   popup:Show()
   -- give their addon a few seconds to answer: people who have it get a shorter whisper
   if popup.about == name then return end -- same card, only refreshed
@@ -1359,6 +1370,17 @@ local function stopAll(why)
   end
   status:SetText(why)
 end
+
+local function dropCard() -- close the card and stop that search; nothing is sent
+  local lane = cardLane
+  if not lane then popup:Hide() return end
+  stop(lane, "Stopped.")
+  if readyAt[lane.key] and not whispered[lane.key] then readyAt[lane.key] = math.min(readyAt[lane.key], GetTime() + 10) end
+end
+button(popup, "X", 24, 266, -10, dropCard)
+win:HookScript("OnHide", function() -- closing the book closes the card too. Not when combat closes the book
+  if not win:IsShown() and not ns.combatClose and popup:IsShown() then dropCard() end
+end)
 
 local function offerNext(lane)
   if popup:IsShown() and cardLane ~= lane then -- the other request is on screen; try again shortly
@@ -1764,6 +1786,29 @@ whisperButton:SetScript("PreClick", search)
 whisperButton:SetScript("PostClick", function() if started then started = false; paintWhisper() end end)
 ns.button(book, "Stop", 84, 46, 888, -452, function() stopAll("Stopped.") end, "btn", 18)
 
+-- Lantern Lou looks after the book: click him for the tour
+do
+  local lou = CreateFrame("Button", nil, book)
+  lou:SetSize(84, 84)
+  lou:SetPoint("TOPLEFT", 452, -16)
+  lou:SetFrameLevel(book:GetFrameLevel() + 20)
+  local back = ns.map(lou:CreateTexture(nil, "ARTWORK"), "Mascots")
+  back:SetTexCoord(0.75, 1, 0.75, 1)
+  back:SetAllPoints()
+  local pet = ns.map(lou:CreateTexture(nil, "OVERLAY"), "Mascots")
+  pet:SetTexCoord(0, 0.125, 0, 0.125)
+  pet:SetSize(78, 78)
+  pet:SetPoint("CENTER", 0, 3)
+  lou:SetScript("OnClick", function() db.welcomed = nil; ns.welcome(win) end)
+  lou:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Lantern Lou")
+    GameTooltip:AddLine("Click me for a quick tour!", 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  lou:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
 -- Minimap button
 local mini = CreateFrame("Button", "EarLickerMinimapButton", Minimap)
 mini:SetSize(32, 32)
@@ -2161,7 +2206,9 @@ win:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
 win:RegisterEvent("GROUP_ROSTER_UPDATE")
 win:SetScript("OnEvent", function(_, event, name, sender)
   if event == "PLAYER_REGEN_DISABLED" then
+    ns.combatClose = true
     win:Hide()
+    ns.combatClose = nil
   elseif event == "ADDON_LOADED" and name == "EarLicker" then
     EarLickerDB = EarLickerDB or {}
     db = EarLickerDB
