@@ -553,7 +553,7 @@ do
   local function count() return not currentTier and typed or chosen() end
   local function stacksText(n) return n .. (n == 1 and " stack" or " stacks") end
   local function paint() -- the button, the list and the level prices for that many
-    pick:SetText("How many stacks? " .. count() .. "  v")
+    pick:SetText("How many stacks? " .. count() .. "  |TInterface\\Buttons\\Arrow-Down-Up:16|t")
     for i, b in ipairs(tierButtons) do b:SetText(select(3, tierPrice(i)) .. "\n" .. tiers3[i][1]) end
   end
   local function open() -- each row says what that many would cost at the level picked
