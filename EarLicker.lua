@@ -3075,8 +3075,9 @@ do -- bookmarks on the book, tabs on the right side of the board
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(w, h)
     b:SetPoint("TOPLEFT", x, y)
-    if isTab then ns.nine(b, on and "tab_on" or "tab_off", 10):Set(on and "tab_on" or "tab_off", true) else
-      local t = ns.art(b:CreateTexture(nil, "BACKGROUND"), on and "rib_on" or "rib_off")
+    local hue, state = page == 3 and "_p" or "", on and "_on" or "_off" -- enchanting is purple
+    if isTab then ns.nine(b, "tab" .. hue .. state, 10):Set("tab" .. hue .. state, true) else
+      local t = ns.art(b:CreateTexture(nil, "BACKGROUND"), "rib" .. hue .. state)
       t:SetAllPoints()
     end
     local f = ns.text(b, isTab and 16 or 15, on and ns.GOLD or ns.CREAM)
@@ -3087,9 +3088,9 @@ do -- bookmarks on the book, tabs on the right side of the board
   end
   ns.mark, ns.win, ns.book, ns.stats = mark, win, book, stats -- for Enchant.lua
   mark(book, "Map", true, 84, 50, 996, -124, 1)
-  mark(book, "Ratings/\nSettings", false, 84, 60, 996, -184, 2)
+  mark(book, "Ratings/\nSettings", false, 84, 60, 996, -260, 2)
   mark(stats, "Map", false, 104, 50, 932, -126, 1, true)
-  mark(stats, "Ratings/\nSettings", true, 104, 60, 932, -186, 2, true)
+  mark(stats, "Ratings/\nSettings", true, 104, 60, 932, -262, 2, true)
   local getMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
   local version = "v" .. (getMeta and getMeta("EarLicker", "Version") or "?")
   local v = ns.text(book, 13, ns.BROWN); v:SetPoint("TOPLEFT", 62, -630); v:SetText(version)

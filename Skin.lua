@@ -33,6 +33,8 @@ local R = {
   panel = { 462, 2, 275, 200, 220, 160 },
   rib_off = { 162, 505, 156, 120, 78, 60 },
   rib_on = { 2, 505, 156, 120, 78, 60 },
+  rib_p_off = { 2, 862, 156, 120, 78, 60 },
+  rib_p_on = { 164, 862, 156, 120, 78, 60 },
   sheet = { 2, 2, 200, 200, 200, 200 },
   sq_food = { 398, 629, 92, 92, 46, 46 },
   sq_port = { 206, 629, 92, 92, 46, 46 },
@@ -42,6 +44,8 @@ local R = {
   star_on = { 2, 825, 32, 32, 16, 16 },
   tab_off = { 2, 729, 240, 92, 120, 46 },
   tab_on = { 590, 629, 240, 92, 120, 46 },
+  tab_p_off = { 326, 862, 240, 92, 120, 46 },
+  tab_p_on = { 572, 862, 240, 92, 120, 46 },
 }
 local function smooth(t)
   if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false); t:SetTexelSnappingBias(0) end

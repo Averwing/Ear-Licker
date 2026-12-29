@@ -431,11 +431,11 @@ local function footer()
     or "Are you an enchanter? Open your enchanting window once so others can see your list.")
 end
 
-ns.mark(ns.book, "Enchant\nServices\nBeta", false, 84, 72, 996, -248, 3)
-ns.mark(ns.stats, "Enchant\nServices\nBeta", false, 104, 72, 932, -250, 3, true)
+ns.mark(ns.book, "Enchant\nServices\nBeta", false, 84, 72, 996, -184, 3)
+ns.mark(ns.stats, "Enchant\nServices\nBeta", false, 104, 72, 932, -186, 3, true)
 ns.mark(board, "Map", false, 104, 50, 932, -126, 1, true)
-ns.mark(board, "Ratings/\nSettings", false, 104, 60, 932, -186, 2, true)
-ns.mark(board, "Enchant\nServices\nBeta", true, 104, 72, 932, -250, 3, true)
+ns.mark(board, "Ratings/\nSettings", false, 104, 60, 932, -262, 2, true)
+ns.mark(board, "Enchant\nServices\nBeta", true, 104, 72, 932, -186, 3, true)
 function ns.enchantPage(i)
   board:SetShown(i == 3)
   if i == 3 then footer(); paintOpen(); lookAround(); paint() end
