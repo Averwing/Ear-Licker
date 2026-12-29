@@ -302,6 +302,15 @@ local go = ns.button(side, "Send whisper", 160, 30, 95, -466, function()
   if ad and picked then ask(ad, picked) end
 end, "btn", 13)
 
+-- someone with no list to show: ask before going on
+local warnYes = ns.button(side, "Continue", 140, 30, 24, -200, function()
+  local ad = chosen and ads[chosen]
+  chosen = nil
+  if ad then whisper(ad) end
+  paint()
+end, "btn", 13)
+local warnNo = ns.button(side, "Cancel", 140, 30, 186, -200, function() chosen = nil; paint() end, "lite", 13)
+
 local earlier = ns.button(board, "Previous", 90, 24, 700, -90, function() rowPage = rowPage - 1; paint() end, "lite", 12)
 local later = ns.button(board, "Next", 90, 24, 800, -90, function() rowPage = rowPage + 1; paint() end, "lite", 12)
 
@@ -371,7 +380,7 @@ function paint()
       local l = lists[key]
       local mins = math.floor((GetTime() - ad.at) / 60)
       row.name:SetText(key:match("^[^%-]+") or key)
-      row.when:SetText((ns.enchantRank(ad.skill) or "Not ranked") .. ", " .. (ad.open and "Open for service" or ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago")))
+      row.when:SetText((ns.enchantRank(ad.skill) or "Unknown level") .. ", " .. (ad.open and "Open for service" or ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago")))
       row.said:SetText(ad.text)
       row.see:SetShown(l and l.n and true or false)
       row:Show()
@@ -393,7 +402,9 @@ function paint()
     text = "Click an enchanter's name to see their list."
   elseif not (l and l.n) then
     sideHead:SetText(chosen:match("^[^%-]+") or chosen)
-    text = "No list to show. Only enchanters with Ear Licker can share one. Use Whisper to ask them."
+    local rank = ns.enchantRank(ads[chosen] and ads[chosen].skill)
+    text = "|cff8a1208Warning|r\n\n" .. (rank and (rank .. ", but unknown service.") or "Unknown level, unknown service.")
+      .. "\nThis enchanter hasn't shared a list.\n\nDo you wish to continue?"
   elseif not names then
     sideHead:SetText(chosen:match("^[^%-]+") or chosen)
     text = "Asking for their list..."
@@ -401,6 +412,9 @@ function paint()
     sideHead:SetText((chosen:match("^[^%-]+") or chosen) .. " (" .. #names .. ")")
   end
   sideText:SetText(text)
+  local warn = chosen and not (l and l.n) and ads[chosen] and true or false
+  warnYes:SetShown(warn)
+  warnNo:SetShown(warn)
   for i, b in ipairs(picks) do
     local enchant = names and names[(page - 1) * LINES + i]
     b.enchant = enchant

@@ -5,7 +5,7 @@
 **Release name:** Ear Licker Services v1.4.3
 
 - New Enchant Services tab (Beta): enchanters seen in chat, or open for service, ranked Master, Expert or Novice when known.
-- Looking for an enchant? Click an enchanter's name. If they use Ear Licker, pick the enchant you want and press Send whisper.
+- Looking for an enchant? Click an enchanter's name. If they use Ear Licker, pick the enchant you want and press Send whisper. If they have no list, you get a warning first.
 - Are you an enchanter? Open your enchanting window once, then press Open for service.
 - Close WoW completely and open it again after updating.
 
