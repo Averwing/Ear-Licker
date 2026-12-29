@@ -1,5 +1,18 @@
 # Ear Licker Services - Changelog
 
+## v1.3.9
+
+**Release name:** Ear Licker Services v1.3.9
+
+- Sellers near you, on the side of the book. While you're waiting on water, food or a portal, a panel opens on the left of the book when a mage near you offers it in say, yell, general or trade. Waypoint tells you on the page: "Hey, I found someone locally a little bit quicker. Have a look!"
+- Each seller has a Whisper button that asks them right away, so you don't wait for the 2 minute timer. The person who was on your card comes back first. Hover a seller to read their whole message.
+- With the book closed, Waypoint pops up instead: "Hey, I found someone locally a little bit quicker. Would you like to see the list?" Show list opens the book with the panel out.
+- Only mages near you count. Trade reaches every city, so a trade offer only counts once you've seen that mage close by, or if they name the place you're in.
+- A portal offer that names other cities isn't shown when you're going somewhere else.
+- Mages who offered before you clicked Whisper show up too. The panel folds away when nobody is left, and you can open it yourself with /earlicker nearby.
+- The book moves in from the edge of the screen when the panel needs room.
+- Summons aren't included: a warlock near you isn't at the place you want to go.
+
 ## v1.3.8
 
 **Release name:** Ear Licker Services v1.3.8
