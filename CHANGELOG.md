@@ -4,9 +4,9 @@
 
 **Release name:** Ear Licker Services v1.4.3
 
-- New Enchant Services tab (Beta): lists enchanters heard in trade, general, say and yell, with a Whisper button for each.
-- Enchanters are ranked Master, Expert or Novice by enchanting skill, when known.
-- Enchanters who use Ear Licker have a See enchants button with their full list. Enchanters: open your enchanting window once to share yours.
+- New Enchant Services tab (Beta): enchanters seen in chat, or open for service, ranked Master, Expert or Novice when known.
+- Looking for an enchant? Click an enchanter's name. If they use Ear Licker, pick the enchant you want and press Send whisper.
+- Are you an enchanter? Open your enchanting window once, then press Open for service.
 - Close WoW completely and open it again after updating.
 
 ## v1.4.2

@@ -2,7 +2,7 @@ local _, ns = ...
 -- Enchanting (Beta): enchanters who advertise in chat, a Whisper button for each, and the full list of
 -- enchants for those who have the add-on. Lists travel by hidden add-on whisper, only when asked for.
 
-local PREFIX, KEEP, ROWS, LINES = "EarLickerEnch", 900, 6, 19
+local PREFIX, KEEP, ROWS, LINES = "EarLickerEnch", 900, 6, 16
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
 local function short(name) return Ambiguate(name, "none") end
@@ -50,6 +50,8 @@ end
 local ads = {} -- who -> { name, text, where, at }
 local lists = {} -- who -> { n, names, parts, at, asked, wanted }
 local chosen, page = nil, 1
+local rowPage, picked = 1, nil -- which six enchanters show, and the enchant I clicked
+local asked, sent = {}, {} -- who I asked "open?", and what I whispered
 local queue, answered = {}, {}
 local paint
 
@@ -119,7 +121,32 @@ end
 
 local function heard(from, text)
   if text == "c?" or text == "l?" then answer(from, text) return end
+  if text == "o?" then -- am I open for service?
+    local db = EarLickerDB
+    local mine = db and db.enchantOpen and db.enchants
+    if mine and (not answered[from .. text] or GetTime() - answered[from .. text] >= 30) then
+      answered[from .. text] = GetTime()
+      send(from, "O|" .. #mine .. "|" .. (db.enchantSkill or 0) .. "|" .. (GetRealZoneText() or ""))
+    end
+    return
+  end
   local key = short(from)
+  local n0, skill0, zone = text:match("^O|(%d+)|(%d+)|([^|]*)$")
+  if n0 then
+    n0, skill0 = tonumber(n0), tonumber(skill0)
+    if not asked[key] or n0 < 1 or #zone > 60 then return end
+    local l = lists[key] or { asked = GetTime() }
+    lists[key] = l
+    l.n, l.skill = math.min(n0, 250), skill0 >= 1 and skill0 <= 450 and skill0 or nil
+    local ad = ads[key]
+    if not ad or ad.open then
+      ad = { name = from, text = "Open for service in " .. clean(zone), where = "Ear Licker", open = true }
+      ads[key] = ad
+    end
+    ad.at, ad.live = GetTime(), GetTime()
+    if paint then paint() end
+    return
+  end
   local l = lists[key]
   if not l then return end -- I never asked them
   local n, skill = text:match("^C|(%d+)|?(%d*)$")
@@ -178,7 +205,7 @@ intro:SetPoint("TOPLEFT", 40, -94)
 intro:SetWidth(860)
 local note = ns.text(board, 13, { 0.85, 0.75, 0.56 })
 note:SetPoint("BOTTOMLEFT", 40, 30)
-note:SetWidth(720)
+note:SetWidth(640)
 
 local function line(parent, size, color, x, y, w)
   local t = ns.text(parent, size, color)
@@ -197,12 +224,29 @@ local function whisper(ad)
   say("Hi! I saw your enchanting message. Are you free to do an enchant? I'm in " .. GetRealZoneText() .. ". Thank you!",
     "WHISPER", nil, ad.name)
   ns.answered(ad.name)
+  sent[who] = { at = GetTime() }
   note:SetText("Whispered " .. who .. ".")
+end
+
+local function ask(ad, enchant)
+  if InCombatLockdown() then note:SetText("Can't send during combat. Try again after.") return end
+  local key = short(ad.name)
+  if sent[key] and sent[key].what == enchant and GetTime() - sent[key].at < 60 then
+    note:SetText("You just asked " .. key .. " for that.") return
+  end
+  if not sent[key] and ns.askedLately(ad.name) then note:SetText(key .. " was just whispered. Try again in a few minutes.") return end
+  sent[key] = { what = enchant, at = GetTime() }
+  ns.sending(ad.name)
+  local say = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+  say("Hi! Could I please get " .. enchant .. " from you? I'm in " .. GetRealZoneText() .. ". Thank you!", "WHISPER", nil, ad.name)
+  ns.answered(ad.name)
+  note:SetText("Asked " .. key .. " for " .. enchant .. ".")
 end
 
 local function see(ad)
   local key = short(ad.name)
-  chosen, page = key, 1
+  chosen, page, picked = key, 1, nil
+  if not (lists[key] and lists[key].n) then paint() return end
   local l = lists[key]
   if l and not l.names then
     l.wanted = true
@@ -213,7 +257,7 @@ end
 
 local rows = {}
 for i = 1, ROWS do
-  local row = CreateFrame("Frame", nil, board)
+  local row = CreateFrame("Button", nil, board)
   row:SetSize(500, 80)
   row:SetPoint("TOPLEFT", 38, -122 - (i - 1) * 85)
   ns.nine(row, "lite", 8)
@@ -222,6 +266,7 @@ for i = 1, ROWS do
   row.said = line(row, 12, ns.INK, 12, -54, 476)
   row.see = ns.button(row, "See enchants", 130, 30, 238, -10, function() if row.ad then see(row.ad) end end, "lite", 13)
   row.go = ns.button(row, "Whisper", 110, 30, 378, -10, function() if row.ad then whisper(row.ad) end end, "btn", 13)
+  row:SetScript("OnClick", function() if row.ad then see(row.ad) end end)
   row:Hide()
   rows[i] = row
 end
@@ -234,14 +279,65 @@ local sideHead = line(side, 17, ns.RED, 14, -12, 322)
 local sideText = ns.text(side, 13, ns.INK)
 sideText:SetPoint("TOPLEFT", 14, -42)
 sideText:SetWidth(322)
-sideText:SetSpacing(3)
-local back = ns.button(side, "Back", 90, 28, 14, -466, function() page = page - 1; paint() end, "btn", 13)
-local more = ns.button(side, "More", 90, 28, 246, -466, function() page = page + 1; paint() end, "btn", 13)
+local picks = {} -- one clickable line per enchant
+for i = 1, LINES do
+  local b = CreateFrame("Button", nil, side)
+  b:SetSize(326, 22)
+  b:SetPoint("TOPLEFT", 12, -38 - (i - 1) * 22)
+  local h = b:CreateTexture(nil, "HIGHLIGHT")
+  h:SetAllPoints()
+  h:SetColorTexture(0.5, 0.3, 0.1, 0.18)
+  b.text = line(b, 13, ns.INK, 2, -4, 322)
+  b:SetScript("OnClick", function() picked = b.enchant; paint() end)
+  b:Hide()
+  picks[i] = b
+end
+local back = ns.button(side, "Back", 90, 26, 14, -396, function() page = page - 1; paint() end, "lite", 13)
+local more = ns.button(side, "More", 90, 26, 246, -396, function() page = page + 1; paint() end, "lite", 13)
+local want = ns.text(side, 13, ns.BROWN)
+want:SetPoint("TOPLEFT", 14, -428)
+want:SetWidth(322)
+local go = ns.button(side, "Send whisper", 160, 30, 95, -466, function()
+  local ad = chosen and ads[chosen]
+  if ad and picked then ask(ad, picked) end
+end, "btn", 13)
+
+local earlier = ns.button(board, "Previous", 90, 24, 700, -90, function() rowPage = rowPage - 1; paint() end, "lite", 12)
+local later = ns.button(board, "Next", 90, 24, 800, -90, function() rowPage = rowPage + 1; paint() end, "lite", 12)
+
+local open -- the enchanter's own switch
+local function paintOpen()
+  open:SetText("Open for service: " .. (EarLickerDB and EarLickerDB.enchantOpen and "ON" or "OFF"))
+end
+open = ns.button(board, "Open for service: OFF", 200, 32, 700, -648, function()
+  if not (EarLickerDB.enchants and #EarLickerDB.enchants > 0) then
+    note:SetText("Open your enchanting window once first, then press Open for service.") return
+  end
+  EarLickerDB.enchantOpen = not EarLickerDB.enchantOpen or nil
+  paintOpen()
+  note:SetText(EarLickerDB.enchantOpen and "You're listed. Ear Licker users can see your " .. #EarLickerDB.enchants .. " recipes."
+    or "You're no longer listed.")
+end, "btn", 13)
+
+-- look for enchanters who are open, on any layer
+local function lookAround()
+  if not ns.netMembers then return end
+  local me, n = UnitName("player"), 0
+  for name in pairs(ns.netMembers()) do
+    if n >= 20 then break end
+    local ad = ads[name]
+    if name ~= me and (not asked[name] or GetTime() - asked[name] >= ((ad and ad.open) and 120 or 300)) then
+      asked[name] = GetTime()
+      send(name, "o?")
+      n = n + 1
+    end
+  end
+end
 
 function paint()
   local order = {}
   for key, ad in pairs(ads) do
-    if GetTime() - ad.at > KEEP then ads[key] = nil else order[#order + 1] = ad end
+    if GetTime() - ad.at > (ad.open and 300 or KEEP) then ads[key] = nil else order[#order + 1] = ad end
   end
   table.sort(order, function(a, b) return a.at > b.at end)
   for i, ad in ipairs(order) do -- do they have the add-on?
@@ -259,17 +355,23 @@ function paint()
   end
   table.sort(order, function(a, b) -- Masters first, then Experts, Novices and the unranked
     if a.rank ~= b.rank then return a.rank > b.rank end
+    local ao, bo = a.live and GetTime() - a.live < 300, b.live and GetTime() - b.live < 300
+    if ao ~= bo then return ao and true or false end
     return a.at > b.at
   end)
+  local rowPages = math.max(1, math.ceil(#order / ROWS))
+  rowPage = math.max(1, math.min(rowPage, rowPages))
+  earlier:SetShown(rowPage > 1)
+  later:SetShown(rowPage < rowPages)
   for i, row in ipairs(rows) do
-    local ad = order[i]
+    local ad = order[(rowPage - 1) * ROWS + i]
     row.ad = ad
     if ad then
       local key = short(ad.name)
       local l = lists[key]
       local mins = math.floor((GetTime() - ad.at) / 60)
       row.name:SetText(key:match("^[^%-]+") or key)
-      row.when:SetText((ns.enchantRank(ad.skill) or "Not ranked") .. ", " .. ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago"))
+      row.when:SetText((ns.enchantRank(ad.skill) or "Not ranked") .. ", " .. (ad.open and "Open for service" or ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago")))
       row.said:SetText(ad.text)
       row.see:SetShown(l and l.n and true or false)
       row:Show()
@@ -277,26 +379,41 @@ function paint()
       row:Hide()
     end
   end
-  intro:SetText(#order > 0 and "Offered enchanting in the last 15 minutes. Master 275+, Expert 150 to 274, Novice under 150."
-    or "No enchanters heard yet. This list fills up as people post in trade and nearby chat.")
+  intro:SetText(#order > 0 and "Click a name to see their enchants. Master 275+, Expert 150 to 274, Novice under 150."
+    or "No enchanters yet. This list fills up as people post in chat or open for service.")
   local l = chosen and lists[chosen]
   local names = l and l.names
   local pages = names and math.max(1, math.ceil(#names / LINES)) or 1
   page = math.max(1, math.min(page, pages))
   back:SetShown(page > 1)
   more:SetShown(page < pages)
+  local text = ""
   if not chosen then
     sideHead:SetText("Their enchants")
-    sideText:SetText("Enchanters who use Ear Licker have a See enchants button.")
+    text = "Click an enchanter's name to see their list."
+  elseif not (l and l.n) then
+    sideHead:SetText(chosen:match("^[^%-]+") or chosen)
+    text = "No list to show. Only enchanters with Ear Licker can share one. Use Whisper to ask them."
   elseif not names then
     sideHead:SetText(chosen:match("^[^%-]+") or chosen)
-    sideText:SetText("Asking for their list...")
+    text = "Asking for their list..."
   else
     sideHead:SetText((chosen:match("^[^%-]+") or chosen) .. " (" .. #names .. ")")
-    local shown = {}
-    for i = (page - 1) * LINES + 1, math.min(page * LINES, #names) do shown[#shown + 1] = names[i] end
-    sideText:SetText(table.concat(shown, "\n"))
   end
+  sideText:SetText(text)
+  for i, b in ipairs(picks) do
+    local enchant = names and names[(page - 1) * LINES + i]
+    b.enchant = enchant
+    if enchant then
+      b.text:SetText((enchant == picked and "> " or "") .. enchant)
+      b:Show()
+    else
+      b:Hide()
+    end
+  end
+  local can = names and picked and ads[chosen] and true or false
+  want:SetText(can and "Ask for: " .. picked or names and "Click the enchant you want." or "")
+  go:SetShown(can)
 end
 
 local function footer()
@@ -312,7 +429,7 @@ ns.mark(board, "Ratings/\nSettings", false, 104, 60, 932, -186, 2, true)
 ns.mark(board, "Enchant\nServices\nBeta", true, 104, 72, 932, -250, 3, true)
 function ns.enchantPage(i)
   board:SetShown(i == 3)
-  if i == 3 then footer(); paint() end
+  if i == 3 then footer(); paintOpen(); lookAround(); paint() end
 end
 
 local ear = CreateFrame("Frame")
@@ -323,6 +440,9 @@ for _, event in ipairs({ "TRADE_SKILL_LIST_UPDATE", "CRAFT_SHOW", "CRAFT_UPDATE"
 ear:SetScript("OnEvent", function(_, event, ...)
   if event == "PLAYER_LOGIN" then
     C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+    C_Timer.After(10, function()
+      if EarLickerDB and EarLickerDB.enchantOpen then print("|cffffb84dEar Licker:|r you're open for enchanting. Change it on the Enchant Services tab.") end
+    end)
   elseif event == "TRADE_SKILL_LIST_UPDATE" then
     readModern()
   elseif event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then
@@ -350,4 +470,4 @@ C_Timer.NewTicker(1.2, function() -- one message at a time, so the game doesn't 
   local m = table.remove(queue, 1)
   if m then C_ChatInfo.SendAddonMessage(PREFIX, m.text, "WHISPER", m.to) end
 end)
-C_Timer.NewTicker(2, function() if board:IsVisible() then paint() end end)
+C_Timer.NewTicker(2, function() if board:IsVisible() then lookAround(); paint() end end)
