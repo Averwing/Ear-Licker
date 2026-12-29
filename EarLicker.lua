@@ -2184,7 +2184,6 @@ do
     if fill() > 0 then side:Show() elseif not side.manual then side:Hide() end
   end
   function ns.picked() update(true) end
-  function ns.listUp() return side:IsShown() end
   popup:HookScript("OnShow", function() side:Hide(); pop:Hide() end)
   popup:HookScript("OnHide", function() C_Timer.After(0, function() update() end) end)
   win:HookScript("OnShow", function() C_Timer.After(0, function() update() end) end)
@@ -2199,11 +2198,10 @@ do
     end
     if side:IsShown() then fill() end
     if not new then return end
-    if win:IsShown() and book:IsShown() then -- book open: he says it on the page, and the panel comes out
+    if win:IsShown() and book:IsShown() then -- book open: the panel comes out, and says it there
       closed = nil
       fill()
       side:Show()
-      ns.chat("nearby")
       return
     end
     if pop:IsShown() or InCombatLockdown() then return end
@@ -2406,7 +2404,7 @@ for i, info in ipairs({ { "water", "Water" }, { "food", "Food" }, { "port", "Por
   t:SetPoint("TOP", 0, -80)
   t:SetText(info[2])
   function b:Allow(on) self:SetEnabled(on); self:SetAlpha(on and 1 or 0.4) end
-  b:SetScript("OnClick", function() choose(i); ns.chat(ns.listUp and ns.listUp() and "nearby" or info[1]) end)
+  b:SetScript("OnClick", function() choose(i); ns.chat(info[1]) end)
   kindButtons[i] = b
 end
 portButton, summonButton = kindButtons[3], kindButtons[4]
@@ -2609,7 +2607,6 @@ do
     thanks = { "Thank-you sent. Good manners!", "I passed along your thanks." },
     declined = { "They passed. Let's try the next one.", "No luck there. On to the next!" },
     yell = { "Help is on the way, I hope!", "I shouted for clickers. Fingers crossed!" },
-    nearby = { "Hey, I found someone locally a little bit quicker. Have a look!", "Psst! Someone near you is offering it. See the list?" },
   }
   local last = {}
   -- say one of the lines for this moment, not the same one twice in a row

@@ -4,7 +4,7 @@
 
 **Release name:** Ear Licker Services v1.3.9
 
-- Sellers near you, on the side of the book. As soon as you pick water, food or a portal, and while you're waiting, a panel opens on the left of the book when a mage near you offers it in say, yell, general or trade. Waypoint tells you on the page: "Hey, I found someone locally a little bit quicker. Have a look!"
+- Sellers near you, on the side of the book. As soon as you pick water, food or a portal, and while you're waiting, a panel opens on the left of the book when a mage near you offers it in say, yell, general or trade. Waypoint is on the panel to tell you about them.
 - The list and the card that asks you to send a whisper are never on screen together.
 - A seller someone has just whispered is left alone for 10 minutes. Players with the add-on now pass this to everyone nearby, their group and their guild.
 - Asking a seller from the list who advertised in trade sends a whisper that says you saw their message there.
