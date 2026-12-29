@@ -59,18 +59,22 @@ local function send(to, text) queue[#queue + 1] = { to = to, text = text } end
 
 -- my own list, read when I open my enchanting window
 local function save(names)
-  if #names == 0 or not EarLickerDB then return end
+  if #names == 0 then return end
+  EarLickerCharDB = EarLickerCharDB or {}
   table.sort(names)
   while #names > 250 do table.remove(names) end
-  local before = EarLickerDB.enchants and #EarLickerDB.enchants
-  EarLickerDB.enchants = names
+  local before = EarLickerCharDB.enchants and #EarLickerCharDB.enchants
+  EarLickerCharDB.enchants = names
   if before ~= #names then
     print("|cffffb84dEar Licker:|r saved your " .. #names .. " enchanting recipes. Ear Licker users who see your post can view them.")
   end
 end
 
 local function saveSkill(skill)
-  if EarLickerDB and type(skill) == "number" and skill > 0 then EarLickerDB.enchantSkill = skill end
+  if type(skill) == "number" and skill > 0 then
+    EarLickerCharDB = EarLickerCharDB or {}
+    EarLickerCharDB.enchantSkill = skill
+  end
 end
 
 local function readModern()
@@ -100,15 +104,32 @@ local function readClassic()
   save(names)
 end
 
+-- does this character have enchanting?
+local function enchanter()
+  if GetProfessions and GetProfessionInfo then
+    local a, b = GetProfessions()
+    for _, i in pairs({ a, b }) do
+      if select(7, GetProfessionInfo(i)) == 333 then return true end
+    end
+    if a or b then return false end
+  end
+  if GetNumSkillLines and GetSkillLineInfo then
+    for i = 1, GetNumSkillLines() do
+      if GetSkillLineInfo(i) == "Enchanting" then return true end
+    end
+  end
+  return EarLickerCharDB ~= nil and EarLickerCharDB.enchants ~= nil
+end
+
 -- answering: "c?" how many do you have, "l?" send them all
 local function answer(from, what)
-  if not EarLickerDB or EarLickerDB.outOfService then return end
-  local mine = EarLickerDB.enchants
+  if not EarLickerDB or EarLickerDB.outOfService or not EarLickerCharDB or not enchanter() then return end
+  local mine = EarLickerCharDB.enchants
   if not mine or #mine == 0 then return end
   local key = from .. what
   if answered[key] and GetTime() - answered[key] < 30 then return end
   answered[key] = GetTime()
-  if what == "c?" then send(from, "C|" .. #mine .. "|" .. (EarLickerDB.enchantSkill or 0)) return end
+  if what == "c?" then send(from, "C|" .. #mine .. "|" .. (EarLickerCharDB.enchantSkill or 0)) return end
   local parts, part = {}, ""
   for _, name in ipairs(mine) do
     name = name:gsub("[;|]", " "):sub(1, 60)
@@ -122,11 +143,10 @@ end
 local function heard(from, text)
   if text == "c?" or text == "l?" then answer(from, text) return end
   if text == "o?" then -- am I open for service?
-    local db = EarLickerDB
-    local mine = db and db.enchantOpen and db.enchants
+    local mine = EarLickerCharDB and EarLickerCharDB.enchantOpen and enchanter() and EarLickerCharDB.enchants
     if mine and (not answered[from .. text] or GetTime() - answered[from .. text] >= 30) then
       answered[from .. text] = GetTime()
-      send(from, "O|" .. #mine .. "|" .. (db.enchantSkill or 0) .. "|" .. (GetRealZoneText() or ""))
+      send(from, "O|" .. #mine .. "|" .. (EarLickerCharDB.enchantSkill or 0) .. "|" .. (GetRealZoneText() or ""))
     end
     return
   end
@@ -307,15 +327,16 @@ local later = ns.button(board, "Next", 90, 24, 800, -90, function() rowPage = ro
 
 local open -- the enchanter's own switch
 local function paintOpen()
-  open:SetText("Open for service: " .. (EarLickerDB and EarLickerDB.enchantOpen and "ON" or "OFF"))
+  open:SetShown(enchanter())
+  open:SetText("Open for service: " .. (EarLickerCharDB and EarLickerCharDB.enchantOpen and "ON" or "OFF"))
 end
 open = ns.button(board, "Open for service: OFF", 200, 32, 700, -648, function()
-  if not (EarLickerDB.enchants and #EarLickerDB.enchants > 0) then
+  if not (EarLickerCharDB and EarLickerCharDB.enchants and #EarLickerCharDB.enchants > 0) then
     note:SetText("Open your enchanting window once first, then press Open for service.") return
   end
-  EarLickerDB.enchantOpen = not EarLickerDB.enchantOpen or nil
+  EarLickerCharDB.enchantOpen = not EarLickerCharDB.enchantOpen or nil
   paintOpen()
-  note:SetText(EarLickerDB.enchantOpen and "You're listed. Ear Licker users can see your " .. #EarLickerDB.enchants .. " recipes."
+  note:SetText(EarLickerCharDB.enchantOpen and "You're listed. Ear Licker users can see your " .. #EarLickerCharDB.enchants .. " recipes."
     or "You're no longer listed.")
 end, "btn", 13)
 
@@ -426,8 +447,8 @@ function paint()
 end
 
 local function footer()
-  local mine = EarLickerDB and EarLickerDB.enchants
-  note:SetText(mine and ("Your list: " .. #mine .. " recipes saved. Open your enchanting window to update it.")
+  local mine = EarLickerCharDB and EarLickerCharDB.enchants
+  note:SetText(not enchanter() and "" or mine and ("Your list: " .. #mine .. " recipes saved. Open your enchanting window to update it.")
     or "Are you an enchanter? Open your enchanting window once so others can see your list.")
 end
 
@@ -450,7 +471,7 @@ ear:SetScript("OnEvent", function(_, event, ...)
   if event == "PLAYER_LOGIN" then
     C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
     C_Timer.After(10, function()
-      if EarLickerDB and EarLickerDB.enchantOpen then print("|cffffb84dEar Licker:|r you're open for enchanting. Change it on the Enchant Services tab.") end
+      if EarLickerCharDB and EarLickerCharDB.enchantOpen and enchanter() then print("|cffffb84dEar Licker:|r you're open for enchanting. Change it on the Enchant Services tab.") end
     end)
   elseif event == "TRADE_SKILL_LIST_UPDATE" then
     readModern()

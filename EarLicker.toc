@@ -4,6 +4,7 @@
 ## Version: 1.4.3
 ## X-Curse-Project-ID: 1891064
 ## SavedVariables: EarLickerDB
+## SavedVariablesPerCharacter: EarLickerCharDB
 
 Skin.lua
 EarLicker.lua
