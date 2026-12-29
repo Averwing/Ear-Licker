@@ -1343,6 +1343,8 @@ local function tellPeers(name, short) -- addon users seen in the last 10 minutes
     if dist then table.insert(notices, 1, { dist = dist, text = word }) end
   end
 end
+function ns.askedLately(name) return timesAsked(name) >= LIMIT end -- for Buyers.lua
+function ns.answered(name) noteAsked(name, "me"); tellPeers(name) end
 local function ping(name)
   if name and db.users[who(name)] then peers[who(name)] = GetTime() end
   if not name or GetTime() - (sentTo[name] or -600) < 600 then return end
@@ -1671,6 +1673,7 @@ local function showCard(name, level, what, send, skip)
   check()
 end
 popup:SetScript("OnHide", function() popup.about = nil end)
+function ns.cardUp() return popup:IsShown() end
 
 -- Whispering: one person at a time, a new one every 2 minutes.
 -- Mages and warlocks each have their own lane, so a summon can be asked for while waiting on water
@@ -1999,9 +2002,9 @@ do
   function ns.addAds(queue, service, zone, dest)
     local inList = {}
     for _, p in ipairs(queue) do inList[who(p.name)] = true; p.ad = ns.adFor(p.name, service) and score(p.name) >= 2.5 or nil end
-    if service == 4 then return end -- a summoner can be anywhere, so only the search can place them
     for short, ad in pairs(ads) do
-      if not inList[short] and ns.adFor(short, service) and ad.near == zone and score(short) >= 2.5
+      -- a summoner heard in chat could be anywhere; one whose add-on told me their zone can be placed
+      if (service ~= 4 or ad.net) and not inList[short] and ns.adFor(short, service) and ad.near == zone and score(short) >= 2.5
         and short ~= db.last and not tried[ad.name] and not tried[short] and (service ~= 3 or ns.canPort(short, dest)) then
         local tier = service <= 2 and bestTier(service, ns.levels[short] or 60) or nil
         if service > 2 or (tier and tier == bestTier(service, 60)) then queue[#queue + 1] = { name = ad.name, level = 0, tier = tier, ad = true } end
@@ -2037,6 +2040,20 @@ do
     table.sort(list, function(a, b) return a.ad.at > b.ad.at end)
     return list
   end
+
+  -- for Net.lua: an open mage or warlock with the add-on, on whatever layer
+  function ns.netSeller(name, class, level, zone)
+    local short = who(name)
+    local old = ads[short]
+    ns.levels[short] = level
+    local offers = class == "MAGE" and { true, true, level >= 40 or nil } or { [4] = level >= 20 or nil }
+    ads[short] = { at = GetTime(), name = name, class = class, offers = offers, near = zone, where = "Ear Licker", net = true,
+      text = old and old.text or "Open for business in " .. zone, price = old and old.price }
+    db.users[short] = true
+    if zone == GetRealZoneText() and quick then quick() end
+  end
+  function ns.free() return db ~= nil and myState() == "on" end
+  function ns.looking() return db ~= nil and (win:IsShown() or #wants() > 0) end
 
   -- the list: a panel on the left side of the book, with a button to ask each seller now
   local SIDE_W = 272
