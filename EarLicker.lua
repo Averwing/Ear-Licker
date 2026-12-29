@@ -1315,31 +1315,32 @@ end
 local function timesAsked(name)
   local list, recent = asked[who(name)] or {}, {}
   for _, entry in ipairs(list) do
-    if time() - entry.at < WINDOW then recent[#recent + 1] = entry end
+    if time() - entry.at < (entry.wait or WINDOW) then recent[#recent + 1] = entry end
   end
   asked[who(name)] = recent
   return #recent
 end
-local function noteAsked(name, by)
+local function noteAsked(name, by, wait) -- wait: a shorter break, for someone asked from the list of sellers
   timesAsked(name) -- drops old entries
   local list = asked[who(name)]
   for _, entry in ipairs(list) do
     if entry.by == by and time() - entry.at < 60 then return end
   end
-  list[#list + 1] = { at = time(), by = by }
+  list[#list + 1] = { at = time(), by = by, wait = wait }
 end
-local function tellPeers(name) -- addon users seen in the last 10 minutes
+local function tellPeers(name, short) -- addon users seen in the last 10 minutes
+  local word = "!" .. who(name) .. (short and ";5" or "")
   local n = 0
   for peer, seen in pairs(peers) do
     if n >= 20 then break end
     if GetTime() - seen < WINDOW and peer ~= who(name) then
-      notices[#notices + 1] = { to = peer, text = "!" .. who(name) }
+      notices[#notices + 1] = { to = peer, text = word }
       n = n + 1
     end
   end
   -- and everyone in earshot, my group and my guild, ahead of anything else waiting to be sent
   for _, dist in ipairs({ "YELL", IsInGroup() and (IsInRaid() and "RAID" or "PARTY") or false, IsInGuild() and "GUILD" or false }) do
-    if dist then table.insert(notices, 1, { dist = dist, text = "!" .. who(name) }) end
+    if dist then table.insert(notices, 1, { dist = dist, text = word }) end
   end
 end
 local function ping(name)
@@ -1518,7 +1519,8 @@ share:SetScript("OnEvent", function(_, event, arg1, text, dist, sender)
     end
     local target = text:match("^!(.+)$") -- someone just whispered this seller: leave them be for a while
     if target then
-      if #target <= 60 then noteAsked(target, from) end
+      local name = target:match("^(.-);5$")
+      if #target <= 60 then noteAsked(name or target, from, name and 300 or nil) end
       return
     end
     local ver = text:match("v=([%d%.]+);")
@@ -2041,7 +2043,7 @@ do
     local name = ad.name
     if w.service == 3 and not w.dest then status:SetText("Click a place on the map first.") return end
     if InCombatLockdown() then status:SetText("Can't send during combat. Try again after.") return end
-    if timesAsked(name) >= LIMIT then status:SetText(who(name) .. " was just whispered. Skipped for 10 minutes.") fill() return end
+    if timesAsked(name) >= LIMIT then status:SetText(who(name) .. " was just whispered. Try again in a few minutes.") fill() return end
     local why = blockedReason(name)
     if why then status:SetText(who(name) .. " " .. why .. ".") fill() return end
     local tier = w.service <= 2 and bestTier(w.service, 60) or nil
@@ -2049,10 +2051,10 @@ do
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     ns.sending(name)
     send(message(w, tier, name, ad.where == "Trade"), "WHISPER", nil, name)
-    noteAsked(name, "me")
+    noteAsked(name, "me", 300)
     db.helpers[who(name)] = time()
     db.served[who(name)] = { at = time(), kind = kinds[w.service], met = false, tip = w.offer ~= "" and w.offer or nil }
-    tellPeers(name)
+    tellPeers(name, true)
     tried[name], lane.asked[name], lane.last, db.last = true, true, name, name
     db.jobDone = nil
     setRate(nil)
