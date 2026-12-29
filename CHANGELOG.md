@@ -1,5 +1,13 @@
 # Ear Licker Services - Changelog
 
+## v1.4.2
+
+**Release name:** Ear Licker Services v1.4.2
+
+- Find mages and warlocks who use Ear Licker on any layer. They show in "Selling near you" when they're in your zone and taking requests.
+- Mages and warlocks with Taking requests on share their level and zone with Ear Licker users who are looking.
+- Close WoW completely and open it again after updating.
+
 ## v1.4.1
 
 **Release name:** Ear Licker Services v1.4.1
