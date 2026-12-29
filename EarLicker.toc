@@ -8,6 +8,7 @@
 
 Skin.lua
 EarLicker.lua
+EnchantRate.lua
 Finder.lua
 Dungeon.lua
 Net.lua

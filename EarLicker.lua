@@ -966,19 +966,23 @@ local ratePopText = ratePop:CreateFontString(nil, "OVERLAY", "GameFontHighlight"
 ratePopText:SetPoint("TOP", 0, -17)
 for n = 1, 5 do
   button(ratePop, n .. " " .. ns.icon("star_on", 13), 42, 34 + (n - 1) * 52, -50, function()
-    if ratePop.mode == "customer" then saveCustomer(ratePop.target, ratePop.raw, n)
+    if ratePop.mode == "enchant" then ns.rateEnchanter(ratePop.target, n)
+    elseif ratePop.mode == "customer" then saveCustomer(ratePop.target, ratePop.raw, n)
     else setRate(ratePop.target) saveRating(n) end
     ratePop:Hide()
   end)
 end
 button(ratePop, "Skip", 60, 130, -80, function()
-  local job = ratePop.byHand and (ratePop.mode == "customer" and db.requested or db.served)[ratePop.target]
+  local job = ratePop.byHand and ratePop.jobs(ratePop.mode)[ratePop.target]
   if job then job.rated = true end -- skipped from the list: take them off it
   ratePop:Hide()
 end)
+function ratePop.jobs(mode) -- who I'm rating: a customer, an enchanter, or a mage or warlock
+  return mode == "customer" and db.requested or mode == "enchant" and db.enchServed or db.served
+end
 -- once per service, the moment the rating window comes up, so it says nothing about the stars
 function ratePop.thank(name, mode, raw, tries)
-  local job = (mode == "customer" and db.requested or db.served)[name]
+  local job = ratePop.jobs(mode)[name]
   if not job or job.thanked or time() - job.at > 7200 then return end -- too late to thank someone for yesterday
   if InCombatLockdown() or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()) then
     if (tries or 0) < 24 then C_Timer.After(5, function() ratePop.thank(name, mode, raw, (tries or 0) + 1) end) end -- after the fight
@@ -997,6 +1001,8 @@ local function showRatePop(name, mode, raw, byHand)
   ratePop.mode, ratePop.target, ratePop.raw, ratePop.byHand = mode, name, raw, byHand
   if mode == "customer" then
     ratePopText:SetText("Job done! How was " .. who(name) .. " as a customer?\nShared anonymously with Ear Licker users.")
+  elseif mode == "enchant" then
+    ratePopText:SetText("Thanks for using Ear Licker!\nHow was " .. who(name) .. "'s enchanting?")
   else
     ratePopText:SetText("Thanks for using Ear Licker!\nHow was " .. who(name) .. "'s service?")
   end
@@ -1109,7 +1115,7 @@ end)
 do -- own block, to stay under Lua's limit of 200 locals per file
 -- The game only reports "both accepted" when I accept last, so its "Trade complete." message is what counts.
 -- That message can come just before or just after the window closes.
-local tradeWith, tradeOK, closedAt
+local tradeWith, tradeOK, closedAt, enchanted
 local trade = CreateFrame("Frame")
 trade:RegisterEvent("TRADE_SHOW")
 trade:RegisterEvent("TRADE_ACCEPT_UPDATE")
@@ -1119,9 +1125,12 @@ trade:SetScript("OnEvent", function(_, event, mine, theirs)
   if not db then return end
   if event == "TRADE_SHOW" then
     tradeWith, tradeOK, closedAt = UnitName("NPC"), false, nil
+    enchanted = nil
     if issecretvalue and issecretvalue(tradeWith) then tradeWith = nil end
     return
   elseif event == "TRADE_ACCEPT_UPDATE" then
+    local seventh = GetTradePlayerItemInfo and GetTradePlayerItemInfo(7) -- my item in the slot that isn't traded
+    enchanted = not GetTradePlayerItemInfo or (seventh ~= nil and seventh ~= "")
     if tradeOK ~= "complete" then tradeOK = mine == 1 and theirs == 1 end
     return
   elseif event == "UI_INFO_MESSAGE" then -- mine = message number, theirs = its text
@@ -1147,6 +1156,10 @@ trade:SetScript("OnEvent", function(_, event, mine, theirs)
   end
   if closedAt and GetTime() - closedAt > 5 then tradeWith, tradeOK = nil, false end -- too late to be this trade
   if closedAt and tradeOK and tradeWith then
+    if enchanted and ns.enchantDone(tradeWith) then -- an enchant, not water or food
+      tradeWith, tradeOK = nil, false
+      return
+    end
     do
       for name, at in pairs(db.helpers) do
         local job = db.served[name]
@@ -1226,7 +1239,8 @@ button(commentBox, "No comment", 100, 144, -98, function() commentBox:Hide() end
 
 function openComment(role, name, stars)
   commentBox.role, commentBox.name, commentBox.stars = role, who(name), stars
-  commentTitle:SetText(("Want to leave a comment about %s? The next mage, warlock or player who meets them will see it. It is optional."):format(who(name)))
+  commentTitle:SetText(("Want to leave a comment about %s? The next %s who meets them will see it. It is optional."):format(who(name),
+    role == "e" and "player" or "mage, warlock or player"))
   commentEdit:SetText("")
   commentBox:Show()
   commentEdit:SetFocus()
@@ -1252,17 +1266,19 @@ end
 
 -- my own comments, as messages for someone I meet (never comments about that person)
 local function myNoteTexts(to)
-  local list = {}
-  for role, targets in pairs(db.notes) do
-    for target, raters in pairs(targets) do
-      if raters.me and target ~= who(to) then list[#list + 1] = { role, target, raters.me } end
-    end
-  end
-  table.sort(list, function(a, b) return a[3].at > b[3].at end)
   local out = {}
-  for i = 1, math.min(3, #list) do
-    local r, target, c = list[i][1], list[i][2], list[i][3]
-    out[i] = ("N|%s|%s|%d|%s"):format(r, target, c.stars, c.text)
+  for _, group in ipairs({ { "h", "c" }, { "e" } }) do -- enchanting keeps its own three
+    local list = {}
+    for _, role in ipairs(group) do
+      for target, raters in pairs(db.notes[role]) do
+        if raters.me and target ~= who(to) then list[#list + 1] = { role, target, raters.me } end
+      end
+    end
+    table.sort(list, function(a, b) return a[3].at > b[3].at end)
+    for i = 1, math.min(3, #list) do
+      local r, target, c = list[i][1], list[i][2], list[i][3]
+      out[#out + 1] = ("N|%s|%s|%d|%s"):format(r, target, c.stars, c.text)
+    end
   end
   return out
 end
@@ -1422,6 +1438,8 @@ C_Timer.NewTicker(1.5, function() -- paced so the game doesn't throttle us
   local name = table.remove(waiting, 1)
   if name then
     C_ChatInfo.SendAddonMessage(PREFIX, ratingPayload(name), "WHISPER", name)
+    local ench = ns.enchantPayload(name)
+    if ench then notices[#notices + 1] = { to = name, text = ench } end
     for _, t in ipairs(myNoteTexts(name)) do notices[#notices + 1] = { to = name, text = t } end
     local amounts, prices, finds = ns.amounts(), ns.prices(), ns.finds()
     if finds then notices[#notices + 1] = { to = name, text = finds } end
@@ -1487,6 +1505,8 @@ share:SetScript("OnEvent", function(_, event, arg1, text, dist, sender)
       if GetTime() - (askerAt[from] or -60) > 20 then
         askerAt[from] = GetTime()
         notices[#notices + 1] = { to = sender, text = ratingPayload(sender) }
+        local ench = ns.enchantPayload(sender)
+        if ench then notices[#notices + 1] = { to = sender, text = ench } end
         for _, t in ipairs(myNoteTexts(sender)) do notices[#notices + 1] = { to = sender, text = t } end
       end
       return
@@ -1507,10 +1527,14 @@ share:SetScript("OnEvent", function(_, event, arg1, text, dist, sender)
       ns.heardPrices(text)
       return
     end
+    if text:sub(1, 2) == "E|" then -- enchanter ratings, kept apart from mages and warlocks
+      ns.heardEnchant(from, text)
+      return
+    end
     local nr, nname, nstars, ntext = text:match("^N|(%a)|([^|]+)|([1-5])|(.*)$")
     if nr then -- a comment someone left with a low rating
       local tname = who(nname)
-      if (nr == "h" or nr == "c") and tname ~= from and tname ~= me then
+      if (nr == "h" or nr == "c" or nr == "e") and tname ~= from and tname ~= me then
         db.notes[nr][tname] = db.notes[nr][tname] or {}
         db.notes[nr][tname][from] = { stars = tonumber(nstars), text = ntext:sub(1, 80), at = time() }
       end
@@ -3008,8 +3032,8 @@ function fillStats()
   end
   sheets.customers(buyers)
   local mine = {}
-  for _, targets in pairs(db.notes) do
-    for target, raters in pairs(targets) do
+  for _, role in ipairs({ "h", "c" }) do
+    for target, raters in pairs(db.notes[role]) do
       if raters.me then mine[#mine + 1] = { cut(target .. ': "' .. raters.me.text .. '"', 34), "", raters.me.at or 0 } end
     end
   end
@@ -3017,9 +3041,13 @@ function fillStats()
   while #mine > 4 do table.remove(mine) end
   if #mine == 0 then mine[1] = { "None yet." } end
   sheets.comments(mine)
+  ns.enchantStats(helper) -- swaps the page over if the Enchanters side is showing
 end
 
 sheets.fill = fillStats
+ns.rateUI = { db = function() return db end, stats = stats, cards = cards, sheets = sheets, list = sheetList, ratePop = ratePop,
+  show = showRatePop, comment = openComment, clearNote = clearNote, notes = commentsFor, tell = tellState,
+  clearButton = clearButton, helpButton = helpButton }
 ratePop:SetScript("OnHide", function() if stats:IsShown() then fillStats() end end)
 
 local function showPage(i)
@@ -3116,6 +3144,9 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     db.heardCust, db.notes = db.heardCust or {}, db.notes or {}
     db.amounts, db.prices, db.sources = db.amounts or {}, db.prices or {}, db.sources or {}
     db.taken = db.taken or { h = {}, c = {} } -- ratings I took back, so others drop them when we meet
+    db.taken.e = db.taken.e or {}
+    db.enchRatings, db.heardEnch = db.enchRatings or {}, db.heardEnch or {} -- enchanters: all kept apart
+    db.enchServed, db.enchHistory = db.enchServed or {}, db.enchHistory or {}
     for _, list in pairs(db.taken) do
       for name, at in pairs(list) do if time() - at > 60 * 86400 then list[name] = nil end end
     end
@@ -3130,6 +3161,7 @@ win:SetScript("OnEvent", function(_, event, name, sender)
       db.metFixed = true
     end
     db.notes.h, db.notes.c = db.notes.h or {}, db.notes.c or {}
+    db.notes.e = db.notes.e or {}
     db.fromHelpers, db.lowRatings, db.replies = nil, nil, nil -- removed in 1.0.9
     if db.optOut then db.outOfService, db.optOut = true, nil end -- the two switches became one in 1.1.2
     if db.rate and db.served[db.rate] and db.served[db.rate].counted == nil then db.served[db.rate].counted = db.counted end

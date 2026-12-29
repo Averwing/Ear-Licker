@@ -2,7 +2,7 @@ local _, ns = ...
 -- Enchanting (Beta): enchanters who advertise in chat, a Whisper button for each, and the full list of
 -- enchants for those who have the add-on. Lists travel by hidden add-on whisper, only when asked for.
 
-local PREFIX, KEEP, ROWS, LINES = "EarLickerEnch", 900, 5, 13
+local PREFIX, KEEP, ROWS, LINES = "EarLickerEnch", 900, 5, 11
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
 local function short(name) return Ambiguate(name, "none") end
@@ -307,6 +307,7 @@ local function whisper(ad)
   if not hasAddon(ad) then text = text .. " (Sent with the Ear Licker Services addon.)" end -- as with mages and warlocks
   say(text .. " Thank you!", "WHISPER", nil, ad.name)
   ns.answered(ad.name)
+  ns.enchantAsked(ad.name)
   sent[who] = { at = GetTime() }
   note:SetText("Whispered " .. who .. ".")
 end
@@ -323,6 +324,7 @@ local function ask(ad, enchant)
   local say = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
   say("Hi! Could I please get " .. enchant .. " from you? I'm in " .. GetRealZoneText() .. ". Thank you!", "WHISPER", nil, ad.name)
   ns.answered(ad.name)
+  ns.enchantAsked(ad.name, enchant)
   note:SetText("Asked " .. key .. " for " .. enchant .. ".")
 end
 
@@ -379,6 +381,10 @@ local said = ns.text(side, 12, ns.BROWN) -- their chat message, under their list
 said:SetPoint("TOPLEFT", 14, -328)
 said:SetWidth(398)
 if said.SetMaxLines then said:SetMaxLines(4) end
+local reviews = ns.text(side, 12, ns.INK) -- comments about them, under their list
+reviews:SetPoint("TOPLEFT", 14, -282)
+reviews:SetWidth(398)
+if reviews.SetMaxLines then reviews:SetMaxLines(3) end
 local back = ns.button(side, "Back", 90, 26, 14, -396, function() page = page - 1; paint() end, "lite", 13)
 local more = ns.button(side, "More", 90, 26, 322, -396, function() page = page + 1; paint() end, "lite", 13)
 local want = ns.text(side, 13, ns.BROWN)
@@ -458,7 +464,7 @@ function paint()
       local key = short(ad.name)
       local l = lists[key]
       local mins = math.floor((GetTime() - ad.at) / 60)
-      row.name:SetText(key:match("^[^%-]+") or key)
+      row.name:SetText((key:match("^[^%-]+") or key) .. ns.enchantStars(ad.name))
       row.when:SetText((ns.enchantRank(ad.skill) or "Unknown level") .. ", " .. (ad.open and "Open for service" or ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago")))
       row.said:SetText(ad.text)
       row.see:SetShown(l and l.n and true or false)
@@ -499,6 +505,14 @@ function paint()
   end
   local ad = chosen and ads[chosen]
   local quote = ad and not ad.open and "They said in " .. ad.where .. ":\n\"" .. ad.text .. "\""
+  local comments = chosen and table.concat(ns.enchantComments(chosen), "\n") or ""
+  if chosen then
+    sideHead:SetText(sideHead:GetText() .. ns.enchantStars(chosen))
+    if not names then
+      text = text .. "\n\n" .. ns.enchantRating(chosen) .. (comments ~= "" and "\n" .. comments or "")
+    end
+  end
+  reviews:SetText(names and (ns.enchantRating(chosen) .. (comments ~= "" and "\n" .. comments or "")) or "")
   if quote and not names then text = text .. "\n\n" .. quote end
   sideText:SetText(text)
   said:SetText(names and quote or "")
