@@ -8,6 +8,7 @@
 - Looking for an enchant? Click an enchanter's name. If they use Ear Licker, pick the enchant you want and press Send whisper. If they have no list, you see where they were found and whether they have the add-on.
 - Are you an enchanter? Open your enchanting window once, then press Open for service.
 - The Enchant Services page turns in like a book page, with a new purple, magical look.
+- Removed the Waypoint pop-up about nearby mages. They still show beside the map.
 - Close WoW completely and open it again after updating.
 
 ## v1.4.2

@@ -1937,7 +1937,7 @@ do
       or low:match(" mage lvl (%d%d) ") or low:match(" mage level (%d%d) ") or low:match(" lvl(%d%d) mage "))
     return n and n >= 1 and n <= 60 and n or nil
   end
-  local quick -- set further down: Waypoint's pop-up
+  local quick -- set further down: brings the list out
   local function heard(event, text, sender, guid, channel)
     local found = ns.offers(text)
     if not found or not guid or not GetPlayerInfoByGUID then return end
@@ -2225,39 +2225,6 @@ do
     side:Show()
   end
   ns.showNearby = showList
-  -- Waypoint's pop-up for when the book is closed: the same fox as on the book
-  local pop = CreateFrame("Frame", "EarLickerNearbyBox", UIParent)
-  pop:SetSize(430, 160)
-  pop:SetPoint("TOP", 0, -150)
-  panel(pop)
-  pop:SetFrameStrata("FULLSCREEN_DIALOG")
-  pop:SetMovable(true)
-  pop:EnableMouse(true)
-  pop:SetClampedToScreen(true)
-  pop:RegisterForDrag("LeftButton")
-  pop:SetScript("OnDragStart", pop.StartMoving)
-  pop:SetScript("OnDragStop", pop.StopMovingOrSizing)
-  pop:Hide()
-  local popBadge = ns.map(pop:CreateTexture(nil, "ARTWORK"), "Mascots")
-  popBadge:SetTexCoord(0.75, 1, 0.75, 1)
-  popBadge:SetSize(100, 100)
-  popBadge:SetPoint("TOPLEFT", 14, -18)
-  local pet = ns.map(pop:CreateTexture(nil, "OVERLAY"), "Mascots")
-  pet:SetTexCoord(0, 0.125, 0, 0.125) -- Waypoint
-  pet:SetSize(92, 92)
-  pet:SetPoint("CENTER", popBadge, 0, 4)
-  local tag = ns.text(pop, 15, ns.GOLD, true)
-  tag:SetPoint("TOP", popBadge, "BOTTOM", 0, -4)
-  tag:SetText("Waypoint")
-  local say = ns.text(pop, 16, ns.CREAM)
-  say:SetPoint("TOPLEFT", 128, -24)
-  say:SetWidth(284)
-  say:SetSpacing(3)
-  say:SetText("Hey, I found someone locally a little bit quicker. Would you like to see the list?")
-  ns.button(pop, "Show list", 120, 26, 128, -110, function() pop:Hide(); showList() end, "btn", 14)
-  ns.button(pop, "Not now", 100, 26, 258, -110, function() pop:Hide() end, "btn", 14)
-  win:HookScript("OnShow", function() pop:Hide() end) -- the panel on the book takes over
-
   -- the list follows what's picked, folds away when nobody is left, and is never up together with the whisper card
   local function update(fresh)
     if popup:IsShown() then side:Hide() return end
@@ -2266,7 +2233,7 @@ do
     if fill() > 0 then side:Show() elseif not side.manual then side:Hide() end
   end
   function ns.picked() update(true) end
-  popup:HookScript("OnShow", function() side:Hide(); pop:Hide() end)
+  popup:HookScript("OnShow", function() side:Hide() end)
   popup:HookScript("OnHide", function() C_Timer.After(0, function() update() end) end)
   win:HookScript("OnShow", function() C_Timer.After(0, function() update() end) end)
   C_Timer.NewTicker(2, function() if book:IsVisible() then update() end end)
@@ -2286,9 +2253,6 @@ do
       side:Show()
       return
     end
-    if pop:IsShown() or InCombatLockdown() then return end
-    pop:Show()
-    if SOUNDKIT and SOUNDKIT.TELL_MESSAGE then PlaySound(SOUNDKIT.TELL_MESSAGE) end
   end
   ns.quickCheck = function() C_Timer.After(0.5, quick) end -- after Whisper: someone may have offered before I clicked
 end
