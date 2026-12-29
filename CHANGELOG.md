@@ -11,6 +11,7 @@
 - Removed the Waypoint pop-up about nearby mages. They still show beside the map.
 - Your whisper to an enchanter without Ear Licker now names the add-on.
 - Removed the big titles from the top of the pages.
+- Click an enchanter to read the message they posted in chat.
 - Close WoW completely and open it again after updating.
 
 ## v1.4.2

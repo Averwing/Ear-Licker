@@ -2,7 +2,7 @@ local _, ns = ...
 -- Enchanting (Beta): enchanters who advertise in chat, a Whisper button for each, and the full list of
 -- enchants for those who have the add-on. Lists travel by hidden add-on whisper, only when asked for.
 
-local PREFIX, KEEP, ROWS, LINES = "EarLickerEnch", 900, 5, 16
+local PREFIX, KEEP, ROWS, LINES = "EarLickerEnch", 900, 5, 13
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
 local function short(name) return Ambiguate(name, "none") end
@@ -375,6 +375,10 @@ for i = 1, LINES do
   b:Hide()
   picks[i] = b
 end
+local said = ns.text(side, 12, ns.BROWN) -- their chat message, under their list
+said:SetPoint("TOPLEFT", 14, -328)
+said:SetWidth(398)
+if said.SetMaxLines then said:SetMaxLines(4) end
 local back = ns.button(side, "Back", 90, 26, 14, -396, function() page = page - 1; paint() end, "lite", 13)
 local more = ns.button(side, "More", 90, 26, 322, -396, function() page = page + 1; paint() end, "lite", 13)
 local want = ns.text(side, 13, ns.BROWN)
@@ -493,7 +497,11 @@ function paint()
   else
     sideHead:SetText((chosen:match("^[^%-]+") or chosen) .. " (" .. #names .. ")")
   end
+  local ad = chosen and ads[chosen]
+  local quote = ad and not ad.open and "They said in " .. ad.where .. ":\n\"" .. ad.text .. "\""
+  if quote and not names then text = text .. "\n\n" .. quote end
   sideText:SetText(text)
+  said:SetText(names and quote or "")
   for i, b in ipairs(picks) do
     local enchant = names and names[(page - 1) * LINES + i]
     b.enchant = enchant
