@@ -84,7 +84,7 @@ function ns.nine(f, key, cap, layer)
     t:SetPoint("BOTTOMRIGHT", f, b[1] .. r[1], r[2], b[2])
     p[#p + 1] = t
   end end
-  local skin = {}
+  local skin = { pieces = p }
   function skin:Set(k, side) -- side = a hanging tab turned to stick out to the right
     local q = R[k]
     local c = cap * q[3] / q[5]
@@ -152,6 +152,12 @@ function ns.button(parent, text, w, h, x, y, onClick, kind, size, on)
   b:SetScript("OnClick", onClick)
   return b
 end
+-- lockpicking is brass gold: the art drained of colour and tinted
+function ns.tint(t)
+  if t.SetDesaturated then t:SetDesaturated(true) end
+  t:SetVertexColor(1, 0.76, 0.22)
+end
+function ns.brass(b) for _, t in ipairs(b.skin.pieces) do ns.tint(t) end end
 function ns.choose(b, on) b.skin:Set(on and b.on or b.off) end
 
 -- a box to tick, with a line of explanation

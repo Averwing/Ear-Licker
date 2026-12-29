@@ -8,6 +8,7 @@ World of Warcraft addon for finding a mage or warlock for water, food, ports and
 - In dungeons and raids, ask your own group for food, water, portals and summons.
 - Enchant Services (Beta): find enchanters seen in chat or open for service, see the enchants of those who use the add-on, and whisper for the one you want.
 - Rate mages, warlocks and enchanters. Enchanter ratings are kept separate.
+- **Lock Picking (Beta):** find rogues in chat or open for service, pick your lockbox to see who has the skill, and rate each other afterwards.
 - Mages and warlocks get requests on a card, and can turn requests off when busy.
 - Open it with the minimap button or `/earlicker`.
 
