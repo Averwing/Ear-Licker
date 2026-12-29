@@ -1919,6 +1919,9 @@ do
       if services[service].class == class then any = true else found[service] = nil end
     end
     if not any then return end
+    -- every mage can make water and food, said or not ("the port" alone is usually the harbour, so it doesn't count)
+    if class == "MAGE" and (found[1] or found[2] or has(" " .. text:lower():gsub("[^%w]+", " ") .. " ",
+      "portal", "portals", "ports", "porting", "wts", "selling", "offering")) then found[1], found[2] = true, true end
     local short, where = who(sender), "Say"
     if event == "CHAT_MSG_YELL" then where = "Yell"
     elseif event == "CHAT_MSG_CHANNEL" then where = (channel or ""):find("Trade", 1, true) and "Trade" or (channel or ""):find("General", 1, true) and "General" or nil end
@@ -1964,7 +1967,7 @@ do
     for short, ad in pairs(ads) do
       if not inList[short] and ns.adFor(short, service) and ad.near == zone and score(short) >= 2.5
         and short ~= db.last and not tried[ad.name] and not tried[short] and (service ~= 3 or ns.canPort(short, dest)) then
-        local tier = service <= 2 and bestTier(service, 60) or nil
+        local tier = service <= 2 and bestTier(service, ns.levels[short] or 60) or nil
         if service > 2 or tier then queue[#queue + 1] = { name = ad.name, level = 0, tier = tier, ad = true } end
       end
     end
@@ -1990,7 +1993,7 @@ do
         if GetTime() - ad.at > 600 then ads[short] = nil
         elseif ad.near == zone and ad.offers[w.service] and score(short) >= 2.5 and timesAsked(ad.name) < LIMIT
           and not blockedReason(ad.name) and not l.lane.asked[ad.name]
-          and (w.service ~= 3 or ns.canPort(short, w.dest)) then
+          and (w.service ~= 3 or ns.canPort(short, w.dest)) and (w.service > 2 or bestTier(w.service, ns.levels[short] or 60)) then
           list[#list + 1] = { ad = ad, short = short, lane = l.lane, want = w }
         end
       end
@@ -2052,7 +2055,7 @@ do
     if timesAsked(name) >= LIMIT then status:SetText(who(name) .. " was just whispered. Try again in a few minutes.") fill() return end
     local why = blockedReason(name)
     if why then status:SetText(who(name) .. " " .. why .. ".") fill() return end
-    local tier = w.service <= 2 and bestTier(w.service, 60) or nil
+    local tier = w.service <= 2 and bestTier(w.service, ns.levels[who(name)] or 60) or nil
     if w.service <= 2 and not tier then return end
     ping(name)
     local at = pinged[who(name)]
