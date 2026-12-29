@@ -1924,6 +1924,16 @@ do
     if low:find("%f[%a]free%f[%A]") then return "free" end
     if low:find("%f[%a]tips?%f[%A]") then return "for tips" end
   end
+  function ns.levelFrom(text) -- a mage level their post gives away, only when there's no doubt
+    local low = " " .. text:lower():gsub("[^%w]+", " ") .. " "
+    -- only a level 60 mage can make the top water and food
+    for _, sign in ipairs({ " 55 water ", " 55 food ", " lvl55 water ", " lvl55 food ", " crystal water ", " cinnamon roll" }) do
+      if low:find(sign, 1, true) then return 60 end
+    end
+    local n = tonumber(low:match(" (%d%d) mage ") or low:match(" lvl (%d%d) mage ") or low:match(" level (%d%d) mage ")
+      or low:match(" mage lvl (%d%d) ") or low:match(" mage level (%d%d) ") or low:match(" lvl(%d%d) mage "))
+    return n and n >= 1 and n <= 60 and n or nil
+  end
   local quick -- set further down: Waypoint's pop-up
   local function heard(event, text, sender, guid, channel)
     local found = ns.offers(text)
@@ -1943,6 +1953,8 @@ do
     elseif event == "CHAT_MSG_CHANNEL" then where = (channel or ""):find("Trade", 1, true) and "Trade" or (channel or ""):find("General", 1, true) and "General" or nil end
     -- say, yell and general chat only carry from nearby; trade only when tradeNear says so
     local near = (where == "Trade" and tradeNear(short, text) or (where and where ~= "Trade")) and GetRealZoneText() or nil
+    local told = class == "MAGE" and ns.levelFrom(clean(text))
+    if told then ns.levels[short] = told end
     ads[short] = { at = GetTime(), name = sender, class = class, offers = found, near = near, where = where or "Chat",
       text = clean(text), price = ns.price(clean(text)) }
     if near and quick then quick() end
