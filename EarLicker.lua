@@ -3067,6 +3067,7 @@ ratePop:SetScript("OnHide", function() if stats:IsShown() then fillStats() end e
 local function showPage(i)
   book:SetShown(i == 1)
   stats:SetShown(i == 2)
+  if ns.enchantPage then ns.enchantPage(i) end
   if i == 2 then fillStats() end
 end
 do -- bookmarks on the book, tabs on the right side of the board
@@ -3084,6 +3085,7 @@ do -- bookmarks on the book, tabs on the right side of the board
     f:SetText(text)
     b:SetScript("OnClick", function() showPage(page) end)
   end
+  ns.mark, ns.win, ns.book, ns.stats = mark, win, book, stats -- for Enchant.lua
   mark(book, "Map", true, 84, 50, 996, -124, 1)
   mark(book, "Ratings/\nSettings", false, 84, 60, 996, -184, 2)
   mark(stats, "Map", false, 104, 50, 932, -126, 1, true)
