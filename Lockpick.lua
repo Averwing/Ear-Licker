@@ -307,17 +307,36 @@ ns.mark(board, "Enchant\nServices\nBeta", false, 84, 72, 996, -184, 3)
 ns.mark(board, "Lock\nPicking\nBeta", true, 84, 72, 996, -260, 4)
 ns.mark(board, "Ratings/\nSettings", false, 84, 60, 996, -336, 2)
 
-local explain = ns.howto(board, 4, "seenPick2", "How Lock Picking works",
-  function(t, f)
-    ns.map(t, "Rogue")
-    t:SetSize(108, 108)
-    t:SetPoint("TOPLEFT", f, 176, -488)
-  end, {
-    "Pick your lockbox from the list on the right.",
+local explain = ns.howto(board, 4, "seenPick3", {
+  title = "How to pick your lockbox",
+  pick = {
+    "Click your lockbox on the right page.",
     "Rogues who can open it move to the top of the left page.",
-    "Press Whisper to ask one to open it.",
-    "Trade: put the box in \"Will not be traded\". Then give 1 to 5 stars.",
-  }, "Rogues: press Open for service to be listed.", "Rogue", "Your box", "INV_Box_01")
+    "Press Whisper. It asks them to open that box.",
+  },
+  warning = "A rogue's skill can only be gathered if they use this add-on or say it in their chat post. "
+    .. "If it can't, they show as Skill unknown, so ask them first.",
+  face = function(t, f)
+    ns.map(t, "Rogue")
+    t:SetSize(104, 104)
+    t:SetPoint("TOPLEFT", f, 176, -492)
+  end,
+  pictureTitle = "Picking your lockbox",
+  head = "Which lockbox do you have?",
+  lines = { "Heavy Bronze Lockbox  (skill 25)", "Iron Lockbox  (skill 70)", "Strong Iron Lockbox  (skill 125)", "Steel Lockbox  (skill 175)" },
+  chosen = 2,
+  asking = "Corwin: Skill 300, can open yours",
+  button = "Whisper",
+  whisper = "Hi! Could you please open my Iron Lockbox? I'm in Orgrimmar. Thank you!",
+  done = {
+    "Meet the rogue and open a trade.",
+    "Put the box in \"Will not be traded\".",
+    "They pick the lock. Add a tip in the top slots if you like.",
+    "Press Trade, then give 1 to 5 stars.",
+  },
+  foot = "Rogues: press Open for service to be listed. Unlock their box in that same slot.",
+  them = "Rogue", mine = "Your box", icon = "INV_Box_01",
+})
 
 local showing
 ns.win:HookScript("OnHide", function() showing = nil end)

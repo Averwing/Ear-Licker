@@ -1,7 +1,9 @@
 # Ear Licker Services - Changelog
 
 ## v1.4.5
-- The first time you open Enchant Services or Lock Picking, a "how it works" page shows in the book, with a picture of where your item or lockbox goes in the trade window. Press Next to carry on.
+- The first time you open Enchant Services or Lock Picking, "how it works" pages show in the book: how to pick and whisper, then how to get it done in the trade window.
+- The pages warn you when an enchant list or a rogue's skill can't be gathered.
+- The Whisper button asks for the enchant you picked.
 - The Ratings/Settings tab is now green, so every tab has its own color.
 
 ## v1.4.4
