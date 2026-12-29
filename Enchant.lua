@@ -203,7 +203,57 @@ board:RegisterForDrag("LeftButton")
 board:SetScript("OnDragStart", function() ns.win:StartMoving() end)
 board:SetScript("OnDragStop", function() ns.win:StopMovingOrSizing() end)
 board:Hide()
-ns.put(board, "Frame", "BACKGROUND"):SetPoint("TOPLEFT")
+ns.put(board, "FrameMagic", "BACKGROUND"):SetPoint("TOPLEFT")
+
+-- the magic: a slow rune circle and drifting sparkles behind everything
+local ring = ns.map(board:CreateTexture(nil, "BORDER"), "Magic")
+ring:SetTexCoord(0.5, 1, 0, 1)
+ring:SetSize(440, 440)
+ring:SetPoint("CENTER", board, "TOPLEFT", 288, -420)
+ring:SetVertexColor(0.72, 0.45, 1, 0.3)
+local stars = {}
+for i = 1, 18 do
+  local t = ns.map(board:CreateTexture(nil, "ARTWORK"), "Magic")
+  t:SetTexCoord(0, 0.5, 0, 1)
+  local size = 12 + (i * 7) % 17
+  t:SetSize(size, size)
+  if t.SetBlendMode then t:SetBlendMode("ADD") end
+  if i % 3 == 0 then t:SetVertexColor(0.55, 0.85, 1) else t:SetVertexColor(0.85, 0.6, 1) end
+  stars[i] = { t = t, x = 50 + (i * 197) % 480, y = -130 - (i * 131) % 500, speed = 1 + (i % 4) * 0.45 }
+  t:SetPoint("CENTER", board, "TOPLEFT", stars[i].x, stars[i].y)
+end
+
+-- a page that turns over when I open this tab
+local leaf = CreateFrame("Frame", nil, board)
+leaf:SetSize(872, 612)
+leaf:SetPoint("TOPLEFT", 34, -68)
+leaf:SetFrameLevel(board:GetFrameLevel() + 40)
+local paper = ns.art(leaf:CreateTexture(nil, "BACKGROUND"), "sheet")
+paper:SetAllPoints()
+paper:SetVertexColor(0.9, 0.82, 1)
+local edge = leaf:CreateTexture(nil, "ARTWORK")
+edge:SetColorTexture(0.25, 0.05, 0.4, 0.55)
+edge:SetPoint("TOPRIGHT")
+edge:SetPoint("BOTTOMRIGHT")
+edge:SetWidth(16)
+leaf:Hide()
+local turned
+
+local function shimmer()
+  local now = GetTime()
+  if ring.SetRotation then ring:SetRotation((now * 0.12) % 6.2832) end
+  for i, s in ipairs(stars) do
+    local wave = math.sin(now * s.speed + i * 1.7)
+    s.t:SetAlpha(wave > 0 and wave or 0)
+    s.t:SetPoint("CENTER", board, "TOPLEFT", s.x, s.y + (now * 8 + i * 23) % 40)
+  end
+  if turned then
+    local k = (now - turned) / 0.55
+    if k >= 1 then turned = nil; leaf:Hide() return end
+    leaf:SetWidth(math.max(1, 872 * (1 - k * k * (3 - 2 * k))))
+  end
+end
+board:SetScript("OnUpdate", shimmer)
 local title = ns.text(board, 28, ns.GOLD, true)
 title:SetPoint("CENTER", board, "TOPLEFT", 470, -32)
 title:SetText("Enchant Services (Beta)")
@@ -285,7 +335,7 @@ for i = 1, ROWS do
   row.when = line(row, 12, ns.BROWN, 12, -32, 220)
   row.said = line(row, 12, ns.INK, 12, -54, 476)
   row.see = ns.button(row, "See enchants", 130, 30, 238, -10, function() if row.ad then see(row.ad) end end, "lite", 13)
-  row.go = ns.button(row, "Whisper", 110, 30, 378, -10, function() if row.ad then whisper(row.ad) end end, "btn", 13)
+  row.go = ns.button(row, "Whisper", 110, 30, 378, -10, function() if row.ad then whisper(row.ad) end end, "btn_p", 13)
   row:SetScript("OnClick", function() if row.ad then see(row.ad) end end)
   row:Hide()
   rows[i] = row
@@ -320,7 +370,7 @@ want:SetWidth(322)
 local go = ns.button(side, "Send whisper", 160, 30, 95, -466, function()
   local ad = chosen and ads[chosen]
   if ad and picked then ask(ad, picked) end
-end, "btn", 13)
+end, "btn_p", 13)
 
 local earlier = ns.button(board, "Previous", 90, 24, 700, -90, function() rowPage = rowPage - 1; paint() end, "lite", 12)
 local later = ns.button(board, "Next", 90, 24, 800, -90, function() rowPage = rowPage + 1; paint() end, "lite", 12)
@@ -338,7 +388,7 @@ open = ns.button(board, "Open for service: OFF", 200, 32, 700, -648, function()
   paintOpen()
   note:SetText(EarLickerCharDB.enchantOpen and "You're listed. Ear Licker users can see your " .. #EarLickerCharDB.enchants .. " recipes."
     or "You're no longer listed.")
-end, "btn", 13)
+end, "btn_p", 13)
 
 -- look for enchanters who are open, on any layer
 local function lookAround()
@@ -458,6 +508,12 @@ ns.mark(board, "Map", false, 104, 50, 932, -126, 1, true)
 ns.mark(board, "Ratings/\nSettings", false, 104, 60, 932, -262, 2, true)
 ns.mark(board, "Enchant\nServices\nBeta", true, 104, 72, 932, -186, 3, true)
 function ns.enchantPage(i)
+  if i == 3 and not board:IsShown() then
+    turned = GetTime()
+    leaf:SetWidth(872)
+    leaf:Show()
+    if PlaySound then PlaySound(836) end -- the spellbook's page turn
+  end
   board:SetShown(i == 3)
   if i == 3 then footer(); paintOpen(); lookAround(); paint() end
 end

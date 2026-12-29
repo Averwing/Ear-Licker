@@ -9,6 +9,8 @@ local R = {
   bar = { 74, 825, 80, 28, 40, 14 },
   box = { 742, 353, 160, 120, 80, 60 },
   btn = { 322, 505, 200, 96, 100, 48 },
+  btn_p = { 816, 862, 200, 96, 100, 48 },
+  FrameMagic = { 0, 0, 1024, 767, 940, 704 },
   check_off = { 594, 729, 60, 60, 30, 30 },
   check_on = { 530, 729, 60, 60, 30, 30 },
   coin_g = { 922, 729, 40, 40, 20, 20 },
@@ -53,7 +55,7 @@ local function smooth(t)
 end
 function ns.art(t, key)
   local r = R[key]
-  t:SetTexture(PATH .. ((key == "Book" or key == "Frame") and key or "Atlas"))
+  t:SetTexture(PATH .. ((key == "Book" or key == "Frame" or key == "FrameMagic") and key or "Atlas"))
   t:SetTexCoord(r[1] / 1024, (r[1] + r[3]) / 1024, r[2] / 1024, (r[2] + r[4]) / 1024)
   return smooth(t)
 end
@@ -132,7 +134,7 @@ end
 
 -- kind: "btn" (red and gold) or "lite" (parchment); on = the look while chosen
 function ns.dress(b, kind, size, on)
-  local color = kind == "btn" and ns.GOLD or ns.INK
+  local color = (kind == "btn" or kind == "btn_p") and ns.GOLD or ns.INK
   b.off, b.on = kind, on or "lite_on"
   ns.nine(b, kind, 8)
   b:SetNormalFontObject(ns.font(size, color))
