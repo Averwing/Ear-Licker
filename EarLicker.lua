@@ -1948,8 +1948,17 @@ do
     if near and quick then quick() end
   end
   local ear = CreateFrame("Frame")
-  for _, event in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "NAME_PLATE_UNIT_ADDED" }) do ear:RegisterEvent(event) end
+  for _, event in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "NAME_PLATE_UNIT_ADDED",
+    "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED" }) do ear:RegisterEvent(event) end
+  local function learn(unit) -- note a player's level when I can see it
+    if not UnitIsPlayer(unit) then return end
+    local full, level = GetUnitName(unit, true), UnitLevel(unit)
+    if not full or not level or (issecretvalue and (issecretvalue(full) or issecretvalue(level))) then return end
+    if level > 0 then ns.levels[who(full)] = level end
+  end
   ear:SetScript("OnEvent", function(_, event, text, sender, ...)
+    if event == "UPDATE_MOUSEOVER_UNIT" then return learn("mouseover") end
+    if event == "PLAYER_TARGET_CHANGED" then return learn("target") end
     if event == "NAME_PLATE_UNIT_ADDED" then -- someone close by: a trade ad of theirs counts as near
       local unit = text
       if not (UnitIsPlayer(unit) and not UnitIsUnit(unit, "player")) then return end
@@ -1957,8 +1966,7 @@ do
       if not full or (issecretvalue and issecretvalue(full)) then return end
       local short = who(full)
       seen[short] = GetTime()
-      local level = UnitLevel(unit)
-      if level and not (issecretvalue and issecretvalue(level)) and level > 0 then ns.levels[short] = level end
+      learn(unit)
       local ad = ads[short]
       if ad and not ad.near and ad.where == "Trade" and GetTime() - ad.at < 600 then
         ad.near = GetRealZoneText()
@@ -2150,7 +2158,7 @@ do
         row.name:SetText(e.short:match("^[^%-]+") or e.short)
         row.where:SetText(e.ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago"))
         local level, avg, n = ns.levels[e.short], score(e.short)
-        row.info:SetText((level and "Level " .. level or "Level ?") .. ", "
+        row.info:SetText((level and "Level " .. level or "Level not seen") .. ", "
           .. (n > 0 and ("%.1f stars"):format(avg) or "no rating yet") .. (e.ad.price and ", " .. e.ad.price or ""))
         row:Show()
       else
