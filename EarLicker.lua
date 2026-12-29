@@ -2740,6 +2740,19 @@ do
   t:SetText("Ear Licker Services")
   ns.button(stats, "X", 40, 40, 854, -38, function() win:Hide() end, "btn", 17)
 end
+do -- Waypoint keeps an eye on this page too
+  local badge = ns.map(stats:CreateTexture(nil, "ARTWORK"), "Mascots")
+  badge:SetTexCoord(0.75, 1, 0.75, 1)
+  badge:SetSize(68, 68)
+  badge:SetPoint("TOPLEFT", 36, -14)
+  local face = ns.map(stats:CreateTexture(nil, "OVERLAY"), "Mascots")
+  face:SetTexCoord(0, 0.125, 0, 0.125)
+  face:SetSize(63, 63)
+  face:SetPoint("CENTER", badge, 0, 2)
+  local t = ns.text(stats, 16, ns.GOLD, true)
+  t:SetPoint("LEFT", badge, "RIGHT", 8, -6)
+  t:SetText("Waypoint")
+end
 local cards = {}
 for i, info in ipairs({ { "sq_port", "Rides taken" }, { "sq_water", "Water" }, { "sq_food", "Food" }, { "sq_star", "Rated me" } }) do
   local c = CreateFrame("Frame", nil, stats)
