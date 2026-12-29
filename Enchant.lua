@@ -2,7 +2,7 @@ local _, ns = ...
 -- Enchanting (Beta): enchanters who advertise in chat, a Whisper button for each, and the full list of
 -- enchants for those who have the add-on. Lists travel by hidden add-on whisper, only when asked for.
 
-local PREFIX, KEEP, ROWS, LINES = "EarLickerEnch", 900, 6, 16
+local PREFIX, KEEP, ROWS, LINES = "EarLickerEnch", 900, 5, 16
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
 local function short(name) return Ambiguate(name, "none") end
@@ -193,51 +193,79 @@ local function heard(from, text)
   if paint then paint() end
 end
 
--- the page: a board like Ratings and Settings
+-- the page: the next spread of the book, after the map
+local PURPLE = { 0.3, 0.08, 0.45 }
 local board = CreateFrame("Frame", "EarLickerEnchantPage", ns.win)
-board:SetSize(940, 704)
-board:SetPoint("CENTER")
-board:SetFrameLevel(ns.win:GetFrameLevel() + 50)
-board:EnableMouse(true)
-board:RegisterForDrag("LeftButton")
-board:SetScript("OnDragStart", function() ns.win:StartMoving() end)
-board:SetScript("OnDragStop", function() ns.win:StopMovingOrSizing() end)
+board:SetAllPoints()
+local pages = ns.put(board, "Book", "BACKGROUND")
+pages:SetPoint("TOPLEFT")
+pages:SetVertexColor(0.93, 0.87, 1) -- a touch of violet on the parchment
 board:Hide()
-ns.put(board, "FrameMagic", "BACKGROUND"):SetPoint("TOPLEFT")
+local title = ns.text(board, 27, PURPLE, true)
+title:SetPoint("CENTER", board, "TOPLEFT", 273, -58)
+title:SetText("Enchant Services (Beta)")
+ns.button(board, "X", 40, 40, 884, -4, function() ns.win:Hide() end, "btn", 17)
+local badge = ns.map(board:CreateTexture(nil, "ARTWORK"), "Mascots")
+badge:SetTexCoord(0.75, 1, 0.75, 1)
+badge:SetSize(62, 62)
+badge:SetPoint("TOPLEFT", 556, -574)
+local face = ns.map(board:CreateTexture(nil, "OVERLAY"), "Mascots")
+face:SetTexCoord(0, 0.125, 0, 0.125) -- Waypoint
+face:SetSize(57, 57)
+face:SetPoint("CENTER", badge, 0, 2)
+local foxName = ns.text(board, 15, ns.BROWN, true)
+foxName:SetPoint("LEFT", badge, "RIGHT", 6, -6)
+foxName:SetText("Waypoint")
+
+local intro = ns.text(board, 12, ns.BROWN)
+intro:SetPoint("TOPLEFT", 62, -82)
+intro:SetWidth(420)
+local note = ns.text(board, 12, ns.BROWN)
+note:SetPoint("TOPLEFT", 62, -596)
+note:SetWidth(420)
 
 -- the magic: a slow rune circle and drifting sparkles behind everything
 local ring = ns.map(board:CreateTexture(nil, "BORDER"), "Magic")
 ring:SetTexCoord(0.5, 1, 0, 1)
-ring:SetSize(440, 440)
-ring:SetPoint("CENTER", board, "TOPLEFT", 288, -420)
-ring:SetVertexColor(0.72, 0.45, 1, 0.3)
+ring:SetSize(400, 400)
+ring:SetPoint("CENTER", board, "TOPLEFT", 273, -360)
+ring:SetVertexColor(0.45, 0.15, 0.75, 0.28)
 local stars = {}
 for i = 1, 18 do
   local t = ns.map(board:CreateTexture(nil, "ARTWORK"), "Magic")
   t:SetTexCoord(0, 0.5, 0, 1)
   local size = 12 + (i * 7) % 17
   t:SetSize(size, size)
-  if t.SetBlendMode then t:SetBlendMode("ADD") end
-  if i % 3 == 0 then t:SetVertexColor(0.55, 0.85, 1) else t:SetVertexColor(0.85, 0.6, 1) end
-  stars[i] = { t = t, x = 50 + (i * 197) % 480, y = -130 - (i * 131) % 500, speed = 1 + (i % 4) * 0.45 }
+  if i % 3 == 0 then t:SetVertexColor(0.15, 0.35, 0.85) else t:SetVertexColor(0.5, 0.15, 0.8) end
+  stars[i] = { t = t, x = 70 + (i * 197) % 880, y = -90 - (i * 131) % 520, speed = 1 + (i % 4) * 0.45 }
   t:SetPoint("CENTER", board, "TOPLEFT", stars[i].x, stars[i].y)
 end
 
--- a page that turns over when I open this tab
+-- a page that turns over the spine when I open this tab
 local leaf = CreateFrame("Frame", nil, board)
-leaf:SetSize(872, 612)
-leaf:SetPoint("TOPLEFT", 34, -68)
+leaf:SetSize(456, 612)
 leaf:SetFrameLevel(board:GetFrameLevel() + 40)
 local paper = ns.art(leaf:CreateTexture(nil, "BACKGROUND"), "sheet")
 paper:SetAllPoints()
 paper:SetVertexColor(0.9, 0.82, 1)
 local edge = leaf:CreateTexture(nil, "ARTWORK")
 edge:SetColorTexture(0.25, 0.05, 0.4, 0.55)
-edge:SetPoint("TOPRIGHT")
-edge:SetPoint("BOTTOMRIGHT")
-edge:SetWidth(16)
+edge:SetWidth(14)
 leaf:Hide()
 local turned
+
+local function turn(k) -- 0 to 1: the right page lifts, crosses the spine and settles on the left
+  local first = k < 0.45
+  local part = first and k / 0.45 or math.min(1, (k - 0.45) / 0.4)
+  local open = first and 1 - part * part or 1 - (1 - part) * (1 - part)
+  leaf:ClearAllPoints()
+  leaf:SetPoint(first and "TOPLEFT" or "TOPRIGHT", board, "TOPLEFT", 518, -44)
+  leaf:SetWidth(math.max(1, 456 * open))
+  leaf:SetAlpha(k > 0.85 and (1 - k) / 0.15 or 1)
+  edge:ClearAllPoints()
+  edge:SetPoint(first and "TOPRIGHT" or "TOPLEFT")
+  edge:SetPoint(first and "BOTTOMRIGHT" or "BOTTOMLEFT")
+end
 
 local function shimmer()
   local now = GetTime()
@@ -248,34 +276,12 @@ local function shimmer()
     s.t:SetPoint("CENTER", board, "TOPLEFT", s.x, s.y + (now * 8 + i * 23) % 40)
   end
   if turned then
-    local k = (now - turned) / 0.55
+    local k = (now - turned) / 0.7
     if k >= 1 then turned = nil; leaf:Hide() return end
-    leaf:SetWidth(math.max(1, 872 * (1 - k * k * (3 - 2 * k))))
+    turn(k)
   end
 end
 board:SetScript("OnUpdate", shimmer)
-local title = ns.text(board, 28, ns.GOLD, true)
-title:SetPoint("CENTER", board, "TOPLEFT", 470, -32)
-title:SetText("Enchant Services (Beta)")
-ns.button(board, "X", 40, 40, 854, -38, function() ns.win:Hide() end, "btn", 17)
-local badge = ns.map(board:CreateTexture(nil, "ARTWORK"), "Mascots")
-badge:SetTexCoord(0.75, 1, 0.75, 1)
-badge:SetSize(68, 68)
-badge:SetPoint("TOPLEFT", 36, -14)
-local face = ns.map(board:CreateTexture(nil, "OVERLAY"), "Mascots")
-face:SetTexCoord(0, 0.125, 0, 0.125) -- Waypoint
-face:SetSize(63, 63)
-face:SetPoint("CENTER", badge, 0, 2)
-local foxName = ns.text(board, 16, ns.GOLD, true)
-foxName:SetPoint("LEFT", badge, "RIGHT", 8, -6)
-foxName:SetText("Waypoint")
-
-local intro = ns.text(board, 14, ns.CREAM)
-intro:SetPoint("TOPLEFT", 40, -94)
-intro:SetWidth(860)
-local note = ns.text(board, 13, { 0.85, 0.75, 0.56 })
-note:SetPoint("BOTTOMLEFT", 40, 30)
-note:SetWidth(640)
 
 local function line(parent, size, color, x, y, w)
   local t = ns.text(parent, size, color)
@@ -285,14 +291,25 @@ local function line(parent, size, color, x, y, w)
   return t
 end
 
+local function hasAddon(ad)
+  local key = short(ad.name)
+  if ad.open or (lists[key] and lists[key].n) then return true end
+  if EarLickerDB and EarLickerDB.users and EarLickerDB.users[key] then return true end
+  for name in pairs(ns.netMembers and ns.netMembers() or {}) do
+    if short(name) == key then return true end
+  end
+  return false
+end
+
 local function whisper(ad)
   if InCombatLockdown() then note:SetText("Can't send during combat. Try again after.") return end
   local who = short(ad.name)
   if ns.askedLately(ad.name) then note:SetText(who .. " was just whispered. Try again in a few minutes.") return end
   ns.sending(ad.name)
   local say = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-  say("Hi! I saw your enchanting message. Are you free to do an enchant? I'm in " .. GetRealZoneText() .. ". Thank you!",
-    "WHISPER", nil, ad.name)
+  local text = "Hi! I saw your enchanting message. Are you free to do an enchant? I'm in " .. GetRealZoneText() .. "."
+  if not hasAddon(ad) then text = text .. " (Sent with the Ear Licker Services addon.)" end -- as with mages and warlocks
+  say(text .. " Thank you!", "WHISPER", nil, ad.name)
   ns.answered(ad.name)
   sent[who] = { at = GetTime() }
   note:SetText("Whispered " .. who .. ".")
@@ -328,59 +345,59 @@ end
 local rows = {}
 for i = 1, ROWS do
   local row = CreateFrame("Button", nil, board)
-  row:SetSize(500, 80)
-  row:SetPoint("TOPLEFT", 38, -122 - (i - 1) * 85)
+  row:SetSize(420, 80)
+  row:SetPoint("TOPLEFT", 62, -122 - (i - 1) * 85)
   ns.nine(row, "lite", 8)
-  row.name = line(row, 16, ns.INK, 12, -9, 220)
-  row.when = line(row, 12, ns.BROWN, 12, -32, 220)
-  row.said = line(row, 12, ns.INK, 12, -54, 476)
-  row.see = ns.button(row, "See enchants", 130, 30, 238, -10, function() if row.ad then see(row.ad) end end, "lite", 13)
-  row.go = ns.button(row, "Whisper", 110, 30, 378, -10, function() if row.ad then whisper(row.ad) end end, "btn_p", 13)
+  row.name = line(row, 16, ns.INK, 12, -9, 175)
+  row.when = line(row, 12, ns.BROWN, 12, -32, 175)
+  row.said = line(row, 12, ns.INK, 12, -54, 396)
+  row.see = ns.button(row, "See enchants", 112, 30, 190, -10, function() if row.ad then see(row.ad) end end, "lite", 13)
+  row.go = ns.button(row, "Whisper", 100, 30, 310, -10, function() if row.ad then whisper(row.ad) end end, "btn_p", 13)
   row:SetScript("OnClick", function() if row.ad then see(row.ad) end end)
   row:Hide()
   rows[i] = row
 end
 
 local side = CreateFrame("Frame", nil, board)
-side:SetSize(350, 505)
-side:SetPoint("TOPLEFT", 550, -122)
+side:SetSize(426, 505)
+side:SetPoint("TOPLEFT", 552, -56)
 ns.nine(side, "lite", 8)
-local sideHead = line(side, 17, ns.RED, 14, -12, 322)
+local sideHead = line(side, 17, ns.RED, 14, -12, 380)
 local sideText = ns.text(side, 13, ns.INK)
 sideText:SetPoint("TOPLEFT", 14, -42)
-sideText:SetWidth(322)
+sideText:SetWidth(380)
 local picks = {} -- one clickable line per enchant
 for i = 1, LINES do
   local b = CreateFrame("Button", nil, side)
-  b:SetSize(326, 22)
+  b:SetSize(384, 22)
   b:SetPoint("TOPLEFT", 12, -38 - (i - 1) * 22)
   local h = b:CreateTexture(nil, "HIGHLIGHT")
   h:SetAllPoints()
   h:SetColorTexture(0.5, 0.3, 0.1, 0.18)
-  b.text = line(b, 13, ns.INK, 2, -4, 322)
+  b.text = line(b, 13, ns.INK, 2, -4, 380)
   b:SetScript("OnClick", function() picked = b.enchant; paint() end)
   b:Hide()
   picks[i] = b
 end
 local back = ns.button(side, "Back", 90, 26, 14, -396, function() page = page - 1; paint() end, "lite", 13)
-local more = ns.button(side, "More", 90, 26, 246, -396, function() page = page + 1; paint() end, "lite", 13)
+local more = ns.button(side, "More", 90, 26, 322, -396, function() page = page + 1; paint() end, "lite", 13)
 local want = ns.text(side, 13, ns.BROWN)
 want:SetPoint("TOPLEFT", 14, -428)
-want:SetWidth(322)
-local go = ns.button(side, "Send whisper", 160, 30, 95, -466, function()
+want:SetWidth(380)
+local go = ns.button(side, "Send whisper", 160, 30, 133, -466, function()
   local ad = chosen and ads[chosen]
   if ad and picked then ask(ad, picked) end
 end, "btn_p", 13)
 
-local earlier = ns.button(board, "Previous", 90, 24, 700, -90, function() rowPage = rowPage - 1; paint() end, "lite", 12)
-local later = ns.button(board, "Next", 90, 24, 800, -90, function() rowPage = rowPage + 1; paint() end, "lite", 12)
+local earlier = ns.button(board, "Previous", 90, 24, 62, -556, function() rowPage = rowPage - 1; paint() end, "lite", 12)
+local later = ns.button(board, "Next", 90, 24, 392, -556, function() rowPage = rowPage + 1; paint() end, "lite", 12)
 
 local open -- the enchanter's own switch
 local function paintOpen()
   open:SetShown(enchanter())
   open:SetText("Open for service: " .. (EarLickerCharDB and EarLickerCharDB.enchantOpen and "ON" or "OFF"))
 end
-open = ns.button(board, "Open for service: OFF", 200, 32, 700, -648, function()
+open = ns.button(board, "Open for service: OFF", 200, 32, 760, -588, function()
   if not (EarLickerCharDB and EarLickerCharDB.enchants and #EarLickerCharDB.enchants > 0) then
     note:SetText("Open your enchanting window once first, then press Open for service.") return
   end
@@ -504,13 +521,13 @@ end
 
 ns.mark(ns.book, "Enchant\nServices\nBeta", false, 84, 72, 996, -184, 3)
 ns.mark(ns.stats, "Enchant\nServices\nBeta", false, 104, 72, 932, -186, 3, true)
-ns.mark(board, "Map", false, 104, 50, 932, -126, 1, true)
-ns.mark(board, "Ratings/\nSettings", false, 104, 60, 932, -262, 2, true)
-ns.mark(board, "Enchant\nServices\nBeta", true, 104, 72, 932, -186, 3, true)
+ns.mark(board, "Map", false, 84, 50, 996, -124, 1)
+ns.mark(board, "Enchant\nServices\nBeta", true, 84, 72, 996, -184, 3)
+ns.mark(board, "Ratings/\nSettings", false, 84, 60, 996, -260, 2)
 function ns.enchantPage(i)
   if i == 3 and not board:IsShown() then
     turned = GetTime()
-    leaf:SetWidth(872)
+    turn(0)
     leaf:Show()
     if PlaySound then PlaySound(836) end -- the spellbook's page turn
   end

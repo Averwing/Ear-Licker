@@ -7,8 +7,9 @@
 - New Enchant Services tab (Beta): enchanters seen in chat, or open for service, ranked Master, Expert or Novice when known.
 - Looking for an enchant? Click an enchanter's name. If they use Ear Licker, pick the enchant you want and press Send whisper. If they have no list, you see where they were found and whether they have the add-on.
 - Are you an enchanter? Open your enchanting window once, then press Open for service.
-- The Enchant Services page turns in like a book page, with a new purple, magical look.
+- Enchant Services is now a page of the book, after the map. It turns in like a page, with a purple, magical touch.
 - Removed the Waypoint pop-up about nearby mages. They still show beside the map.
+- Your whisper to an enchanter without Ear Licker now names the add-on.
 - Close WoW completely and open it again after updating.
 
 ## v1.4.2
