@@ -4,7 +4,8 @@
 
 **Release name:** Ear Licker Services v1.3.9
 
-- Sellers near you, on the side of the book. While you're waiting on water, food or a portal, a panel opens on the left of the book when a mage near you offers it in say, yell, general or trade. Waypoint tells you on the page: "Hey, I found someone locally a little bit quicker. Have a look!"
+- Sellers near you, on the side of the book. As soon as you pick water, food or a portal, and while you're waiting, a panel opens on the left of the book when a mage near you offers it in say, yell, general or trade. Waypoint tells you on the page: "Hey, I found someone locally a little bit quicker. Have a look!"
+- The list and the card that asks you to send a whisper are never on screen together.
 - Each seller has a Whisper button that asks them right away, so you don't wait for the 2 minute timer. The person who was on your card comes back first. Hover a seller to read their whole message.
 - With the book closed, Waypoint pops up instead: "Hey, I found someone locally a little bit quicker. Would you like to see the list?" Show list opens the book with the panel out.
 - Only mages near you count. Trade reaches every city, so a trade offer only counts once you've seen that mage close by, or if they name the place you're in.

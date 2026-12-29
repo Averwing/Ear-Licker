@@ -1964,11 +1964,13 @@ do
   -- What I'm looking for: set when I click Whisper, kept for 10 minutes or until it's settled.
   -- Only water, food and portals: a warlock near me isn't where I want to be summoned to.
   local function wants()
-    local out = {}
     local lane = lanes.MAGE
     local w = lane.want
-    if w and GetTime() < w.untilAt and w.service <= 3 then out[1] = { lane = lane, want = w } else lane.want = nil end
-    return out
+    if w and not (GetTime() < w.untilAt and w.service <= 3) then lane.want, w = nil, nil end
+    if win:IsShown() and selected <= 3 then -- what's picked on the book, even before Whisper
+      w = { service = selected, dest = destName, offer = offerText(), stacks = selected <= 2 and ns.stacks() or nil }
+    end
+    return w and { { lane = lane, want = w } } or {}
   end
   -- sellers near me for what I want, newest first
   local function nearby()
@@ -2024,8 +2026,11 @@ do
   local rows, fill = {}, nil
 
   local function ask(e)
-    local ad, lane, w = e.ad, e.lane, e.want
+    local ad, lane = e.ad, e.lane
+    local now = wants()[1]
+    local w = now and now.want or e.want -- the offer as it reads now
     local name = ad.name
+    if w.service == 3 and not w.dest then status:SetText("Click a place on the map first.") return end
     if InCombatLockdown() then status:SetText("Can't send during combat. Try again after.") return end
     if timesAsked(name) >= LIMIT then status:SetText(who(name) .. " was just whispered. Skipped for 10 minutes.") fill() return end
     local why = blockedReason(name)
@@ -2084,7 +2089,7 @@ do
     row:Hide()
     rows[i] = row
   end
-  local WHAT = { "water", "food", "a portal" }
+  local WHAT = { "water", "food", "portals" }
   function fill()
     local list = nearby()
     for i, row in ipairs(rows) do
@@ -2101,7 +2106,7 @@ do
     end
     local n = math.min(#list, #rows)
     local w = list[1] and list[1].want or (wants()[1] and wants()[1].want)
-    sub:SetText(w and ("Offering " .. WHAT[w.service] .. ". Ask them now, no waiting.") or "Pick water, food or a portal and press Whisper.")
+    sub:SetText(w and ("Offering local " .. WHAT[w.service] .. ". Ask them now, no waiting.") or "Pick water, food or a portal and press Whisper.")
     empty:SetShown(n == 0)
     side:SetHeight(n == 0 and 140 or 94 + n * ROW_H)
     return n
@@ -2120,6 +2125,7 @@ do
     end
   end)
   local function showList() -- open the book on the map page, with the panel out
+    if popup:IsShown() then status:SetText("Choose Send whisper or Skip first.") return end
     closed, side.manual = nil, true
     if not win:IsShown() then
       if InCombatLockdown() then return end
@@ -2129,12 +2135,6 @@ do
     side:Show()
   end
   ns.showNearby = showList
-  -- while the book is open, the panel follows what's on offer, and folds away when nobody is left
-  C_Timer.NewTicker(2, function()
-    if not side:IsVisible() then return end
-    if fill() == 0 and not side.manual then side:Hide() end
-  end)
-
   -- Waypoint's pop-up for when the book is closed: the same fox as on the book
   local pop = CreateFrame("Frame", "EarLickerNearbyBox", UIParent)
   pop:SetSize(430, 160)
@@ -2168,9 +2168,23 @@ do
   ns.button(pop, "Not now", 100, 26, 258, -110, function() pop:Hide() end, "btn", 14)
   win:HookScript("OnShow", function() pop:Hide() end) -- the panel on the book takes over
 
+  -- the list follows what's picked, folds away when nobody is left, and is never up together with the whisper card
+  local function update(fresh)
+    if popup:IsShown() then side:Hide() return end
+    if fresh then closed = nil end
+    if not db or closed or not win:IsShown() then return end
+    if fill() > 0 then side:Show() elseif not side.manual then side:Hide() end
+  end
+  function ns.picked() update(true) end
+  function ns.listUp() return side:IsShown() end
+  popup:HookScript("OnShow", function() side:Hide(); pop:Hide() end)
+  popup:HookScript("OnHide", function() C_Timer.After(0, function() update() end) end)
+  win:HookScript("OnShow", function() C_Timer.After(0, function() update() end) end)
+  C_Timer.NewTicker(2, function() if book:IsVisible() then update() end end)
+
   local told = {} -- he speaks up once for each seller, every 10 minutes
   function quick()
-    if not db then return end
+    if not db or popup:IsShown() then return end
     local new
     for _, e in ipairs(nearby()) do
       if not told[e.short] or GetTime() - told[e.short] > 600 then told[e.short], new = GetTime(), true end
@@ -2369,6 +2383,7 @@ local function choose(i)
   end
   clearRows()
   paintDots()
+  if ns.picked then ns.picked() end
 end
 for i, info in ipairs({ { "water", "Water" }, { "food", "Food" }, { "port", "Portal" }, { "summon", "Summon" } }) do
   local b = CreateFrame("Button", nil, book)
@@ -2383,7 +2398,7 @@ for i, info in ipairs({ { "water", "Water" }, { "food", "Food" }, { "port", "Por
   t:SetPoint("TOP", 0, -80)
   t:SetText(info[2])
   function b:Allow(on) self:SetEnabled(on); self:SetAlpha(on and 1 or 0.4) end
-  b:SetScript("OnClick", function() choose(i); ns.chat(info[1]) end)
+  b:SetScript("OnClick", function() choose(i); ns.chat(ns.listUp and ns.listUp() and "nearby" or info[1]) end)
   kindButtons[i] = b
 end
 portButton, summonButton = kindButtons[3], kindButtons[4]
