@@ -261,11 +261,16 @@ local function turn(k) -- 0 to 1: one page lifts, crosses the spine and settles 
   edge:SetPoint(right and "BOTTOMRIGHT" or "BOTTOMLEFT")
 end
 
-local function flip(back)
+local LOOK = { -- paper, then an edge that matches the tab I clicked: red map, purple enchanting, brass locks
+  [1] = { 1, 1, 1, 0.72, 0.13, 0.11, 0.95 },
+  [3] = { 0.9, 0.82, 1, 0.25, 0.05, 0.4, 0.55 },
+  [4] = { 1, 0.92, 0.72, 0.72, 0.5, 0.05, 0.9 },
+}
+local function flip(back, to)
   turned, backward = GetTime(), back
-  if back then paper:SetVertexColor(1, 1, 1) else paper:SetVertexColor(0.9, 0.82, 1) end
-  -- the edge matches the tab I clicked: red for the map, purple for enchanting
-  if back then edge:SetColorTexture(0.72, 0.13, 0.11, 0.95) else edge:SetColorTexture(0.25, 0.05, 0.4, 0.55) end
+  local k = LOOK[to]
+  paper:SetVertexColor(k[1], k[2], k[3])
+  edge:SetColorTexture(k[4], k[5], k[6], k[7])
   turn(0)
   leaf:Show()
   if PlaySound then PlaySound(836) end -- the spellbook's page turn
@@ -551,15 +556,21 @@ end
 
 ns.mark(ns.book, "Enchant\nServices\nBeta", false, 84, 72, 996, -184, 3)
 ns.mark(ns.stats, "Enchant\nServices\nBeta", false, 104, 72, 932, -186, 3, true)
+ns.mark(board, "Lock\nPicking\nBeta", false, 84, 72, 996, -260, 4)
 ns.mark(board, "Map", false, 84, 50, 996, -124, 1)
 ns.mark(board, "Enchant\nServices\nBeta", true, 84, 72, 996, -184, 3)
-ns.mark(board, "Ratings/\nSettings", false, 84, 60, 996, -260, 2)
+ns.mark(board, "Ratings/\nSettings", false, 84, 60, 996, -336, 2)
 local showing -- the tab on screen, forgotten when the window closes
 ns.win:HookScript("OnHide", function() showing = nil; leaf:Hide() end)
 function ns.enchantPage(i)
   local came = showing
   showing = i
-  if i == 3 and came ~= 3 then flip(false) elseif i == 1 and came and came ~= 1 then flip(true) end
+  -- the book's order is map, enchanting, lockpicking: turn forward or back to match
+  local order = { [1] = 1, [3] = 2, [4] = 3 }
+  if order[i] and came ~= i then
+    local from = order[came] or 0
+    if i ~= 1 and from < order[i] then flip(false, i) elseif came and from > order[i] then flip(true, i) end
+  end
   board:SetShown(i == 3)
   if i == 3 then
     footer(); paintOpen(); lookAround(); paint()

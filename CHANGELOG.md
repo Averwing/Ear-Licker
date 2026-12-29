@@ -1,5 +1,14 @@
 # Ear Licker Services - Changelog
 
+## v1.4.4
+
+- New: Lock Picking (Beta) tab. Find rogues who offer lockpicking in chat, or who are open for service with the add-on.
+- Pick your lockbox to see which rogues have the skill to open it, then press Whisper.
+- Rogues can press Open for service to be listed.
+- Ratings for rogues and their customers, kept apart from the other services.
+- Waypoint has a new picture and new things to say on the lockpicking page.
+- Restart WoW after updating, since this version has a new file and picture.
+
 ## v1.4.3
 
 **Release name:** Ear Licker Services v1.4.3
