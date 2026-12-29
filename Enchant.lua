@@ -194,16 +194,12 @@ local function heard(from, text)
 end
 
 -- the page: the next spread of the book, after the map
-local PURPLE = { 0.3, 0.08, 0.45 }
 local board = CreateFrame("Frame", "EarLickerEnchantPage", ns.win)
 board:SetAllPoints()
 local pages = ns.put(board, "Book", "BACKGROUND")
 pages:SetPoint("TOPLEFT")
 pages:SetVertexColor(0.93, 0.87, 1) -- a touch of violet on the parchment
 board:Hide()
-local title = ns.text(board, 27, PURPLE, true)
-title:SetPoint("CENTER", board, "TOPLEFT", 273, -58)
-title:SetText("Enchant Services (Beta)")
 ns.button(board, "X", 40, 40, 884, -4, function() ns.win:Hide() end, "btn", 17)
 local badge = ns.map(board:CreateTexture(nil, "ARTWORK"), "Mascots")
 badge:SetTexCoord(0.75, 1, 0.75, 1)

@@ -69,9 +69,6 @@ local function editBox(w, x, y)
 end
 
 do
-  local t = ns.text(book, 31, ns.RED, true)
-  t:SetPoint("CENTER", book, "TOPLEFT", 260, -70)
-  t:SetText("Ear Licker Services")
   ns.button(book, "X", 40, 40, 884, -4, function() win:Hide() end, "btn", 17)
 end
 
@@ -2716,9 +2713,6 @@ stats:SetScript("OnDragStop", function() win:StopMovingOrSizing() end)
 stats:Hide()
 ns.put(stats, "Frame", "BACKGROUND"):SetPoint("TOPLEFT")
 do
-  local t = ns.text(stats, 28, ns.GOLD, true)
-  t:SetPoint("CENTER", stats, "TOPLEFT", 470, -32)
-  t:SetText("Ear Licker Services")
   ns.button(stats, "X", 40, 40, 854, -38, function() win:Hide() end, "btn", 17)
 end
 do -- Waypoint keeps an eye on this page too
