@@ -399,7 +399,8 @@ function paint()
     end
     local found = not ad and "This enchanter is no longer listed." or ad.open and "Found through Ear Licker."
       or "Found in " .. ad.where .. "."
-    text = found .. "\n\n" .. (has and "They haven't shared their list." or "They don't have the add-on.")
+    text = found .. "\n\n" .. (has and "They haven't shared their list, so their patterns are unknown."
+      or "They don't have the add-on, so their patterns are unknown.")
   elseif not names then
     sideHead:SetText(chosen:match("^[^%-]+") or chosen)
     text = "Asking for their list..."
