@@ -1713,7 +1713,7 @@ local function message(lane, tier, name, trade)
   if lane.offer ~= "" then text = text .. " and can pay " .. lane.offer end
   text = text .. "."
   -- keep the addon's name in here: the other side's addon looks for it to spot a request
-  if not db.users[who(name)] then text = text .. " (Sent with Ear Licker Services, free on CurseForge.)" end
+  if not db.users[who(name)] then text = text .. " (Sent with the Ear Licker Services addon.)" end
   text = text .. " Thank you!"
   return text
 end
