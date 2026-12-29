@@ -1968,7 +1968,7 @@ do
       if not inList[short] and ns.adFor(short, service) and ad.near == zone and score(short) >= 2.5
         and short ~= db.last and not tried[ad.name] and not tried[short] and (service ~= 3 or ns.canPort(short, dest)) then
         local tier = service <= 2 and bestTier(service, ns.levels[short] or 60) or nil
-        if service > 2 or tier then queue[#queue + 1] = { name = ad.name, level = 0, tier = tier, ad = true } end
+        if service > 2 or (tier and tier == bestTier(service, 60)) then queue[#queue + 1] = { name = ad.name, level = 0, tier = tier, ad = true } end
       end
     end
   end
@@ -1993,7 +1993,7 @@ do
         if GetTime() - ad.at > 600 then ads[short] = nil
         elseif ad.near == zone and ad.offers[w.service] and score(short) >= 2.5 and timesAsked(ad.name) < LIMIT
           and not blockedReason(ad.name) and not l.lane.asked[ad.name]
-          and (w.service ~= 3 or ns.canPort(short, w.dest)) and (w.service > 2 or bestTier(w.service, ns.levels[short] or 60)) then
+          and (w.service ~= 3 or ns.canPort(short, w.dest)) and (w.service > 2 or bestTier(w.service, ns.levels[short] or 60) == bestTier(w.service, 60)) then
           list[#list + 1] = { ad = ad, short = short, lane = l.lane, want = w }
         end
       end

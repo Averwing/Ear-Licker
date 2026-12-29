@@ -9,7 +9,7 @@
 - It now says "Hey, I found these people near you," and Waypoint no longer repeats it on the page.
 - A seller someone has just whispered is left alone for 10 minutes, or 5 when they were asked from the list. Players with the add-on now pass this to everyone nearby, their group and their guild.
 - Any portal offer now counts for every city, as long as the mage is high enough level: 40, or 50 for Thunder Bluff and Darnassus. The add-on can only rule someone out once it has seen their level.
-- A mage who advertises anything, such as portals only, is now listed for water and food too.
+- A mage who advertises anything, such as portals only, is now listed for water and food too. Sellers too low to make your best water or food are left off, once the add-on has seen their level.
 - Whispers are shorter and more polite. Players who already have the add-on don't get the line naming it.
 - Asking a seller from the list who advertised in trade sends a whisper that says you saw their message there.
 
