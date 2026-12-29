@@ -4,7 +4,7 @@
 
 **Release name:** Ear Licker Services v1.4.3
 
-- Rate your enchanter: after an enchant through the trade window you can give stars and a comment. Enchanter ratings are kept separate from mage and warlock ratings, with their own side on the Ratings/Settings page.
+- Rate your enchanter: after an enchant through the trade window you can give stars and a comment. Enchanters can rate their customers too. These ratings are kept separate from mage and warlock ratings, with their own side on the Ratings/Settings page.
 - New Enchant Services tab (Beta): enchanters seen in chat, or open for service, ranked Master, Expert or Novice when known.
 - Looking for an enchant? Click an enchanter's name. If they use Ear Licker, pick the enchant you want and press Send whisper. If they have no list, you see where they were found and whether they have the add-on.
 - Are you an enchanter? Open your enchanting window once, then press Open for service.
@@ -13,6 +13,8 @@
 - Your whisper to an enchanter without Ear Licker now names the add-on.
 - Removed the big titles from the top of the pages.
 - Click an enchanter to read the message they posted in chat.
+- The page now turns back when you return to the map.
+- Waypoint is out of his circle, and he chats with you on every page.
 - Close WoW completely and open it again after updating.
 
 ## v1.4.2

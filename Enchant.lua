@@ -121,6 +121,8 @@ local function enchanter()
   return EarLickerCharDB ~= nil and EarLickerCharDB.enchants ~= nil
 end
 
+ns.isEnchanter = enchanter
+
 -- answering: "c?" how many do you have, "l?" send them all
 local function answer(from, what)
   if not EarLickerDB or EarLickerDB.outOfService or not EarLickerCharDB or not enchanter() then return end
@@ -201,18 +203,14 @@ pages:SetPoint("TOPLEFT")
 pages:SetVertexColor(0.93, 0.87, 1) -- a touch of violet on the parchment
 board:Hide()
 ns.button(board, "X", 40, 40, 884, -4, function() ns.win:Hide() end, "btn", 17)
-local badge = ns.map(board:CreateTexture(nil, "ARTWORK"), "Mascots")
-badge:SetTexCoord(0.75, 1, 0.75, 1)
-badge:SetSize(62, 62)
-badge:SetPoint("TOPLEFT", 556, -574)
 local face = ns.map(board:CreateTexture(nil, "OVERLAY"), "Mascots")
 face:SetTexCoord(0, 0.125, 0, 0.125) -- Waypoint
-face:SetSize(57, 57)
-face:SetPoint("CENTER", badge, 0, 2)
-local foxName = ns.text(board, 15, ns.BROWN, true)
-foxName:SetPoint("LEFT", badge, "RIGHT", 6, -6)
-foxName:SetText("Waypoint")
-
+face:SetSize(76, 76)
+face:SetPoint("TOPLEFT", 556, -566)
+local cheer = ns.text(board, 16, ns.BROWN)
+cheer:SetPoint("LEFT", board, "TOPLEFT", 640, -606)
+cheer:SetWidth(320)
+ns.enchantFox = cheer
 local intro = ns.text(board, 12, ns.BROWN)
 intro:SetPoint("TOPLEFT", 62, -82)
 intro:SetWidth(420)
@@ -237,31 +235,44 @@ for i = 1, 18 do
   t:SetPoint("CENTER", board, "TOPLEFT", stars[i].x, stars[i].y)
 end
 
--- a page that turns over the spine when I open this tab
-local leaf = CreateFrame("Frame", nil, board)
+-- a page that turns over the spine: forward to this tab, and back again to the map
+local leaf = CreateFrame("Frame", nil, ns.win)
 leaf:SetSize(456, 612)
-leaf:SetFrameLevel(board:GetFrameLevel() + 40)
+leaf:SetFrameLevel(ns.win:GetFrameLevel() + 90)
 local paper = ns.art(leaf:CreateTexture(nil, "BACKGROUND"), "sheet")
 paper:SetAllPoints()
-paper:SetVertexColor(0.9, 0.82, 1)
 local edge = leaf:CreateTexture(nil, "ARTWORK")
 edge:SetColorTexture(0.25, 0.05, 0.4, 0.55)
 edge:SetWidth(14)
 leaf:Hide()
-local turned
+local turned, backward
 
-local function turn(k) -- 0 to 1: the right page lifts, crosses the spine and settles on the left
+local function turn(k) -- 0 to 1: one page lifts, crosses the spine and settles on the other side
   local first = k < 0.45
   local part = first and k / 0.45 or math.min(1, (k - 0.45) / 0.4)
   local open = first and 1 - part * part or 1 - (1 - part) * (1 - part)
+  local right = first ~= backward -- which side of the spine the page is on just now
   leaf:ClearAllPoints()
-  leaf:SetPoint(first and "TOPLEFT" or "TOPRIGHT", board, "TOPLEFT", 518, -44)
+  leaf:SetPoint(right and "TOPLEFT" or "TOPRIGHT", ns.win, "TOPLEFT", 518, -44)
   leaf:SetWidth(math.max(1, 456 * open))
   leaf:SetAlpha(k > 0.85 and (1 - k) / 0.15 or 1)
   edge:ClearAllPoints()
-  edge:SetPoint(first and "TOPRIGHT" or "TOPLEFT")
-  edge:SetPoint(first and "BOTTOMRIGHT" or "BOTTOMLEFT")
+  edge:SetPoint(right and "TOPRIGHT" or "TOPLEFT")
+  edge:SetPoint(right and "BOTTOMRIGHT" or "BOTTOMLEFT")
 end
+
+local function flip(back)
+  turned, backward = GetTime(), back
+  if back then paper:SetVertexColor(1, 1, 1) else paper:SetVertexColor(0.9, 0.82, 1) end
+  turn(0)
+  leaf:Show()
+  if PlaySound then PlaySound(836) end -- the spellbook's page turn
+end
+leaf:SetScript("OnUpdate", function()
+  local k = (GetTime() - (turned or 0)) / 0.7
+  if k >= 1 then turned = nil; leaf:Hide() return end
+  turn(k)
+end)
 
 local function shimmer()
   local now = GetTime()
@@ -270,11 +281,6 @@ local function shimmer()
     local wave = math.sin(now * s.speed + i * 1.7)
     s.t:SetAlpha(wave > 0 and wave or 0)
     s.t:SetPoint("CENTER", board, "TOPLEFT", s.x, s.y + (now * 8 + i * 23) % 40)
-  end
-  if turned then
-    local k = (now - turned) / 0.7
-    if k >= 1 then turned = nil; leaf:Hide() return end
-    turn(k)
   end
 end
 board:SetScript("OnUpdate", shimmer)
@@ -310,6 +316,7 @@ local function whisper(ad)
   ns.enchantAsked(ad.name)
   sent[who] = { at = GetTime() }
   note:SetText("Whispered " .. who .. ".")
+  ns.chat("sent")
 end
 
 local function ask(ad, enchant)
@@ -326,6 +333,7 @@ local function ask(ad, enchant)
   ns.answered(ad.name)
   ns.enchantAsked(ad.name, enchant)
   note:SetText("Asked " .. key .. " for " .. enchant .. ".")
+  ns.chat("sent")
 end
 
 local function see(ad)
@@ -337,6 +345,7 @@ local function see(ad)
     l.wanted = true
     send(ad.name, "l?")
   end
+  ns.chat("list")
   paint()
 end
 
@@ -403,12 +412,13 @@ local function paintOpen()
   open:SetShown(enchanter())
   open:SetText("Open for service: " .. (EarLickerCharDB and EarLickerCharDB.enchantOpen and "ON" or "OFF"))
 end
-open = ns.button(board, "Open for service: OFF", 200, 32, 760, -588, function()
+open = ns.button(board, "Open for service: OFF", 200, 32, 172, -552, function()
   if not (EarLickerCharDB and EarLickerCharDB.enchants and #EarLickerCharDB.enchants > 0) then
     note:SetText("Open your enchanting window once first, then press Open for service.") return
   end
   EarLickerCharDB.enchantOpen = not EarLickerCharDB.enchantOpen or nil
   paintOpen()
+  if EarLickerCharDB.enchantOpen then ns.chat("open") end
   note:SetText(EarLickerCharDB.enchantOpen and "You're listed. Ear Licker users can see your " .. #EarLickerCharDB.enchants .. " recipes."
     or "You're no longer listed.")
 end, "btn_p", 13)
@@ -474,7 +484,7 @@ function paint()
     end
   end
   intro:SetText(#order > 0 and "Click a name to see their enchants. Master 275+, Expert 150 to 274, Novice under 150."
-    or "No enchanters yet. This list fills up as people post in chat or open for service.")
+    or "No enchanters yet. This list fills up as people post in chat or open for service with the add-on.")
   local l = chosen and lists[chosen]
   local names = l and l.names
   local pages = names and math.max(1, math.ceil(#names / LINES)) or 1
@@ -542,19 +552,21 @@ ns.mark(ns.stats, "Enchant\nServices\nBeta", false, 104, 72, 932, -186, 3, true)
 ns.mark(board, "Map", false, 84, 50, 996, -124, 1)
 ns.mark(board, "Enchant\nServices\nBeta", true, 84, 72, 996, -184, 3)
 ns.mark(board, "Ratings/\nSettings", false, 84, 60, 996, -260, 2)
+local showing -- the tab on screen, forgotten when the window closes
+ns.win:HookScript("OnHide", function() showing = nil; leaf:Hide() end)
 function ns.enchantPage(i)
-  if i == 3 and not board:IsShown() then
-    turned = GetTime()
-    turn(0)
-    leaf:Show()
-    if PlaySound then PlaySound(836) end -- the spellbook's page turn
-  end
+  local came = showing
+  showing = i
+  if i == 3 and came ~= 3 then flip(false) elseif i == 1 and came and came ~= 1 then flip(true) end
   board:SetShown(i == 3)
-  if i == 3 then footer(); paintOpen(); lookAround(); paint() end
+  if i == 3 then
+    footer(); paintOpen(); lookAround(); paint()
+    if came ~= 3 then ns.chat("sparkle") end
+  elseif i == 2 and came ~= 2 then ns.chat("stats") end
 end
 
 local ear = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_LOGIN", "CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_ADDON" }) do
+for _, event in ipairs({ "PLAYER_LOGIN", "CHAT_MSG_WHISPER", "CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_ADDON" }) do
   ear:RegisterEvent(event)
 end
 for _, event in ipairs({ "TRADE_SKILL_LIST_UPDATE", "CRAFT_SHOW", "CRAFT_UPDATE" }) do pcall(ear.RegisterEvent, ear, event) end
@@ -568,6 +580,11 @@ ear:SetScript("OnEvent", function(_, event, ...)
     readModern()
   elseif event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then
     readClassic()
+  elseif event == "CHAT_MSG_WHISPER" then -- someone wants an enchant: how have others found them?
+    local text, sender = ...
+    if secret(text) or secret(sender) or not enchanter() then return end
+    local low = text:lower()
+    if low:find("enchant", 1, true) or low:find("could i please get", 1, true) then ns.enchantAsker(sender) end
   elseif event == "CHAT_MSG_ADDON" then
     local prefix, text, dist, sender = ...
     if secret(prefix) or secret(text) or secret(sender) or prefix ~= PREFIX or dist ~= "WHISPER" then return end
