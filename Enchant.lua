@@ -302,15 +302,6 @@ local go = ns.button(side, "Send whisper", 160, 30, 95, -466, function()
   if ad and picked then ask(ad, picked) end
 end, "btn", 13)
 
--- someone with no list to show: ask before going on
-local warnYes = ns.button(side, "Continue", 140, 30, 24, -200, function()
-  local ad = chosen and ads[chosen]
-  chosen = nil
-  if ad then whisper(ad) end
-  paint()
-end, "btn", 13)
-local warnNo = ns.button(side, "Cancel", 140, 30, 186, -200, function() chosen = nil; paint() end, "lite", 13)
-
 local earlier = ns.button(board, "Previous", 90, 24, 700, -90, function() rowPage = rowPage - 1; paint() end, "lite", 12)
 local later = ns.button(board, "Next", 90, 24, 800, -90, function() rowPage = rowPage + 1; paint() end, "lite", 12)
 
@@ -402,9 +393,13 @@ function paint()
     text = "Click an enchanter's name to see their list."
   elseif not (l and l.n) then
     sideHead:SetText(chosen:match("^[^%-]+") or chosen)
-    local rank = ns.enchantRank(ads[chosen] and ads[chosen].skill)
-    text = "|cff8a1208Warning|r\n\n" .. (rank and (rank .. ", but unknown service.") or "Unknown level, unknown service.")
-      .. "\nThis enchanter hasn't shared a list.\n\nDo you wish to continue?"
+    local ad, has = ads[chosen], false
+    for name in pairs(ns.netMembers and ns.netMembers() or {}) do
+      if short(name) == chosen then has = true end
+    end
+    local found = not ad and "This enchanter is no longer listed." or ad.open and "Found through Ear Licker."
+      or "Found in " .. ad.where .. "."
+    text = found .. "\n\n" .. (has and "They haven't shared their list." or "They don't have the add-on.")
   elseif not names then
     sideHead:SetText(chosen:match("^[^%-]+") or chosen)
     text = "Asking for their list..."
@@ -412,9 +407,6 @@ function paint()
     sideHead:SetText((chosen:match("^[^%-]+") or chosen) .. " (" .. #names .. ")")
   end
   sideText:SetText(text)
-  local warn = chosen and not (l and l.n) and ads[chosen] and true or false
-  warnYes:SetShown(warn)
-  warnNo:SetShown(warn)
   for i, b in ipairs(picks) do
     local enchant = names and names[(page - 1) * LINES + i]
     b.enchant = enchant
