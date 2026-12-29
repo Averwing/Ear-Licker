@@ -33,6 +33,20 @@ function ns.enchantAd(line)
   return has(text, SELLER) or false
 end
 
+-- three ranks, by enchanting skill
+function ns.enchantRank(skill)
+  if not skill or skill < 1 then return end
+  if skill >= 275 then return "Master", 3 end
+  if skill >= 150 then return "Expert", 2 end
+  return "Novice", 1
+end
+function ns.enchantClaim(line) -- a skill their post states, like "300 enchanter"
+  local text = " " .. clean(line):lower():gsub("[^%w]+", " ") .. " "
+  local n = tonumber(text:match(" (%d+) enchant%a* ") or text:match(" enchant%a* (%d+) ")
+    or text:match(" (%d+) chant%a* ") or text:match(" skill (%d+) "))
+  return n and n >= 50 and n <= 300 and n or nil
+end
+
 local ads = {} -- who -> { name, text, where, at }
 local lists = {} -- who -> { n, names, parts, at, asked, wanted }
 local chosen, page = nil, 1
@@ -53,6 +67,10 @@ local function save(names)
   end
 end
 
+local function saveSkill(skill)
+  if EarLickerDB and type(skill) == "number" and skill > 0 then EarLickerDB.enchantSkill = skill end
+end
+
 local function readModern()
   local ts = C_TradeSkillUI
   if not (ts and ts.GetAllRecipeIDs and ts.GetRecipeInfo) then return end
@@ -65,6 +83,7 @@ local function readModern()
     local r = ts.GetRecipeInfo(id)
     if r and r.learned and r.name and not seen[r.name] then seen[r.name] = true; names[#names + 1] = r.name end
   end
+  saveSkill(info.skillLevel)
   save(names)
 end
 
@@ -75,6 +94,7 @@ local function readClassic()
     local name, _, kind = GetCraftInfo(i)
     if name and kind ~= "header" then names[#names + 1] = name end
   end
+  if GetCraftDisplaySkillLine then saveSkill((select(2, GetCraftDisplaySkillLine()))) end
   save(names)
 end
 
@@ -86,7 +106,7 @@ local function answer(from, what)
   local key = from .. what
   if answered[key] and GetTime() - answered[key] < 30 then return end
   answered[key] = GetTime()
-  if what == "c?" then send(from, "C|" .. #mine) return end
+  if what == "c?" then send(from, "C|" .. #mine .. "|" .. (EarLickerDB.enchantSkill or 0)) return end
   local parts, part = {}, ""
   for _, name in ipairs(mine) do
     name = name:gsub("[;|]", " "):sub(1, 60)
@@ -102,8 +122,10 @@ local function heard(from, text)
   local key = short(from)
   local l = lists[key]
   if not l then return end -- I never asked them
-  local n = tonumber(text:match("^C|(%d+)$"))
+  local n, skill = text:match("^C|(%d+)|?(%d*)$")
+  n, skill = tonumber(n), tonumber(skill)
   if n then
+    l.skill = skill and skill >= 1 and skill <= 450 and skill or nil
     l.n = n > 0 and math.min(n, 250) or nil
     if paint then paint() end
     return
@@ -222,29 +244,40 @@ function paint()
     if GetTime() - ad.at > KEEP then ads[key] = nil else order[#order + 1] = ad end
   end
   table.sort(order, function(a, b) return a.at > b.at end)
+  for i, ad in ipairs(order) do -- do they have the add-on?
+    local key = short(ad.name)
+    local l = lists[key]
+    if i <= 20 and (not l or (not l.n and GetTime() - l.asked > 300)) then
+      l = l or {}
+      l.asked = GetTime()
+      lists[key] = l
+      send(ad.name, "c?")
+    end
+    local l2 = lists[key]
+    ad.skill = l2 and l2.skill or ad.claim
+    ad.rank = select(2, ns.enchantRank(ad.skill)) or 0
+  end
+  table.sort(order, function(a, b) -- Masters first, then Experts, Novices and the unranked
+    if a.rank ~= b.rank then return a.rank > b.rank end
+    return a.at > b.at
+  end)
   for i, row in ipairs(rows) do
     local ad = order[i]
     row.ad = ad
     if ad then
       local key = short(ad.name)
       local l = lists[key]
-      if not l or (not l.n and GetTime() - l.asked > 300) then -- do they have the add-on?
-        l = l or {}
-        l.asked = GetTime()
-        lists[key] = l
-        send(ad.name, "c?")
-      end
       local mins = math.floor((GetTime() - ad.at) / 60)
       row.name:SetText(key:match("^[^%-]+") or key)
-      row.when:SetText(ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago"))
+      row.when:SetText((ns.enchantRank(ad.skill) or "Not ranked") .. ", " .. ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago"))
       row.said:SetText(ad.text)
-      row.see:SetShown(l.n and true or false)
+      row.see:SetShown(l and l.n and true or false)
       row:Show()
     else
       row:Hide()
     end
   end
-  intro:SetText(#order > 0 and "These people offered enchanting in chat in the last 15 minutes."
+  intro:SetText(#order > 0 and "Offered enchanting in the last 15 minutes. Master 275+, Expert 150 to 274, Novice under 150."
     or "No enchanters heard yet. This list fills up as people post in trade and nearby chat.")
   local l = chosen and lists[chosen]
   local names = l and l.names
@@ -307,7 +340,7 @@ ear:SetScript("OnEvent", function(_, event, ...)
       where = (channel or ""):find("Trade", 1, true) and "Trade" or (channel or ""):find("General", 1, true) and "General" or nil
     end
     if where and short(sender) ~= UnitName("player") and ns.enchantAd(text) then
-      ads[short(sender)] = { name = sender, text = clean(text), where = where, at = GetTime() }
+      ads[short(sender)] = { name = sender, text = clean(text), where = where, at = GetTime(), claim = ns.enchantClaim(text) }
     end
   end
 end)
