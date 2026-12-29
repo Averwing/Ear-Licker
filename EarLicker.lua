@@ -1337,6 +1337,10 @@ local function tellPeers(name) -- addon users seen in the last 10 minutes
       n = n + 1
     end
   end
+  -- and everyone in earshot, my group and my guild, ahead of anything else waiting to be sent
+  for _, dist in ipairs({ "YELL", IsInGroup() and (IsInRaid() and "RAID" or "PARTY") or false, IsInGuild() and "GUILD" or false }) do
+    if dist then table.insert(notices, 1, { dist = dist, text = "!" .. who(name) }) end
+  end
 end
 local function ping(name)
   if name and db.users[who(name)] then peers[who(name)] = GetTime() end
@@ -1407,7 +1411,8 @@ C_Timer.NewTicker(1.5, function() -- paced so the game doesn't throttle us
     if note.dist then
       -- a note can wait here through a fight or a dungeon, so look again: am I still in that guild or group?
       local still
-      if note.dist == "GUILD" then still = IsInGuild() else still = note.dist == groupChannel() end
+      if note.dist == "YELL" then still = true
+      elseif note.dist == "GUILD" then still = IsInGuild() else still = note.dist == groupChannel() end
       if still then C_ChatInfo.SendAddonMessage(PREFIX, note.text, note.dist) end
     else
       C_ChatInfo.SendAddonMessage(PREFIX, note.text, "WHISPER", note.to)
@@ -1511,6 +1516,11 @@ share:SetScript("OnEvent", function(_, event, arg1, text, dist, sender)
       end
       return
     end
+    local target = text:match("^!(.+)$") -- someone just whispered this seller: leave them be for a while
+    if target then
+      if #target <= 60 then noteAsked(target, from) end
+      return
+    end
     local ver = text:match("v=([%d%.]+);")
     if ver then newVersion(ver) end
     if dist and dist ~= "WHISPER" then -- shared with the whole guild or group: only the version matters
@@ -1523,8 +1533,6 @@ share:SetScript("OnEvent", function(_, event, arg1, text, dist, sender)
       if token == "off" or token == "out" then db.off[from] = token
       elseif token == "taxi" or token == "group" then busy[from] = { state = token, at = GetTime() } end
     end
-    local target = text:match("^!(.+)$")
-    if target then noteAsked(target, from) end
     local cut = text:find(";C;", 1, true) -- helper ratings first, then customer ratings
     local helperPart = cut and text:sub(1, cut) or text
     local custPart = cut and text:sub(cut + 3) or ""
@@ -1688,7 +1696,7 @@ local function offerText()
   return table.concat(tip, " ")
 end
 
-local function message(lane, tier, name)
+local function message(lane, tier, name, trade)
   local s = services[lane.service]
   local ask
   if lane.service <= 2 then
@@ -1697,6 +1705,7 @@ local function message(lane, tier, name)
   else
     ask = s.ask:format(lane.dest)
   end
+  if trade then ask = "saw your message in trade. " .. ask:gsub("^%l", string.upper) end
   local text = "Hey, " .. ask .. " I'm in " .. GetRealZoneText()
   if lane.offer ~= "" then text = text .. " and can pay " .. lane.offer end
   text = text .. "."
@@ -2039,7 +2048,7 @@ do
     if w.service <= 2 and not tier then return end
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     ns.sending(name)
-    send(message(w, tier, name), "WHISPER", nil, name)
+    send(message(w, tier, name, ad.where == "Trade"), "WHISPER", nil, name)
     noteAsked(name, "me")
     db.helpers[who(name)] = time()
     db.served[who(name)] = { at = time(), kind = kinds[w.service], met = false, tip = w.offer ~= "" and w.offer or nil }
