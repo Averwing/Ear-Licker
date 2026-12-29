@@ -2740,6 +2740,19 @@ do
   t:SetText("Ear Licker Services")
   ns.button(stats, "X", 40, 40, 854, -38, function() win:Hide() end, "btn", 17)
 end
+do -- Waypoint keeps an eye on this page too
+  local badge = ns.map(stats:CreateTexture(nil, "ARTWORK"), "Mascots")
+  badge:SetTexCoord(0.75, 1, 0.75, 1)
+  badge:SetSize(68, 68)
+  badge:SetPoint("TOPLEFT", 36, -14)
+  local face = ns.map(stats:CreateTexture(nil, "OVERLAY"), "Mascots")
+  face:SetTexCoord(0, 0.125, 0, 0.125)
+  face:SetSize(63, 63)
+  face:SetPoint("CENTER", badge, 0, 2)
+  local t = ns.text(stats, 16, ns.GOLD, true)
+  t:SetPoint("LEFT", badge, "RIGHT", 8, -6)
+  t:SetText("Waypoint")
+end
 local cards = {}
 for i, info in ipairs({ { "sq_port", "Rides taken" }, { "sq_water", "Water" }, { "sq_food", "Food" }, { "sq_star", "Rated me" } }) do
   local c = CreateFrame("Frame", nil, stats)
@@ -2859,7 +2872,7 @@ local serviceButton = ns.check(settings, "Taking requests", "Off means nobody ca
   self:Tick(not db.outOfService)
   tellState()
 end)
-local trackButton = ns.check(settings, "Helper tracker", "A compass to the mage you asked, once they join your group.", 18, -96, function(self)
+local trackButton = ns.check(settings, "Helper tracker", "Points to your mage once they join your group.", 18, -96, function(self)
   db.noTracker = not db.noTracker or nil
   self:Tick(not db.noTracker)
 end)
@@ -2868,6 +2881,7 @@ ns.tradeButton = ns.check(settings, "Open trade for me", "When you reach the mag
   self:Tick(not db.noTrade)
 end)
 ns.tradeButton:SetWidth(370)
+serviceButton:SetWidth(410); trackButton:SetWidth(410) -- stop short of the right-hand column
 local dungeonButton = ns.check(settings, "Dungeon pop-ups", "Food, water, portals and summons from your group.", 450, -100, function(self)
   db.noDungeon = not db.noDungeon or nil
   self:Tick(not db.noDungeon)
