@@ -1343,6 +1343,8 @@ local function tellPeers(name, short) -- addon users seen in the last 10 minutes
     if dist then table.insert(notices, 1, { dist = dist, text = word }) end
   end
 end
+function ns.askedLately(name) return timesAsked(name) >= LIMIT end -- for Buyers.lua
+function ns.answered(name) noteAsked(name, "me"); tellPeers(name) end
 local function ping(name)
   if name and db.users[who(name)] then peers[who(name)] = GetTime() end
   if not name or GetTime() - (sentTo[name] or -600) < 600 then return end
@@ -1671,6 +1673,7 @@ local function showCard(name, level, what, send, skip)
   check()
 end
 popup:SetScript("OnHide", function() popup.about = nil end)
+function ns.cardUp() return popup:IsShown() end
 
 -- Whispering: one person at a time, a new one every 2 minutes.
 -- Mages and warlocks each have their own lane, so a summon can be asked for while waiting on water

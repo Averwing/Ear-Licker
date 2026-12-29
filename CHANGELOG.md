@@ -6,6 +6,7 @@
 
 - Find mages and warlocks who use Ear Licker on any layer. They show in "Selling near you" when they're in your zone and taking requests.
 - Mages and warlocks with Taking requests on share their level and zone with Ear Licker users who are looking.
+- Buyer alerts for mages and warlocks: when you're taking requests and someone asks in say, yell, general or trade, Waypoint shows their message with a whisper ready to send. Nothing is sent until you press Send whisper. Turn alerts off with /earlicker buyers.
 - Close WoW completely and open it again after updating.
 
 ## v1.4.1
