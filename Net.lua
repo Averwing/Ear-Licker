@@ -65,6 +65,8 @@ local function listMembers()
   end)
 end
 
+function ns.netMembers() listMembers() return members end -- everyone with the add-on, for Enchant.lua
+
 local function askAround()
   if locked() or #queue > 0 then return end
   listMembers()

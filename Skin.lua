@@ -9,6 +9,7 @@ local R = {
   bar = { 74, 825, 80, 28, 40, 14 },
   box = { 742, 353, 160, 120, 80, 60 },
   btn = { 322, 505, 200, 96, 100, 48 },
+  btn_p = { 816, 862, 200, 96, 100, 48 },
   check_off = { 594, 729, 60, 60, 30, 30 },
   check_on = { 530, 729, 60, 60, 30, 30 },
   coin_g = { 922, 729, 40, 40, 20, 20 },
@@ -33,6 +34,8 @@ local R = {
   panel = { 462, 2, 275, 200, 220, 160 },
   rib_off = { 162, 505, 156, 120, 78, 60 },
   rib_on = { 2, 505, 156, 120, 78, 60 },
+  rib_p_off = { 2, 862, 156, 120, 78, 60 },
+  rib_p_on = { 164, 862, 156, 120, 78, 60 },
   sheet = { 2, 2, 200, 200, 200, 200 },
   sq_food = { 398, 629, 92, 92, 46, 46 },
   sq_port = { 206, 629, 92, 92, 46, 46 },
@@ -42,6 +45,8 @@ local R = {
   star_on = { 2, 825, 32, 32, 16, 16 },
   tab_off = { 2, 729, 240, 92, 120, 46 },
   tab_on = { 590, 629, 240, 92, 120, 46 },
+  tab_p_off = { 326, 862, 240, 92, 120, 46 },
+  tab_p_on = { 572, 862, 240, 92, 120, 46 },
 }
 local function smooth(t)
   if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false); t:SetTexelSnappingBias(0) end
@@ -128,7 +133,7 @@ end
 
 -- kind: "btn" (red and gold) or "lite" (parchment); on = the look while chosen
 function ns.dress(b, kind, size, on)
-  local color = kind == "btn" and ns.GOLD or ns.INK
+  local color = (kind == "btn" or kind == "btn_p") and ns.GOLD or ns.INK
   b.off, b.on = kind, on or "lite_on"
   ns.nine(b, kind, 8)
   b:SetNormalFontObject(ns.font(size, color))

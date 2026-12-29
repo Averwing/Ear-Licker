@@ -69,9 +69,6 @@ local function editBox(w, x, y)
 end
 
 do
-  local t = ns.text(book, 31, ns.RED, true)
-  t:SetPoint("CENTER", book, "TOPLEFT", 260, -70)
-  t:SetText("Ear Licker Services")
   ns.button(book, "X", 40, 40, 884, -4, function() win:Hide() end, "btn", 17)
 end
 
@@ -969,19 +966,24 @@ local ratePopText = ratePop:CreateFontString(nil, "OVERLAY", "GameFontHighlight"
 ratePopText:SetPoint("TOP", 0, -17)
 for n = 1, 5 do
   button(ratePop, n .. " " .. ns.icon("star_on", 13), 42, 34 + (n - 1) * 52, -50, function()
-    if ratePop.mode == "customer" then saveCustomer(ratePop.target, ratePop.raw, n)
+    if ratePop.mode == "enchant" then ns.rateEnchanter(ratePop.target, n)
+    elseif ratePop.mode == "enchcust" then ns.rateEnchantCustomer(ratePop.target, n)
+    elseif ratePop.mode == "customer" then saveCustomer(ratePop.target, ratePop.raw, n)
     else setRate(ratePop.target) saveRating(n) end
     ratePop:Hide()
   end)
 end
 button(ratePop, "Skip", 60, 130, -80, function()
-  local job = ratePop.byHand and (ratePop.mode == "customer" and db.requested or db.served)[ratePop.target]
+  local job = ratePop.byHand and ratePop.jobs(ratePop.mode)[ratePop.target]
   if job then job.rated = true end -- skipped from the list: take them off it
   ratePop:Hide()
 end)
+function ratePop.jobs(mode) -- who I'm rating: a customer, an enchanter, or a mage or warlock
+  return mode == "customer" and db.requested or mode == "enchant" and db.enchServed or mode == "enchcust" and db.enchBuyers or db.served
+end
 -- once per service, the moment the rating window comes up, so it says nothing about the stars
 function ratePop.thank(name, mode, raw, tries)
-  local job = (mode == "customer" and db.requested or db.served)[name]
+  local job = ratePop.jobs(mode)[name]
   if not job or job.thanked or time() - job.at > 7200 then return end -- too late to thank someone for yesterday
   if InCombatLockdown() or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()) then
     if (tries or 0) < 24 then C_Timer.After(5, function() ratePop.thank(name, mode, raw, (tries or 0) + 1) end) end -- after the fight
@@ -991,15 +993,17 @@ function ratePop.thank(name, mode, raw, tries)
   if ns.silent[ns.tabKey(raw or name)] then ns.sending(raw or name) end -- this one isn't me writing by hand
   local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
   -- must not name the service: the other side's addon would take it for a new request
-  send(mode == "customer" and "Thank you, and safe travels! :)" or "Thank you so much for your help! :)", "WHISPER", nil, raw or name)
+  send((mode == "customer" or mode == "enchcust") and "Thank you, and safe travels! :)" or "Thank you so much for your help! :)", "WHISPER", nil, raw or name)
   if ns.chat then ns.chat("thanks") end
 end
 
 local function showRatePop(name, mode, raw, byHand)
   if mode == "customer" and db.requested[name] and db.requested[name].grouped then return end -- from my own dungeon group
   ratePop.mode, ratePop.target, ratePop.raw, ratePop.byHand = mode, name, raw, byHand
-  if mode == "customer" then
+  if mode == "customer" or mode == "enchcust" then
     ratePopText:SetText("Job done! How was " .. who(name) .. " as a customer?\nShared anonymously with Ear Licker users.")
+  elseif mode == "enchant" then
+    ratePopText:SetText("Thanks for using Ear Licker!\nHow was " .. who(name) .. "'s enchanting?")
   else
     ratePopText:SetText("Thanks for using Ear Licker!\nHow was " .. who(name) .. "'s service?")
   end
@@ -1112,7 +1116,7 @@ end)
 do -- own block, to stay under Lua's limit of 200 locals per file
 -- The game only reports "both accepted" when I accept last, so its "Trade complete." message is what counts.
 -- That message can come just before or just after the window closes.
-local tradeWith, tradeOK, closedAt
+local tradeWith, tradeOK, closedAt, enchanted, enchantedThem
 local trade = CreateFrame("Frame")
 trade:RegisterEvent("TRADE_SHOW")
 trade:RegisterEvent("TRADE_ACCEPT_UPDATE")
@@ -1122,9 +1126,14 @@ trade:SetScript("OnEvent", function(_, event, mine, theirs)
   if not db then return end
   if event == "TRADE_SHOW" then
     tradeWith, tradeOK, closedAt = UnitName("NPC"), false, nil
+    enchanted, enchantedThem = nil, nil
     if issecretvalue and issecretvalue(tradeWith) then tradeWith = nil end
     return
   elseif event == "TRADE_ACCEPT_UPDATE" then
+    local seventh = GetTradePlayerItemInfo and GetTradePlayerItemInfo(7) -- my item in the slot that isn't traded
+    enchanted = not GetTradePlayerItemInfo or (seventh ~= nil and seventh ~= "")
+    local their = GetTradeTargetItemInfo and GetTradeTargetItemInfo(7) -- theirs: I'm the one enchanting
+    enchantedThem = their ~= nil and their ~= ""
     if tradeOK ~= "complete" then tradeOK = mine == 1 and theirs == 1 end
     return
   elseif event == "UI_INFO_MESSAGE" then -- mine = message number, theirs = its text
@@ -1150,6 +1159,14 @@ trade:SetScript("OnEvent", function(_, event, mine, theirs)
   end
   if closedAt and GetTime() - closedAt > 5 then tradeWith, tradeOK = nil, false end -- too late to be this trade
   if closedAt and tradeOK and tradeWith then
+    if enchantedThem and ns.enchantedCustomer(tradeWith) then -- I did the enchanting
+      tradeWith, tradeOK = nil, false
+      return
+    end
+    if enchanted and ns.enchantDone(tradeWith) then -- an enchant, not water or food
+      tradeWith, tradeOK = nil, false
+      return
+    end
     do
       for name, at in pairs(db.helpers) do
         local job = db.served[name]
@@ -1229,7 +1246,8 @@ button(commentBox, "No comment", 100, 144, -98, function() commentBox:Hide() end
 
 function openComment(role, name, stars)
   commentBox.role, commentBox.name, commentBox.stars = role, who(name), stars
-  commentTitle:SetText(("Want to leave a comment about %s? The next mage, warlock or player who meets them will see it. It is optional."):format(who(name)))
+  commentTitle:SetText(("Want to leave a comment about %s? The next %s who meets them will see it. It is optional."):format(who(name),
+    (role == "e" or role == "k") and "player" or "mage, warlock or player"))
   commentEdit:SetText("")
   commentBox:Show()
   commentEdit:SetFocus()
@@ -1255,17 +1273,19 @@ end
 
 -- my own comments, as messages for someone I meet (never comments about that person)
 local function myNoteTexts(to)
-  local list = {}
-  for role, targets in pairs(db.notes) do
-    for target, raters in pairs(targets) do
-      if raters.me and target ~= who(to) then list[#list + 1] = { role, target, raters.me } end
-    end
-  end
-  table.sort(list, function(a, b) return a[3].at > b[3].at end)
   local out = {}
-  for i = 1, math.min(3, #list) do
-    local r, target, c = list[i][1], list[i][2], list[i][3]
-    out[i] = ("N|%s|%s|%d|%s"):format(r, target, c.stars, c.text)
+  for _, group in ipairs({ { "h", "c" }, { "e", "k" } }) do -- enchanting keeps its own three
+    local list = {}
+    for _, role in ipairs(group) do
+      for target, raters in pairs(db.notes[role]) do
+        if raters.me and target ~= who(to) then list[#list + 1] = { role, target, raters.me } end
+      end
+    end
+    table.sort(list, function(a, b) return a[3].at > b[3].at end)
+    for i = 1, math.min(3, #list) do
+      local r, target, c = list[i][1], list[i][2], list[i][3]
+      out[#out + 1] = ("N|%s|%s|%d|%s"):format(r, target, c.stars, c.text)
+    end
   end
   return out
 end
@@ -1425,6 +1445,7 @@ C_Timer.NewTicker(1.5, function() -- paced so the game doesn't throttle us
   local name = table.remove(waiting, 1)
   if name then
     C_ChatInfo.SendAddonMessage(PREFIX, ratingPayload(name), "WHISPER", name)
+    for _, ench in ipairs(ns.enchantPayloads(name)) do notices[#notices + 1] = { to = name, text = ench } end
     for _, t in ipairs(myNoteTexts(name)) do notices[#notices + 1] = { to = name, text = t } end
     local amounts, prices, finds = ns.amounts(), ns.prices(), ns.finds()
     if finds then notices[#notices + 1] = { to = name, text = finds } end
@@ -1490,6 +1511,7 @@ share:SetScript("OnEvent", function(_, event, arg1, text, dist, sender)
       if GetTime() - (askerAt[from] or -60) > 20 then
         askerAt[from] = GetTime()
         notices[#notices + 1] = { to = sender, text = ratingPayload(sender) }
+        for _, ench in ipairs(ns.enchantPayloads(sender)) do notices[#notices + 1] = { to = sender, text = ench } end
         for _, t in ipairs(myNoteTexts(sender)) do notices[#notices + 1] = { to = sender, text = t } end
       end
       return
@@ -1510,10 +1532,14 @@ share:SetScript("OnEvent", function(_, event, arg1, text, dist, sender)
       ns.heardPrices(text)
       return
     end
+    if text:sub(1, 2) == "E|" or text:sub(1, 2) == "F|" then -- enchanter ratings, kept apart from mages and warlocks
+      ns.heardEnchant(from, text)
+      return
+    end
     local nr, nname, nstars, ntext = text:match("^N|(%a)|([^|]+)|([1-5])|(.*)$")
     if nr then -- a comment someone left with a low rating
       local tname = who(nname)
-      if (nr == "h" or nr == "c") and tname ~= from and tname ~= me then
+      if (nr == "h" or nr == "c" or nr == "e" or nr == "k") and tname ~= from and tname ~= me then
         db.notes[nr][tname] = db.notes[nr][tname] or {}
         db.notes[nr][tname][from] = { stars = tonumber(nstars), text = ntext:sub(1, 80), at = time() }
       end
@@ -1937,7 +1963,7 @@ do
       or low:match(" mage lvl (%d%d) ") or low:match(" mage level (%d%d) ") or low:match(" lvl(%d%d) mage "))
     return n and n >= 1 and n <= 60 and n or nil
   end
-  local quick -- set further down: Waypoint's pop-up
+  local quick -- set further down: brings the list out
   local function heard(event, text, sender, guid, channel)
     local found = ns.offers(text)
     if not found or not guid or not GetPlayerInfoByGUID then return end
@@ -2064,14 +2090,10 @@ do
   side:EnableMouse(true)
   panel(side)
   side:Hide()
-  local badge = ns.map(side:CreateTexture(nil, "ARTWORK"), "Mascots")
-  badge:SetTexCoord(0.75, 1, 0.75, 1)
-  badge:SetSize(58, 58)
-  badge:SetPoint("TOPLEFT", 12, -10)
   local face = ns.map(side:CreateTexture(nil, "OVERLAY"), "Mascots")
   face:SetTexCoord(0, 0.125, 0, 0.125) -- Waypoint
-  face:SetSize(54, 54)
-  face:SetPoint("CENTER", badge, 0, 2)
+  face:SetSize(62, 62)
+  face:SetPoint("TOPLEFT", 10, -6)
   local head = ns.text(side, 18, ns.GOLD, true)
   head:SetPoint("TOPLEFT", 76, -18)
   head:SetText("Selling near you")
@@ -2225,39 +2247,6 @@ do
     side:Show()
   end
   ns.showNearby = showList
-  -- Waypoint's pop-up for when the book is closed: the same fox as on the book
-  local pop = CreateFrame("Frame", "EarLickerNearbyBox", UIParent)
-  pop:SetSize(430, 160)
-  pop:SetPoint("TOP", 0, -150)
-  panel(pop)
-  pop:SetFrameStrata("FULLSCREEN_DIALOG")
-  pop:SetMovable(true)
-  pop:EnableMouse(true)
-  pop:SetClampedToScreen(true)
-  pop:RegisterForDrag("LeftButton")
-  pop:SetScript("OnDragStart", pop.StartMoving)
-  pop:SetScript("OnDragStop", pop.StopMovingOrSizing)
-  pop:Hide()
-  local popBadge = ns.map(pop:CreateTexture(nil, "ARTWORK"), "Mascots")
-  popBadge:SetTexCoord(0.75, 1, 0.75, 1)
-  popBadge:SetSize(100, 100)
-  popBadge:SetPoint("TOPLEFT", 14, -18)
-  local pet = ns.map(pop:CreateTexture(nil, "OVERLAY"), "Mascots")
-  pet:SetTexCoord(0, 0.125, 0, 0.125) -- Waypoint
-  pet:SetSize(92, 92)
-  pet:SetPoint("CENTER", popBadge, 0, 4)
-  local tag = ns.text(pop, 15, ns.GOLD, true)
-  tag:SetPoint("TOP", popBadge, "BOTTOM", 0, -4)
-  tag:SetText("Waypoint")
-  local say = ns.text(pop, 16, ns.CREAM)
-  say:SetPoint("TOPLEFT", 128, -24)
-  say:SetWidth(284)
-  say:SetSpacing(3)
-  say:SetText("Hey, I found someone locally a little bit quicker. Would you like to see the list?")
-  ns.button(pop, "Show list", 120, 26, 128, -110, function() pop:Hide(); showList() end, "btn", 14)
-  ns.button(pop, "Not now", 100, 26, 258, -110, function() pop:Hide() end, "btn", 14)
-  win:HookScript("OnShow", function() pop:Hide() end) -- the panel on the book takes over
-
   -- the list follows what's picked, folds away when nobody is left, and is never up together with the whisper card
   local function update(fresh)
     if popup:IsShown() then side:Hide() return end
@@ -2266,7 +2255,7 @@ do
     if fill() > 0 then side:Show() elseif not side.manual then side:Hide() end
   end
   function ns.picked() update(true) end
-  popup:HookScript("OnShow", function() side:Hide(); pop:Hide() end)
+  popup:HookScript("OnShow", function() side:Hide() end)
   popup:HookScript("OnHide", function() C_Timer.After(0, function() update() end) end)
   win:HookScript("OnShow", function() C_Timer.After(0, function() update() end) end)
   C_Timer.NewTicker(2, function() if book:IsVisible() then update() end end)
@@ -2286,9 +2275,6 @@ do
       side:Show()
       return
     end
-    if pop:IsShown() or InCombatLockdown() then return end
-    pop:Show()
-    if SOUNDKIT and SOUNDKIT.TELL_MESSAGE then PlaySound(SOUNDKIT.TELL_MESSAGE) end
   end
   ns.quickCheck = function() C_Timer.After(0.5, quick) end -- after Whisper: someone may have offered before I clicked
 end
@@ -2691,12 +2677,30 @@ do
     comment = { "Comment saved and sent. Thank you!", "Noted! Others will see your comment." },
     thanks = { "Thank-you sent. Good manners!", "I passed along your thanks." },
     declined = { "They passed. Let's try the next one.", "No luck there. On to the next!" },
+    stats = { "Your stars help everyone!", "Look at all those trips!", "Good reviews make good neighbours." },
     yell = { "Help is on the way, I hope!", "I shouted for clickers. Fingers crossed!" },
+  }
+  local magic = { -- his own lines on the enchanting page
+    sparkle = { "Looking for some sparkle, %s?", "Ooh, magic! Who'll enchant you, %s?", "%s, let's make your gear glow!",
+      "I smell arcane dust. Enchant time!" },
+    list = { "So many enchants! Pick one.", "Ooh, that's a fine spellbook.", "Which glow suits you?" },
+    open = { "Your enchanting table is open!", "Sparkles at the ready!" },
+    sent = { "Sent! May your weapon glow soon.", "Your wish is on its way. Sparkle!" },
+    rated = { "Stars for the enchanter. Magical!", "Your review is sealed with a spell." },
+    comment = { "Written in glowing ink. Thank you!", "Noted in the spellbook!" },
+    thanks = { "Thanks sent with a little sparkle.", "Good manners are their own magic." },
   }
   local last = {}
   -- say one of the lines for this moment, not the same one twice in a row
   function ns.chat(what, name)
-    if not fox:IsVisible() then -- rated or thanked from a pop-up, with the book shut: he says it in chat
+    for _, other in ipairs({ ns.enchantFox, ns.statsFox }) do -- he's on another page: say it there
+      if other and other:IsVisible() then
+        local set = other == ns.enchantFox and magic[what] or lines[what]
+        if set then other:SetText(set[math.random(#set)]:format(name or UnitName("player"))) end
+        return
+      end
+    end
+    if not fox:IsVisible() or not lines[what] then -- rated or thanked from a pop-up, with the book shut: he says it in chat
       if what == "rated" or what == "thanks" then print("|cffffcc66Waypoint:|r " .. lines[what][math.random(#lines[what])]) end
       return
     end
@@ -2752,23 +2756,17 @@ stats:SetScript("OnDragStop", function() win:StopMovingOrSizing() end)
 stats:Hide()
 ns.put(stats, "Frame", "BACKGROUND"):SetPoint("TOPLEFT")
 do
-  local t = ns.text(stats, 28, ns.GOLD, true)
-  t:SetPoint("CENTER", stats, "TOPLEFT", 470, -32)
-  t:SetText("Ear Licker Services")
   ns.button(stats, "X", 40, 40, 854, -38, function() win:Hide() end, "btn", 17)
 end
 do -- Waypoint keeps an eye on this page too
-  local badge = ns.map(stats:CreateTexture(nil, "ARTWORK"), "Mascots")
-  badge:SetTexCoord(0.75, 1, 0.75, 1)
-  badge:SetSize(68, 68)
-  badge:SetPoint("TOPLEFT", 36, -14)
   local face = ns.map(stats:CreateTexture(nil, "OVERLAY"), "Mascots")
   face:SetTexCoord(0, 0.125, 0, 0.125)
-  face:SetSize(63, 63)
-  face:SetPoint("CENTER", badge, 0, 2)
-  local t = ns.text(stats, 16, ns.GOLD, true)
-  t:SetPoint("LEFT", badge, "RIGHT", 8, -6)
-  t:SetText("Waypoint")
+  face:SetSize(72, 72)
+  face:SetPoint("TOPLEFT", 36, -12)
+  local words = ns.text(stats, 12, ns.GOLD)
+  words:SetPoint("LEFT", face, "RIGHT", 4, -2)
+  words:SetWidth(138)
+  ns.statsFox = words
 end
 local cards = {}
 for i, info in ipairs({ { "sq_port", "Rides taken" }, { "sq_water", "Water" }, { "sq_food", "Food" }, { "sq_star", "Rated me" } }) do
@@ -3050,8 +3048,8 @@ function fillStats()
   end
   sheets.customers(buyers)
   local mine = {}
-  for _, targets in pairs(db.notes) do
-    for target, raters in pairs(targets) do
+  for _, role in ipairs({ "h", "c" }) do
+    for target, raters in pairs(db.notes[role]) do
       if raters.me then mine[#mine + 1] = { cut(target .. ': "' .. raters.me.text .. '"', 34), "", raters.me.at or 0 } end
     end
   end
@@ -3059,14 +3057,19 @@ function fillStats()
   while #mine > 4 do table.remove(mine) end
   if #mine == 0 then mine[1] = { "None yet." } end
   sheets.comments(mine)
+  ns.enchantStats(helper) -- swaps the page over if the Enchanters side is showing
 end
 
 sheets.fill = fillStats
+ns.rateUI = { db = function() return db end, stats = stats, cards = cards, sheets = sheets, list = sheetList, ratePop = ratePop,
+  show = showRatePop, comment = openComment, clearNote = clearNote, notes = commentsFor, tell = tellState,
+  clearButton = clearButton, helpButton = helpButton }
 ratePop:SetScript("OnHide", function() if stats:IsShown() then fillStats() end end)
 
 local function showPage(i)
   book:SetShown(i == 1)
   stats:SetShown(i == 2)
+  if ns.enchantPage then ns.enchantPage(i) end
   if i == 2 then fillStats() end
 end
 do -- bookmarks on the book, tabs on the right side of the board
@@ -3074,8 +3077,9 @@ do -- bookmarks on the book, tabs on the right side of the board
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(w, h)
     b:SetPoint("TOPLEFT", x, y)
-    if isTab then ns.nine(b, on and "tab_on" or "tab_off", 10):Set(on and "tab_on" or "tab_off", true) else
-      local t = ns.art(b:CreateTexture(nil, "BACKGROUND"), on and "rib_on" or "rib_off")
+    local hue, state = page == 3 and "_p" or "", on and "_on" or "_off" -- enchanting is purple
+    if isTab then ns.nine(b, "tab" .. hue .. state, 10):Set("tab" .. hue .. state, true) else
+      local t = ns.art(b:CreateTexture(nil, "BACKGROUND"), "rib" .. hue .. state)
       t:SetAllPoints()
     end
     local f = ns.text(b, isTab and 16 or 15, on and ns.GOLD or ns.CREAM)
@@ -3084,10 +3088,11 @@ do -- bookmarks on the book, tabs on the right side of the board
     f:SetText(text)
     b:SetScript("OnClick", function() showPage(page) end)
   end
+  ns.mark, ns.win, ns.book, ns.stats = mark, win, book, stats -- for Enchant.lua
   mark(book, "Map", true, 84, 50, 996, -124, 1)
-  mark(book, "Ratings/\nSettings", false, 84, 60, 996, -184, 2)
+  mark(book, "Ratings/\nSettings", false, 84, 60, 996, -260, 2)
   mark(stats, "Map", false, 104, 50, 932, -126, 1, true)
-  mark(stats, "Ratings/\nSettings", true, 104, 60, 932, -186, 2, true)
+  mark(stats, "Ratings/\nSettings", true, 104, 60, 932, -262, 2, true)
   local getMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
   local version = "v" .. (getMeta and getMeta("EarLicker", "Version") or "?")
   local v = ns.text(book, 13, ns.BROWN); v:SetPoint("TOPLEFT", 62, -630); v:SetText(version)
@@ -3155,6 +3160,10 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     db.heardCust, db.notes = db.heardCust or {}, db.notes or {}
     db.amounts, db.prices, db.sources = db.amounts or {}, db.prices or {}, db.sources or {}
     db.taken = db.taken or { h = {}, c = {} } -- ratings I took back, so others drop them when we meet
+    db.taken.e, db.taken.k = db.taken.e or {}, db.taken.k or {}
+    db.enchCust, db.heardEnchCust, db.enchBuyers = db.enchCust or {}, db.heardEnchCust or {}, db.enchBuyers or {}
+    db.enchRatings, db.heardEnch = db.enchRatings or {}, db.heardEnch or {} -- enchanters: all kept apart
+    db.enchServed, db.enchHistory = db.enchServed or {}, db.enchHistory or {}
     for _, list in pairs(db.taken) do
       for name, at in pairs(list) do if time() - at > 60 * 86400 then list[name] = nil end end
     end
@@ -3169,6 +3178,7 @@ win:SetScript("OnEvent", function(_, event, name, sender)
       db.metFixed = true
     end
     db.notes.h, db.notes.c = db.notes.h or {}, db.notes.c or {}
+    db.notes.e, db.notes.k = db.notes.e or {}, db.notes.k or {}
     db.fromHelpers, db.lowRatings, db.replies = nil, nil, nil -- removed in 1.0.9
     if db.optOut then db.outOfService, db.optOut = true, nil end -- the two switches became one in 1.1.2
     if db.rate and db.served[db.rate] and db.served[db.rate].counted == nil then db.served[db.rate].counted = db.counted end
