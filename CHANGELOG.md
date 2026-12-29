@@ -4,7 +4,7 @@
 
 **Release name:** Ear Licker Services v1.4.3
 
-- New Enchanting tab (Beta): lists enchanters heard in trade, general, say and yell, with a Whisper button for each.
+- New Enchant Services tab (Beta): lists enchanters heard in trade, general, say and yell, with a Whisper button for each.
 - Enchanters who use Ear Licker have a See enchants button with their full list. Enchanters: open your enchanting window once to share yours.
 - Close WoW completely and open it again after updating.
 
