@@ -2036,6 +2036,14 @@ do
   empty:SetWidth(SIDE_W - 36)
   empty:SetText("Nobody near you is offering what you're looking for right now.")
   local rows, fill = {}, nil
+  -- ask each seller's add-on to answer, so the whisper only names Ear Licker to those without it
+  local pinged, waiting = {}, {}
+  local function ping(name)
+    local short = who(name)
+    if db.users[short] or (pinged[short] and GetTime() - pinged[short] < 60) then return end
+    pinged[short] = GetTime()
+    table.insert(notices, 1, { to = name, text = "?" })
+  end
 
   local function ask(e)
     local ad, lane = e.ad, e.lane
@@ -2049,6 +2057,16 @@ do
     if why then status:SetText(who(name) .. " " .. why .. ".") fill() return end
     local tier = w.service <= 2 and bestTier(w.service, 60) or nil
     if w.service <= 2 and not tier then return end
+    ping(name)
+    local at = pinged[who(name)]
+    if not db.users[who(name)] and at and GetTime() - at < 1.9 then -- give their add-on a moment to answer
+      if not waiting[name] then
+        waiting[name] = true
+        C_Timer.After(2 - (GetTime() - at), function() waiting[name] = nil; ask(e) end)
+      end
+      status:SetText("One moment...")
+      return
+    end
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     ns.sending(name)
     send(message(w, tier, name, ad.where == "Trade"), "WHISPER", nil, name)
@@ -2107,6 +2125,7 @@ do
       local e = list[i]
       row.e = e
       if e then
+        ping(e.ad.name)
         local mins = math.floor((GetTime() - e.ad.at) / 60)
         row.name:SetText(e.short:match("^[^%-]+") or e.short)
         row.where:SetText(e.ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago"))
