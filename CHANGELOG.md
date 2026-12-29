@@ -7,6 +7,7 @@
 - The Ratings/Settings tab is now green, so every tab has its own color.
 - Waypoint has a new enchanting picture on the Enchant Services pages.
 - Lock Picking warns you when a rogue's skill couldn't be gathered.
+- The compass now works for enchanters (purple, diamond mark) and rogues (brass, moon mark) once they join your group.
 - Restart WoW after updating, since there is a new picture.
 
 ## v1.4.4

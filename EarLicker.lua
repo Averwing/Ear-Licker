@@ -2915,7 +2915,7 @@ local serviceButton = ns.check(settings, "Taking requests", "Off means nobody ca
   self:Tick(not db.outOfService)
   tellState()
 end)
-local trackButton = ns.check(settings, "Helper tracker", "Points to your mage once they join your group.", 18, -96, function(self)
+local trackButton = ns.check(settings, "Helper tracker", "Points to whoever you asked, once grouped.", 18, -96, function(self)
   db.noTracker = not db.noTracker or nil
   self:Tick(not db.noTracker)
 end)
