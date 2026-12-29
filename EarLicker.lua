@@ -1868,10 +1868,6 @@ do
   local words = { -- what's offered, by the service number: water, food, portal, summon
     { water = true }, { food = true }, { portal = true, portals = true, port = true, ports = true, porting = true },
     { summon = true, summons = true, summ = true, summs = true, summoning = true } }
-  -- portal ads that name cities: only offer the ad if one of them is where I'm going
-  local CITY = { org = "Orgrimmar", orgrimmar = "Orgrimmar", uc = "Undercity", undercity = "Undercity",
-    tb = "Thunder Bluff", thunder = "Thunder Bluff", sw = "Stormwind", stormwind = "Stormwind",
-    ironforge = "Ironforge", darn = "Darnassus", darnassus = "Darnassus" }
   local SHORT = { Orgrimmar = "org", Undercity = "uc", ["Thunder Bluff"] = "tb", ["Stormwind City"] = "sw", Darnassus = "darn" }
   local function has(text, ...)
     for i = 1, select("#", ...) do
@@ -1894,13 +1890,6 @@ do
     end
     return found
   end
-  local function cities(text) -- the cities a line names, or nil
-    local out
-    for word in text:lower():gmatch("%a+") do
-      if CITY[word] then out = out or {}; out[CITY[word]] = true end
-    end
-    return out
-  end
   -- trade reaches every city, so it only counts as near when I've seen them close by or the line names where I am
   local function tradeNear(short, text)
     if seen[short] and GetTime() - seen[short] < 300 then return true end
@@ -1912,6 +1901,12 @@ do
   end
   local function clean(text) -- no colours, links or icons in the list
     return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|", "/"))
+  end
+  ns.levels = {} -- levels I've seen, from someone close by or a search
+  -- any portal offer counts for every city, as long as the mage is high enough (unknown levels are given the benefit)
+  function ns.canPort(name, dest)
+    local zone, level = cityZones[dest or ""], ns.levels[who(name)]
+    return not level or level >= ((zone == "Thunder Bluff" or zone == "Darnassus") and 50 or 40)
   end
   local quick -- set further down: Waypoint's pop-up
   local function heard(event, text, sender, guid, channel)
@@ -1930,7 +1925,7 @@ do
     -- say, yell and general chat only carry from nearby; trade only when tradeNear says so
     local near = (where == "Trade" and tradeNear(short, text) or (where and where ~= "Trade")) and GetRealZoneText() or nil
     ads[short] = { at = GetTime(), name = sender, class = class, offers = found, near = near, where = where or "Chat",
-      text = clean(text), cities = cities(text) }
+      text = clean(text) }
     if near and quick then quick() end
   end
   local ear = CreateFrame("Frame")
@@ -1943,6 +1938,8 @@ do
       if not full or (issecretvalue and issecretvalue(full)) then return end
       local short = who(full)
       seen[short] = GetTime()
+      local level = UnitLevel(unit)
+      if level and not (issecretvalue and issecretvalue(level)) and level > 0 then ns.levels[short] = level end
       local ad = ads[short]
       if ad and not ad.near and ad.where == "Trade" and GetTime() - ad.at < 600 then
         ad.near = GetRealZoneText()
@@ -1960,13 +1957,13 @@ do
     return ad and GetTime() - ad.at < 600 and ad.offers[service] and ad or nil
   end
   -- put them first: anyone the search found, then those heard close by that it missed
-  function ns.addAds(queue, service, zone)
+  function ns.addAds(queue, service, zone, dest)
     local inList = {}
     for _, p in ipairs(queue) do inList[who(p.name)] = true; p.ad = ns.adFor(p.name, service) and score(p.name) >= 2.5 or nil end
     if service == 4 then return end -- a summoner can be anywhere, so only the search can place them
     for short, ad in pairs(ads) do
       if not inList[short] and ns.adFor(short, service) and ad.near == zone and score(short) >= 2.5
-        and short ~= db.last and not tried[ad.name] and not tried[short] then
+        and short ~= db.last and not tried[ad.name] and not tried[short] and (service ~= 3 or ns.canPort(short, dest)) then
         local tier = service <= 2 and bestTier(service, 60) or nil
         if service > 2 or tier then queue[#queue + 1] = { name = ad.name, level = 0, tier = tier, ad = true } end
       end
@@ -1993,7 +1990,7 @@ do
         if GetTime() - ad.at > 600 then ads[short] = nil
         elseif ad.near == zone and ad.offers[w.service] and score(short) >= 2.5 and timesAsked(ad.name) < LIMIT
           and not blockedReason(ad.name) and not l.lane.asked[ad.name]
-          and not (w.service == 3 and ad.cities and w.dest and not ad.cities[w.dest] and not ad.cities[cityZones[w.dest] or ""]) then
+          and (w.service ~= 3 or ns.canPort(short, w.dest)) then
           list[#list + 1] = { ad = ad, short = short, lane = l.lane, want = w }
         end
       end
@@ -2292,16 +2289,17 @@ local function showResults()
   lane.queue = queue
   for i = 1, C_FriendList.GetNumWhoResults() do
     local info = C_FriendList.GetWhoInfo(i)
+    if info and info.fullName and info.level and info.level > 0 then ns.levels[who(info.fullName)] = info.level end
     if info and info.filename == wanted and info.area == searchZone and Ambiguate(info.fullName, "short") ~= me
       and info.fullName ~= db.last and not tried[info.fullName] then
       local tier = service <= 2 and bestTier(service, info.level)
       local minLevel = (service == 4 and 21) or (service == 3 and 40) or 1
-      if info.level >= minLevel and (service > 2 or tier) then
+      if info.level >= minLevel and (service > 2 or tier) and (service ~= 3 or ns.canPort(info.fullName, lane.dest)) then
         queue[#queue + 1] = { name = info.fullName, level = info.level, tier = tier }
       end
     end
   end
-  ns.addAds(queue, service, searchZone)
+  ns.addAds(queue, service, searchZone, lane.dest)
   table.sort(queue, function(a, b) -- people offering in chat first, then my water/food rank, then best rated, then people who have the addon too
     if (a.ad and 1 or 0) ~= (b.ad and 1 or 0) then return a.ad and true or false end
     if service <= 2 and a.tier ~= b.tier then return a.tier > b.tier end
