@@ -297,6 +297,10 @@ function paint()
     text = (chosen:match("^[^%-]+") or chosen) .. "\n" .. ns.pickRating(chosen) .. (comments ~= "" and "\n" .. comments or "")
       .. (ad.open and "" or "\n\nThey said in " .. ad.where .. ":\n\"" .. ad.text .. "\"") .. "\n\n" .. text
   end
+  if ad and not skillOf(ad) then -- say so, rather than leave them guessing
+    local who = chosen:match("^[^%-]+") or chosen
+    text = "Heads up: " .. who .. "'s skill couldn't be gathered. It is only known if they use this add-on or say it in their post, so ask them first.\n\n" .. text
+  end
   detail:SetText(text)
 end
 

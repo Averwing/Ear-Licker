@@ -5,6 +5,9 @@
 - The pages warn you when an enchant list or a rogue's skill can't be gathered.
 - The Whisper button asks for the enchant you picked.
 - The Ratings/Settings tab is now green, so every tab has its own color.
+- Waypoint has a new enchanting picture on the Enchant Services pages.
+- Lock Picking warns you when a rogue's skill couldn't be gathered.
+- Restart WoW after updating, since there is a new picture.
 
 ## v1.4.4
 

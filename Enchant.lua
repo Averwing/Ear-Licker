@@ -203,12 +203,11 @@ pages:SetPoint("TOPLEFT")
 pages:SetVertexColor(0.93, 0.87, 1) -- a touch of violet on the parchment
 board:Hide()
 ns.button(board, "X", 40, 40, 884, -4, function() ns.win:Hide() end, "btn", 17)
-local face = ns.map(board:CreateTexture(nil, "OVERLAY"), "Mascots")
-face:SetTexCoord(0, 0.125, 0, 0.125) -- Waypoint
-face:SetSize(76, 76)
-face:SetPoint("TOPLEFT", 556, -566)
+local face = ns.map(board:CreateTexture(nil, "OVERLAY"), "Enchant") -- Waypoint, enchanting a sword
+face:SetSize(92, 92)
+face:SetPoint("TOPLEFT", 548, -558)
 local cheer = ns.text(board, 16, ns.BROWN)
-cheer:SetPoint("LEFT", board, "TOPLEFT", 640, -606)
+cheer:SetPoint("LEFT", board, "TOPLEFT", 648, -606)
 cheer:SetWidth(320)
 ns.enchantFox = cheer
 local intro = ns.text(board, 12, ns.BROWN)
@@ -728,10 +727,9 @@ local explain = ns.howto(board, 3, "seenEnchant3", {
   warning = "Their enchant list can only be gathered if they use this add-on and have opened their enchanting window. "
     .. "If it can't, the whisper just asks if they're free to do an enchant.",
   face = function(t, f)
-    ns.map(t, "Mascots")
-    t:SetTexCoord(0, 0.125, 0, 0.125)
-    t:SetSize(92, 92)
-    t:SetPoint("TOPLEFT", f, 180, -498)
+    ns.map(t, "Enchant")
+    t:SetSize(108, 108)
+    t:SetPoint("TOPLEFT", f, 176, -490)
   end,
   pictureTitle = "Picking an enchant",
   head = "Their enchants",
