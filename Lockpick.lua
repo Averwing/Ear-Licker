@@ -307,7 +307,7 @@ ns.mark(board, "Enchant\nServices\nBeta", false, 84, 72, 996, -184, 3)
 ns.mark(board, "Lock\nPicking\nBeta", true, 84, 72, 996, -260, 4)
 ns.mark(board, "Ratings/\nSettings", false, 84, 60, 996, -336, 2)
 
-local explain = ns.howto(board, 4, "seenPick", "How Lock Picking works",
+local explain = ns.howto(board, 4, "seenPick2", "How Lock Picking works",
   function(t, f)
     ns.map(t, "Rogue")
     t:SetSize(108, 108)
@@ -317,7 +317,7 @@ local explain = ns.howto(board, 4, "seenPick", "How Lock Picking works",
     "Rogues who can open it move to the top of the left page.",
     "Press Whisper to ask one to open it.",
     "Trade: put the box in \"Will not be traded\". Then give 1 to 5 stars.",
-  }, "Rogues: press Open for service to be listed.", "Rogue", "Your box")
+  }, "Rogues: press Open for service to be listed.", "Rogue", "Your box", "INV_Box_01")
 
 local showing
 ns.win:HookScript("OnHide", function() showing = nil end)

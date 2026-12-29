@@ -560,15 +560,14 @@ ns.mark(board, "Lock\nPicking\nBeta", false, 84, 72, 996, -260, 4)
 ns.mark(board, "Map", false, 84, 50, 996, -124, 1)
 ns.mark(board, "Enchant\nServices\nBeta", true, 84, 72, 996, -184, 3)
 ns.mark(board, "Ratings/\nSettings", false, 84, 60, 996, -336, 2)
--- A little picture of the trade window, lighting up where the item goes. Lockpick.lua uses it too.
-function ns.tradeGuide(parent, x, y, them, mine)
+-- The game's trade window in small, with my "Will not be traded" slot lit up: that's where the item goes.
+function ns.tradeGuide(parent, x, y, them, mine, icon)
   local f = CreateFrame("Frame", nil, parent)
-  f:SetSize(396, 168)
+  f:SetSize(360, 396)
   f:SetPoint("TOPLEFT", x, y)
-  ns.nine(f, "panel", 12)
-  local function box(px, py, size, r, g, b, a)
-    local t = f:CreateTexture(nil, "ARTWORK")
-    t:SetSize(size, size)
+  local function rect(px, py, w, h, level, r, g, b, a)
+    local t = f:CreateTexture(nil, "ARTWORK", nil, level)
+    t:SetSize(w, h)
     t:SetPoint("TOPLEFT", px, py)
     t:SetColorTexture(r, g, b, a or 1)
     return t
@@ -577,29 +576,54 @@ function ns.tradeGuide(parent, x, y, them, mine)
     local t = ns.text(f, size, color)
     t:SetPoint("TOPLEFT", px, py)
     t:SetText(text)
-    return t
   end
-  for side, name in ipairs({ "You", them }) do
-    local left = side == 1 and 16 or 212
-    words(14, ns.GOLD, left, -12, name)
-    for i = 0, 5 do -- the six slots that do change hands
-      box(left + i * 28, -34, 24, 0.55, 0.45, 0.3)
-      box(left + i * 28 + 2, -36, 20, 0.13, 0.09, 0.06)
-    end
+  rect(0, 0, 360, 396, -6, 0.55, 0.42, 0.2)     -- bronze frame
+  rect(3, -3, 354, 390, -5, 0.17, 0.16, 0.15)   -- stone
+  rect(8, -58, 170, 250, -4, 0.04, 0.04, 0.04)  -- my side is black
+  rect(182, -58, 170, 250, -4, 0.29, 0.29, 0.29) -- theirs is grey
+  rect(8, -312, 170, 46, -4, 0.04, 0.04, 0.04)
+  rect(182, -312, 170, 46, -4, 0.29, 0.29, 0.29)
+  words(14, ns.GOLD, 16, -10, "You")
+  words(14, ns.GOLD, 190, -10, them)
+  for i, c in ipairs({ { 1, 0.8, 0.2 }, { 0.8, 0.8, 0.85 }, { 0.8, 0.45, 0.2 } }) do -- gold, silver, copper
+    local px = 8 + (i - 1) * 58
+    rect(px, -32, 52, 20, -3, 0.04, 0.04, 0.04)
+    rect(px + 40, -38, 8, 8, -2, c[1], c[2], c[3])
   end
-  words(12, ns.CREAM, 16, -72, "Will not be traded")
-  box(16, -92, 48, 1, 0.82, 0.2) -- the one that matters
-  box(20, -96, 40, 0.13, 0.09, 0.06)
-  box(28, -104, 24, 0.55, 0.36, 0.16) -- the item in it
-  box(28, -112, 24, 0.72, 0.52, 0.24)
-  words(15, ns.GOLD, 76, -98, "< " .. mine .. " goes here")
-  words(12, ns.CREAM, 76, -122, "It stays yours the whole time.")
+  rect(182, -32, 170, 20, -3, 0.08, 0.08, 0.08)
+  local function slot(px, py, grey)
+    rect(px, py, 36, 36, -3, 0.45, 0.37, 0.17)
+    rect(px + 2, py - 2, 32, 32, -2, 0.16, 0.16, 0.17)
+    local shade = grey and 0.23 or 0.01
+    rect(px + 40, py, 122, 36, -3, shade, shade, shade)
+  end
+  for i = 0, 5 do -- the six slots that do change hands
+    slot(12, -58 - i * 39)
+    slot(186, -58 - i * 39, true)
+  end
+  words(12, ns.CREAM, 16, -296, "Will not be traded")
+  words(12, ns.CREAM, 190, -296, "Will not be traded")
+  slot(186, -316, true)
+  rect(9, -313, 168, 42, -1, 1, 0.82, 0.2) -- the row that matters, lit up
+  rect(12, -316, 162, 36, 0, 0.09, 0.07, 0.03)
+  rect(12, -316, 36, 36, 1, 1, 0.82, 0.2)
+  rect(14, -318, 32, 32, 2, 0.45, 0.28, 0.12)
+  local item = f:CreateTexture(nil, "ARTWORK", nil, 3) -- the game's own picture of it
+  item:SetSize(32, 32)
+  item:SetPoint("TOPLEFT", 14, -318)
+  item:SetTexture("Interface\\Icons\\" .. icon)
+  words(13, ns.GOLD, 54, -327, mine .. " here")
+  for i, label in ipairs({ "Trade", "Cancel" }) do
+    local px = 186 + (i - 1) * 85
+    rect(px, -364, 80, 24, -3, 0.45, 0.07, 0.05)
+    words(12, ns.GOLD, px + (i == 1 and 24 or 19), -370, label)
+  end
   return f
 end
 
 -- "How it works": two pages of the book, there only the first time a service is opened.
 -- Lockpick.lua uses it too.
-function ns.howto(page, tab, key, title, face, steps, foot, them, mine)
+function ns.howto(page, tab, key, title, face, steps, foot, them, mine, icon)
   local f
   local function build()
     f = CreateFrame("Frame", nil, page)
@@ -629,8 +653,8 @@ function ns.howto(page, tab, key, title, face, steps, foot, them, mine)
     words(14, ns.BROWN, 36, -430, 380, foot)
     face(f:CreateTexture(nil, "OVERLAY"), f)
     words(19, ns.RED, 486, -42, 396, "Where " .. mine:lower() .. " goes", true)
-    words(14, ns.INK, 486, -84, 390, "When the trade window opens, look for the slot at the bottom.")
-    ns.tradeGuide(f, 486, -132, them, mine)
+    words(14, ns.INK, 486, -76, 390, "In the trade window, use the bottom slot on your side. " .. mine .. " stays yours the whole time.")
+    ns.tradeGuide(f, 504, -130, them, mine, icon)
     ns.button(f, "Next >", 130, 34, 742, -548, function()
       f:Hide()
       flip(false, tab)
@@ -646,7 +670,7 @@ function ns.howto(page, tab, key, title, face, steps, foot, them, mine)
   end
 end
 
-local explain = ns.howto(board, 3, "seenEnchant", "How Enchant Services works",
+local explain = ns.howto(board, 3, "seenEnchant2", "How Enchant Services works",
   function(t, f)
     ns.map(t, "Mascots")
     t:SetTexCoord(0, 0.125, 0, 0.125)
@@ -658,7 +682,7 @@ local explain = ns.howto(board, 3, "seenEnchant", "How Enchant Services works",
     "Pick the enchant you want, then whisper them.",
     "Trade: put your item in \"Will not be traded\". Then give 1 to 5 stars.",
   }, "Enchanters: open your enchanting window once, then press Open for service. Enchant their item in that same slot.",
-  "Enchanter", "Your item")
+  "Enchanter", "Your item", "INV_Chest_Chain")
 
 local showing -- the tab on screen, forgotten when the window closes
 ns.win:HookScript("OnHide", function() showing = nil; leaf:Hide() end)
