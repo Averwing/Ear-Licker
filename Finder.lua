@@ -1,4 +1,4 @@
--- The tracker: a compass that points to the mage you asked, once they're in your group
+-- The tracker: a compass that points to the mage, warlock, enchanter or rogue you asked, once they're in your group
 local _, ns = ...
 local hidden, wasGrouped = false, false
 local HERE = 8 -- yards: close enough
@@ -50,6 +50,35 @@ bar:SetSize(1, 7)
 bar:SetPoint("TOPLEFT", barBack)
 ns.button(box, "X", 24, 22, 284, -10, function() hidden = true; box:Hide() end, "btn", 12)
 
+-- enchanters and rogues get their own colours, Waypoint at his work, and their own mark
+local LOOKS = {
+  mage = { marker = 1, word = "star", who = "mage" },
+  ench = { marker = 3, word = "diamond", who = "enchanter", tint = { 0.78, 0.45, 1 }, face = "Enchant",
+    served = "enchServed", label = "Enchant", icon = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_3" },
+  pick = { marker = 5, word = "moon", who = "rogue", tint = { 1, 0.76, 0.22 }, face = "Rogue",
+    served = "pickServed", label = "Lockbox", icon = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_5" },
+}
+local face = box:CreateTexture(nil, "OVERLAY", nil, 2)
+face:SetSize(50, 50)
+face:SetPoint("BOTTOMLEFT", box, "TOPLEFT", 6, -16) -- peeking over the top corner
+face:Hide()
+local worn_look
+local function dress(look)
+  if worn_look == look then return end
+  worn_look = look
+  local c = look.tint
+  local function colour(t)
+    if t.SetDesaturated then t:SetDesaturated(c and true or false) end
+    if c then t:SetVertexColor(c[1], c[2], c[3]) else t:SetVertexColor(1, 1, 1) end
+  end
+  for _, t in ipairs(box.skin.pieces) do colour(t) end
+  colour(dial)
+  if c then nameText:SetTextColor(math.min(1, c[1] + 0.2), math.min(1, c[2] + 0.35), math.min(1, c[3] + 0.3))
+  else nameText:SetTextColor(unpack(ns.GOLD)) end
+  if look.face then ns.map(face, look.face) end
+  face:SetShown(look.face and true or false)
+end
+
 -- anyone else I asked who is also here: click to follow them instead
 local rows = {}
 local target, pinAt = nil, 0
@@ -77,24 +106,25 @@ do
     b:SetAttribute("action", "toggle")
     b:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-      GameTooltip:SetText("Star above their head")
-      GameTooltip:AddLine("Makes your mage easy to spot. Everyone in your party sees it. Click again to take it off.", 1, 1, 1, true)
+      local look = self.look or LOOKS.mage
+      GameTooltip:SetText((look.word:gsub("^%l", string.upper)) .. " above their head")
+      GameTooltip:AddLine("Makes your " .. look.who .. " easy to spot. Everyone in your party sees it. Click again to take it off.", 1, 1, 1, true)
       GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:HookScript("PostClick", function(self)
-      local unit, had = self.unit, self.starred
+      local unit, had, look = self.unit, self.starred, self.look or LOOKS.mage
       C_Timer.After(1.5, function()
         local now = unit and UnitExists(unit) and GetRaidTargetIndex(unit)
-        if unit and not secret(now) and not had and now ~= 1 then
-          print("Ear Licker Services: the game didn't place the star. You can right-click their portrait and pick a marker there.")
+        if unit and not secret(now) and not had and now ~= look.marker then
+          print("Ear Licker Services: the game didn't place the " .. look.word .. ". You can right-click their portrait and pick a marker there.")
         end
       end)
     end)
   end
 end
--- only for a mage the addon found for me, not one I asked in a dungeon or raid group
-local function showMark(unit, job)
+-- only for someone the addon found for me, not one I asked in a dungeon or raid group
+local function showMark(unit, job, look)
   if not mark then return false end
   local on = job ~= nil and not job.grouped
   mark:SetShown(on)
@@ -103,9 +133,13 @@ local function showMark(unit, job)
     mark.unit = unit
     mark:SetAttribute("unit", unit)
   end
+  if mark.look ~= look then
+    mark.look = look
+    mark:SetAttribute("marker", look.marker)
+  end
   local index = GetRaidTargetIndex(unit)
-  mark.starred = not secret(index) and index == 1
-  mark:SetText(mark.starred and "Take off the star" or "Mark with a star")
+  mark.starred = not secret(index) and index == look.marker
+  mark:SetText(mark.starred and ("Take off the " .. look.word) or ("Mark with a " .. look.word))
   mark:SetEnabled(not InCombatLockdown())
   mark:SetAlpha(InCombatLockdown() and 0.5 or 1)
   return true
@@ -144,18 +178,26 @@ local function movePin(yards)
   pinned, lastX, lastY, lastMap = true, x, y, mapID
 end
 local KINDS = { Water = { "sq_water", "Water" }, Food = { "sq_food", "Food" }, ["Mage port"] = { "sq_port", "Portal" } }
--- the name I asked for a port, water or food in the last 30 minutes, or nil
+-- who I asked in the last 30 minutes: name, the request, and which service (nil means nobody here)
 local function helperName(unit)
   local db = EarLickerDB
   local first, full = UnitName(unit), GetUnitName(unit, true)
   if secret(first) or secret(full) or not (db and db.helpers and first and full) then return end
   full = Ambiguate(full, "none")
+  local function is(name) return name == full or name:find(first .. " ", 1, true) == 1 end
+  local found, job, kind, when = nil, nil, nil, 0
   for name, at in pairs(db.helpers) do
-    if time() - at < 1800 and (name == full or name:find(first .. " ", 1, true) == 1) then
-      local job = db.served and db.served[name]
-      if not (job and (job.kind == "Warlock summon" or job.grouped)) then return name, job end -- a summon brings me to them
+    if time() - at < 1800 and at > when and is(name) then
+      local j = db.served and db.served[name]
+      if not (j and (j.kind == "Warlock summon" or j.grouped)) then found, job, kind, when = name, j, LOOKS.mage, at end -- a summon brings me to them
     end
   end
+  for _, look in ipairs({ LOOKS.ench, LOOKS.pick }) do
+    for name, j in pairs(db[look.served] or {}) do -- whoever I asked last wins; done once the trade has happened
+      if not j.done and time() - j.at < 1800 and j.at > when and is(name) then found, job, kind, when = name, j, look, j.at end
+    end
+  end
+  return found, job, kind
 end
 
 local function color(yards) -- orange far away, gold on the way, green nearly there
@@ -232,12 +274,21 @@ local function stopAll() clearPin() haloOff() end
 
 local turn, wanted -- the arrow glides to where it should point
 local followed, start = nil, 0
-local function paint(unit, name, job)
+local function paint(unit, name, job, look)
   if followed ~= name then followed, start, turn = name, 0, nil end
   local kind = KINDS[job and job.kind] or KINDS["Mage port"]
   local label = kind[2]
   if job and (job.kind == "Water" or job.kind == "Food") and job.also and #job.also > 0 then label = "Food and water" end
-  ns.art(pic, kind[1])
+  dress(look)
+  if look.icon then
+    pic:SetTexture(look.icon)
+    pic:SetTexCoord(0, 1, 0, 1)
+    label = job and job.kind or look.label
+    if #label > 20 then label = label:gsub("^Enchant ", "") end
+    if #label > 22 then label = label:sub(1, 20) .. ".." end
+  else
+    ns.art(pic, kind[1])
+  end
   nameText:SetText(name)
   kindText:SetText(label)
   local online = UnitIsConnected(unit)
@@ -294,16 +345,16 @@ local function refresh()
   for i = 1, 4 do
     local unit = "party" .. i
     if UnitExists(unit) then
-      local name, job = helperName(unit)
-      if name then found[#found + 1] = { unit = unit, name = name, job = job } end
+      local name, job, look = helperName(unit)
+      if name then found[#found + 1] = { unit = unit, name = name, job = job, look = look } end
     end
   end
   if #found == 0 then stopAll() box:Hide() return end
   local main = found[1]
   for _, f in ipairs(found) do if f.unit == target then main = f end end
   target = main.unit
-  paint(main.unit, main.name, main.job)
-  local room = showMark(main.unit, main.job) and 27 or 0 -- the button sits above the other names
+  paint(main.unit, main.name, main.job, main.look)
+  local room = showMark(main.unit, main.job, main.look) and 27 or 0 -- the button sits above the other names
   local n = 0
   for _, f in ipairs(found) do
     if f ~= main then

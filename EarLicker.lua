@@ -2915,7 +2915,7 @@ local serviceButton = ns.check(settings, "Taking requests", "Off means nobody ca
   self:Tick(not db.outOfService)
   tellState()
 end)
-local trackButton = ns.check(settings, "Helper tracker", "Points to your mage once they join your group.", 18, -96, function(self)
+local trackButton = ns.check(settings, "Helper tracker", "Points to whoever you asked, once grouped.", 18, -96, function(self)
   db.noTracker = not db.noTracker or nil
   self:Tick(not db.noTracker)
 end)
@@ -3109,11 +3109,11 @@ do -- bookmarks on the book, tabs on the right side of the board
     local hue, state = (page == 3 or page == 4) and "_p" or "", on and "_on" or "_off" -- enchanting is purple
     if isTab then
       ns.nine(b, "tab" .. hue .. state, 10):Set("tab" .. hue .. state, true)
-      if page == 4 then ns.brass(b) end
+      if page == 4 then ns.brass(b) elseif page == 2 then ns.brass(b, 0.45, 0.9, 0.42) end
     else
       local t = ns.art(b:CreateTexture(nil, "BACKGROUND"), "rib" .. hue .. state)
       t:SetAllPoints()
-      if page == 4 then ns.tint(t) end -- lockpicking is brass
+      if page == 4 then ns.tint(t) elseif page == 2 then ns.tint(t, 0.45, 0.9, 0.42) end -- lockpicking is brass, ratings green
     end
     local f = ns.text(b, isTab and 16 or 15, on and ns.GOLD or ns.CREAM)
     f:SetPoint("CENTER", isTab and 2 or -6, 0)

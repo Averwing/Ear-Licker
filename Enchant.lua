@@ -203,12 +203,11 @@ pages:SetPoint("TOPLEFT")
 pages:SetVertexColor(0.93, 0.87, 1) -- a touch of violet on the parchment
 board:Hide()
 ns.button(board, "X", 40, 40, 884, -4, function() ns.win:Hide() end, "btn", 17)
-local face = ns.map(board:CreateTexture(nil, "OVERLAY"), "Mascots")
-face:SetTexCoord(0, 0.125, 0, 0.125) -- Waypoint
-face:SetSize(76, 76)
-face:SetPoint("TOPLEFT", 556, -566)
+local face = ns.map(board:CreateTexture(nil, "OVERLAY"), "Enchant") -- Waypoint, enchanting a sword
+face:SetSize(92, 92)
+face:SetPoint("TOPLEFT", 548, -558)
 local cheer = ns.text(board, 16, ns.BROWN)
-cheer:SetPoint("LEFT", board, "TOPLEFT", 640, -606)
+cheer:SetPoint("LEFT", board, "TOPLEFT", 648, -606)
 cheer:SetWidth(320)
 ns.enchantFox = cheer
 local intro = ns.text(board, 12, ns.BROWN)
@@ -310,7 +309,9 @@ local function hasAddon(ad)
   return false
 end
 
+local ask
 local function whisper(ad)
+  if picked and chosen == short(ad.name) then ask(ad, picked) return end -- name the enchant I picked
   if InCombatLockdown() then note:SetText("Can't send during combat. Try again after.") return end
   local who = short(ad.name)
   if ns.askedLately(ad.name) then note:SetText(who .. " was just whispered. Try again in a few minutes.") return end
@@ -326,7 +327,7 @@ local function whisper(ad)
   ns.chat("sent")
 end
 
-local function ask(ad, enchant)
+function ask(ad, enchant)
   if InCombatLockdown() then note:SetText("Can't send during combat. Try again after.") return end
   local key = short(ad.name)
   if sent[key] and sent[key].what == enchant and GetTime() - sent[key].at < 60 then
@@ -560,6 +561,193 @@ ns.mark(board, "Lock\nPicking\nBeta", false, 84, 72, 996, -260, 4)
 ns.mark(board, "Map", false, 84, 50, 996, -124, 1)
 ns.mark(board, "Enchant\nServices\nBeta", true, 84, 72, 996, -184, 3)
 ns.mark(board, "Ratings/\nSettings", false, 84, 60, 996, -336, 2)
+-- The game's trade window in small, with my "Will not be traded" slot lit up: that's where the item goes.
+function ns.tradeGuide(parent, x, y, them, mine, icon)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(360, 396)
+  f:SetPoint("TOPLEFT", x, y)
+  local function rect(px, py, w, h, level, r, g, b, a)
+    local t = f:CreateTexture(nil, "ARTWORK", nil, level)
+    t:SetSize(w, h)
+    t:SetPoint("TOPLEFT", px, py)
+    t:SetColorTexture(r, g, b, a or 1)
+    return t
+  end
+  local function words(size, color, px, py, text)
+    local t = ns.text(f, size, color)
+    t:SetPoint("TOPLEFT", px, py)
+    t:SetText(text)
+  end
+  rect(0, 0, 360, 396, -6, 0.55, 0.42, 0.2)     -- bronze frame
+  rect(3, -3, 354, 390, -5, 0.17, 0.16, 0.15)   -- stone
+  rect(8, -58, 170, 250, -4, 0.04, 0.04, 0.04)  -- my side is black
+  rect(182, -58, 170, 250, -4, 0.29, 0.29, 0.29) -- theirs is grey
+  rect(8, -312, 170, 46, -4, 0.04, 0.04, 0.04)
+  rect(182, -312, 170, 46, -4, 0.29, 0.29, 0.29)
+  words(14, ns.GOLD, 16, -10, "You")
+  words(14, ns.GOLD, 190, -10, them)
+  for i, c in ipairs({ { 1, 0.8, 0.2 }, { 0.8, 0.8, 0.85 }, { 0.8, 0.45, 0.2 } }) do -- gold, silver, copper
+    local px = 8 + (i - 1) * 58
+    rect(px, -32, 52, 20, -3, 0.04, 0.04, 0.04)
+    rect(px + 40, -38, 8, 8, -2, c[1], c[2], c[3])
+  end
+  rect(182, -32, 170, 20, -3, 0.08, 0.08, 0.08)
+  local function slot(px, py, grey)
+    rect(px, py, 36, 36, -3, 0.45, 0.37, 0.17)
+    rect(px + 2, py - 2, 32, 32, -2, 0.16, 0.16, 0.17)
+    local shade = grey and 0.23 or 0.01
+    rect(px + 40, py, 122, 36, -3, shade, shade, shade)
+  end
+  for i = 0, 5 do -- the six slots that do change hands
+    slot(12, -58 - i * 39)
+    slot(186, -58 - i * 39, true)
+  end
+  words(12, ns.CREAM, 16, -296, "Will not be traded")
+  words(12, ns.CREAM, 190, -296, "Will not be traded")
+  slot(186, -316, true)
+  rect(9, -313, 168, 42, -1, 1, 0.82, 0.2) -- the row that matters, lit up
+  rect(12, -316, 162, 36, 0, 0.09, 0.07, 0.03)
+  rect(12, -316, 36, 36, 1, 1, 0.82, 0.2)
+  rect(14, -318, 32, 32, 2, 0.45, 0.28, 0.12)
+  local item = f:CreateTexture(nil, "ARTWORK", nil, 3) -- the game's own picture of it
+  item:SetSize(32, 32)
+  item:SetPoint("TOPLEFT", 14, -318)
+  item:SetTexture("Interface\\Icons\\" .. icon)
+  words(13, ns.GOLD, 54, -327, mine .. " here")
+  for i, label in ipairs({ "Trade", "Cancel" }) do
+    local px = 186 + (i - 1) * 85
+    rect(px, -364, 80, 24, -3, 0.45, 0.07, 0.05)
+    words(12, ns.GOLD, px + (i == 1 and 24 or 19), -370, label)
+  end
+  return f
+end
+
+-- "How it works", only the first time a service is opened: two spreads of the book. First how to pick and ask,
+-- then how to get it done in the trade window. Lockpick.lua uses it too.
+function ns.howto(page, tab, key, info)
+  local f, first, second
+  local function build()
+    f = CreateFrame("Frame", nil, page)
+    f:SetSize(912, 612)
+    f:SetPoint("TOPLEFT", 62, -44)
+    f:SetFrameLevel(page:GetFrameLevel() + 60)
+    f:EnableMouse(true) -- nothing underneath can be clicked
+    for i = 0, 1 do
+      local sheet = ns.art(f:CreateTexture(nil, "BACKGROUND"), "sheet")
+      sheet:SetSize(456, 612)
+      sheet:SetPoint("TOPLEFT", i * 456, 0)
+      sheet:SetVertexColor(LOOK[tab][1], LOOK[tab][2], LOOK[tab][3])
+    end
+    local function words(on, size, color, x, y, w, text, heading)
+      local t = ns.text(on, size, color, heading)
+      t:SetPoint("TOPLEFT", x, y)
+      t:SetWidth(w)
+      t:SetSpacing(3)
+      t:SetText(text)
+    end
+    local function steps(on, title, list)
+      words(on, 22, ns.RED, 36, -42, 390, title, true)
+      for i, step in ipairs(list) do
+        local y = -100 - (i - 1) * 64
+        words(on, 24, ns.RED, 36, y, 28, tostring(i), true)
+        words(on, 15, ns.INK, 72, y - 4, 344, step)
+      end
+    end
+    local function spread()
+      local s = CreateFrame("Frame", nil, f)
+      s:SetAllPoints()
+      return s
+    end
+    first, second = spread(), spread()
+
+    steps(first, info.title, info.pick)
+    words(first, 15, ns.RED, 36, -368, 380, "Heads up", true)
+    words(first, 14, ns.INK, 36, -392, 380, info.warning)
+    info.face(first:CreateTexture(nil, "OVERLAY"), first)
+    words(first, 19, ns.RED, 486, -42, 396, info.pictureTitle, true)
+    local box = CreateFrame("Frame", nil, first)
+    box:SetSize(396, 280)
+    box:SetPoint("TOPLEFT", 486, -84)
+    ns.nine(box, "lite", 8)
+    words(box, 16, ns.RED, 14, -12, 370, info.head)
+    for i, line in ipairs(info.lines) do
+      if i == info.chosen then
+        local mark = box:CreateTexture(nil, "ARTWORK")
+        mark:SetSize(380, 26)
+        mark:SetPoint("TOPLEFT", 8, -40 - (i - 1) * 28)
+        mark:SetColorTexture(0.5, 0.3, 0.1, 0.25)
+      end
+      words(box, 14, ns.INK, 16, -46 - (i - 1) * 28, 368, (i == info.chosen and "> " or "") .. line)
+    end
+    words(box, 14, ns.BROWN, 16, -196, 368, info.asking)
+    local press = ns.button(box, info.button, 170, 32, 113, -232, function() end, "btn_p", 13)
+    press:EnableMouse(false) -- only a picture of the button
+    if tab == 4 then ns.brass(press) end
+    words(first, 14, ns.BROWN, 486, -380, 396, "The whisper it sends:")
+    local bubble = CreateFrame("Frame", nil, first)
+    bubble:SetSize(396, 72)
+    bubble:SetPoint("TOPLEFT", 486, -402)
+    ns.nine(bubble, "panel", 12)
+    words(bubble, 14, { 1, 0.55, 1 }, 14, -14, 370, info.whisper)
+
+    steps(second, "How to get it done", info.done)
+    words(second, 14, ns.BROWN, 36, -380, 380, info.foot)
+    info.face(second:CreateTexture(nil, "OVERLAY"), second)
+    words(second, 19, ns.RED, 486, -42, 396, "Where " .. info.mine:lower() .. " goes", true)
+    words(second, 14, ns.INK, 486, -76, 390, "In the trade window, use the bottom slot on your side. " .. info.mine .. " stays yours the whole time.")
+    ns.tradeGuide(second, 504, -130, info.them, info.mine, info.icon)
+
+    ns.button(f, "Next >", 130, 34, 742, -548, function()
+      if first:IsShown() then
+        first:Hide(); second:Show()
+      else
+        f:Hide()
+      end
+      flip(false, tab)
+    end, "btn", 15)
+    page:HookScript("OnHide", function() f:Hide() end)
+  end
+  return function()
+    EarLickerDB = EarLickerDB or {}
+    if EarLickerDB[key] then return end
+    EarLickerDB[key] = true -- only ever once, however it gets closed
+    if not f then build() end
+    first:Show(); second:Hide(); f:Show()
+  end
+end
+
+local explain = ns.howto(board, 3, "seenEnchant3", {
+  title = "How to pick your enchant",
+  pick = {
+    "Find an enchanter on the left page, from chat or open for service.",
+    "Press See enchants, or click their name.",
+    "Click the enchant you want.",
+    "Press Send whisper. It asks them for that enchant.",
+  },
+  warning = "Their enchant list can only be gathered if they use this add-on and have opened their enchanting window. "
+    .. "If it can't, the whisper just asks if they're free to do an enchant.",
+  face = function(t, f)
+    ns.map(t, "Enchant")
+    t:SetSize(108, 108)
+    t:SetPoint("TOPLEFT", f, 176, -490)
+  end,
+  pictureTitle = "Picking an enchant",
+  head = "Their enchants",
+  lines = { "Enchant Bracer - Minor Health", "Enchant Chest - Minor Mana", "Enchant Boots - Minor Stamina", "Enchant Weapon - Minor Striking" },
+  chosen = 2,
+  asking = "Ask for: Enchant Chest - Minor Mana",
+  button = "Send whisper",
+  whisper = "Hi! Could I please get Enchant Chest - Minor Mana from you? I'm in Orgrimmar. Thank you!",
+  done = {
+    "Meet the enchanter and open a trade.",
+    "Put your item in \"Will not be traded\".",
+    "Add any materials or tip in the top slots. They cast the enchant.",
+    "Press Trade, then give 1 to 5 stars.",
+  },
+  foot = "Enchanters: open your enchanting window once, then press Open for service. Enchant their item in that same slot.",
+  them = "Enchanter", mine = "Your item", icon = "INV_Chest_Chain",
+})
+
 local showing -- the tab on screen, forgotten when the window closes
 ns.win:HookScript("OnHide", function() showing = nil; leaf:Hide() end)
 function ns.enchantPage(i)
@@ -574,6 +762,7 @@ function ns.enchantPage(i)
   board:SetShown(i == 3)
   if i == 3 then
     footer(); paintOpen(); lookAround(); paint()
+    explain()
     if came ~= 3 then ns.chat("sparkle") end
   elseif i == 2 and came ~= 2 then ns.chat("stats") end
 end

@@ -1,5 +1,15 @@
 # Ear Licker Services - Changelog
 
+## v1.4.5
+- The first time you open Enchant Services or Lock Picking, "how it works" pages show in the book: how to pick and whisper, then how to get it done in the trade window.
+- The pages warn you when an enchant list or a rogue's skill can't be gathered.
+- The Whisper button asks for the enchant you picked.
+- The Ratings/Settings tab is now green, so every tab has its own color.
+- Waypoint has a new enchanting picture on the Enchant Services pages.
+- Lock Picking warns you when a rogue's skill couldn't be gathered.
+- The compass now works for enchanters (purple, diamond mark) and rogues (brass, moon mark) once they join your group.
+- Restart WoW after updating, since there is a new picture.
+
 ## v1.4.4
 
 - New: Lock Picking (Beta) tab. Find rogues who offer lockpicking in chat, or who are open for service with the add-on.

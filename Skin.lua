@@ -152,12 +152,12 @@ function ns.button(parent, text, w, h, x, y, onClick, kind, size, on)
   b:SetScript("OnClick", onClick)
   return b
 end
--- lockpicking is brass gold: the art drained of colour and tinted
-function ns.tint(t)
+-- the art drained of colour and tinted: brass gold for lockpicking, or the colour given (ratings are green)
+function ns.tint(t, r, g, b)
   if t.SetDesaturated then t:SetDesaturated(true) end
-  t:SetVertexColor(1, 0.76, 0.22)
+  t:SetVertexColor(r or 1, g or 0.76, b or 0.22)
 end
-function ns.brass(b) for _, t in ipairs(b.skin.pieces) do ns.tint(t) end end
+function ns.brass(b, r, g, bl) for _, t in ipairs(b.skin.pieces) do ns.tint(t, r, g, bl) end end
 function ns.choose(b, on) b.skin:Set(on and b.on or b.off) end
 
 -- a box to tick, with a line of explanation
