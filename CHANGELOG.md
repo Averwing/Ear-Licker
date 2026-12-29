@@ -1,5 +1,10 @@
 # Ear Licker Services - Changelog
 
+## v1.4.5
+- Enchant Services and Lock Picking now show a short "how it works" window the first time you open each one.
+- A little picture of the trade window shows where your item or lockbox goes.
+- The Ratings/Settings tab is now green, so every tab has its own color.
+
 ## v1.4.4
 
 - New: Lock Picking (Beta) tab. Find rogues who offer lockpicking in chat, or who are open for service with the add-on.

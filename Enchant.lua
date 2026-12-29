@@ -380,6 +380,7 @@ local sideHead = line(side, 17, ns.RED, 14, -12, 380)
 local sideText = ns.text(side, 13, ns.INK)
 sideText:SetPoint("TOPLEFT", 14, -42)
 sideText:SetWidth(380)
+local guide -- shown while no enchanter is picked
 local picks = {} -- one clickable line per enchant
 for i = 1, LINES do
   local b = CreateFrame("Button", nil, side)
@@ -501,7 +502,8 @@ function paint()
   local text = ""
   if not chosen then
     sideHead:SetText("Their enchants")
-    text = "Click an enchanter's name to see their list."
+    text = "1. Click an enchanter's name to see their list.\n\n2. Pick an enchant and press Send whisper.\n\n"
+      .. "3. Meet them and open a trade.\n\n4. Put your item in the \"Will not be traded\" slot."
   elseif not (l and l.n) then
     sideHead:SetText(chosen:match("^[^%-]+") or chosen)
     local ad, has = ads[chosen], false
@@ -532,6 +534,8 @@ function paint()
   reviews:SetText(names and (ns.enchantRating(chosen) .. (comments ~= "" and "\n" .. comments or "")) or "")
   if quote and not names then text = text .. "\n\n" .. quote end
   sideText:SetText(text)
+  if not chosen then guide = guide or ns.tradeGuide(side, 15, -230, "Enchanter", "Your item") end
+  if guide then guide:SetShown(not chosen) end
   said:SetText(names and quote or "")
   for i, b in ipairs(picks) do
     local enchant = names and names[(page - 1) * LINES + i]
@@ -560,6 +564,100 @@ ns.mark(board, "Lock\nPicking\nBeta", false, 84, 72, 996, -260, 4)
 ns.mark(board, "Map", false, 84, 50, 996, -124, 1)
 ns.mark(board, "Enchant\nServices\nBeta", true, 84, 72, 996, -184, 3)
 ns.mark(board, "Ratings/\nSettings", false, 84, 60, 996, -336, 2)
+-- How a service page works, shown by itself the first time that page is opened. Lockpick.lua uses it too.
+function ns.howto(page, key, title, face, steps, foot)
+  local f
+  local function build()
+    f = CreateFrame("Frame", nil, page)
+    f:SetSize(560, 372)
+    f:SetPoint("CENTER", 0, 10)
+    f:SetFrameLevel(page:GetFrameLevel() + 60)
+    f:EnableMouse(true)
+    ns.nine(f, "panel", 12)
+    face(f:CreateTexture(nil, "OVERLAY"), f)
+    local head = ns.text(f, 20, ns.GOLD)
+    head:SetPoint("TOPLEFT", 166, -22)
+    head:SetText(title)
+    local name = ns.text(f, 17, ns.GOLD, true)
+    name:SetPoint("TOP", f, "TOPLEFT", 84, -196)
+    name:SetText("Waypoint")
+    for i, step in ipairs(steps) do
+      local y = -66 - (i - 1) * 58
+      local n = ns.text(f, 24, ns.GOLD, true)
+      n:SetPoint("TOPLEFT", 168, y)
+      n:SetText(i)
+      local words = ns.text(f, 15, ns.CREAM)
+      words:SetPoint("TOPLEFT", 194, y - 4)
+      words:SetWidth(344)
+      words:SetSpacing(2)
+      words:SetText(step)
+    end
+    local last = ns.text(f, 13, ns.CREAM)
+    last:SetPoint("TOPLEFT", 24, -318)
+    last:SetWidth(368)
+    last:SetText(foot)
+    ns.button(f, "Got it!", 130, 30, 406, -324, function() f:Hide() end, "btn", 15)
+    page:HookScript("OnHide", function() f:Hide() end)
+  end
+  return function()
+    EarLickerDB = EarLickerDB or {}
+    if EarLickerDB[key] then return end
+    EarLickerDB[key] = true -- only ever once by itself, however it gets closed
+    if not f then build() end
+    f:Show()
+  end
+end
+
+-- A little picture of the trade window, lighting up where the item goes. Lockpick.lua uses it too.
+function ns.tradeGuide(parent, x, y, them, mine)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(396, 168)
+  f:SetPoint("TOPLEFT", x, y)
+  ns.nine(f, "panel", 12)
+  local function box(px, py, size, r, g, b, a)
+    local t = f:CreateTexture(nil, "ARTWORK")
+    t:SetSize(size, size)
+    t:SetPoint("TOPLEFT", px, py)
+    t:SetColorTexture(r, g, b, a or 1)
+    return t
+  end
+  local function words(size, color, px, py, text)
+    local t = ns.text(f, size, color)
+    t:SetPoint("TOPLEFT", px, py)
+    t:SetText(text)
+    return t
+  end
+  for side, name in ipairs({ "You", them }) do
+    local left = side == 1 and 16 or 212
+    words(14, ns.GOLD, left, -12, name)
+    for i = 0, 5 do -- the six slots that do change hands
+      box(left + i * 28, -34, 24, 0.55, 0.45, 0.3)
+      box(left + i * 28 + 2, -36, 20, 0.13, 0.09, 0.06)
+    end
+  end
+  words(12, ns.CREAM, 16, -72, "Will not be traded")
+  box(16, -92, 48, 1, 0.82, 0.2) -- the one that matters
+  box(20, -96, 40, 0.13, 0.09, 0.06)
+  box(28, -104, 24, 0.55, 0.36, 0.16) -- the item in it
+  box(28, -112, 24, 0.72, 0.52, 0.24)
+  words(15, ns.GOLD, 76, -98, "< " .. mine .. " goes here")
+  words(12, ns.CREAM, 76, -122, "It stays yours the whole time.")
+  return f
+end
+
+local explain = ns.howto(board, "howEnchant", "How Enchant Services works",
+  function(t, f)
+    ns.map(t, "Mascots")
+    t:SetTexCoord(0, 0.125, 0, 0.125)
+    t:SetSize(128, 128)
+    t:SetPoint("TOPLEFT", f, 20, -62)
+  end, {
+    "The left page lists enchanters from chat, or open for service.",
+    "Click one who uses the add-on to see their enchants.",
+    "Pick the enchant you want, then whisper them.",
+    "Trade: put your item in \"Will not be traded\". Then give stars.",
+  }, "Enchanters: open your enchanting window once, then press Open for service. Enchant their item in that same slot.")
+
 local showing -- the tab on screen, forgotten when the window closes
 ns.win:HookScript("OnHide", function() showing = nil; leaf:Hide() end)
 function ns.enchantPage(i)
@@ -574,6 +672,7 @@ function ns.enchantPage(i)
   board:SetShown(i == 3)
   if i == 3 then
     footer(); paintOpen(); lookAround(); paint()
+    explain()
     if came ~= 3 then ns.chat("sparkle") end
   elseif i == 2 and came ~= 2 then ns.chat("stats") end
 end

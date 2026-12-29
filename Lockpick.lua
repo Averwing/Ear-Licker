@@ -205,6 +205,7 @@ detail:SetPoint("TOPLEFT", 14, -250)
 detail:SetWidth(398)
 if detail.SetMaxLines then detail:SetMaxLines(14) end
 
+local guide -- where the box goes, while no rogue is picked
 local earlier = ns.button(board, "Previous", 90, 24, 62, -556, function() rowPage = rowPage - 1; paint() end, "lite", 12)
 local later = ns.button(board, "Next", 90, 24, 392, -556, function() rowPage = rowPage + 1; paint() end, "lite", 12)
 
@@ -298,6 +299,8 @@ function paint()
       .. (ad.open and "" or "\n\nThey said in " .. ad.where .. ":\n\"" .. ad.text .. "\"") .. "\n\n" .. text
   end
   detail:SetText(text)
+  if not ad then guide = guide or ns.tradeGuide(side, 15, -292, "Rogue", "Your box") end
+  if guide then guide:SetShown(not ad) end
 end
 
 ns.mark(ns.book, "Lock\nPicking\nBeta", false, 84, 72, 996, -260, 4)
@@ -306,6 +309,18 @@ ns.mark(board, "Map", false, 84, 50, 996, -124, 1)
 ns.mark(board, "Enchant\nServices\nBeta", false, 84, 72, 996, -184, 3)
 ns.mark(board, "Lock\nPicking\nBeta", true, 84, 72, 996, -260, 4)
 ns.mark(board, "Ratings/\nSettings", false, 84, 60, 996, -336, 2)
+
+local explain = ns.howto(board, "howPick", "How Lock Picking works",
+  function(t, f)
+    ns.map(t, "Rogue")
+    t:SetSize(128, 128)
+    t:SetPoint("TOPLEFT", f, 20, -62)
+  end, {
+    "Pick your lockbox from the list on the right.",
+    "Rogues who can open it move to the top of the left page.",
+    "Press Whisper to ask one to open it.",
+    "Trade: put the box in \"Will not be traded\". Then give 1 to 5 stars.",
+  }, "Rogues: press Open for service to be listed.")
 
 local showing
 ns.win:HookScript("OnHide", function() showing = nil end)
@@ -317,6 +332,7 @@ function ns.pickPage(i)
     local mine = mySkill()
     note:SetText(rogue() and (mine > 0 and "Your lockpicking skill: " .. mine or "Press Open for service to be listed.") or "")
     paintOpen(); lookAround(); paint()
+    explain()
     if came ~= 4 then ns.chat("sneak") end
   end
 end
