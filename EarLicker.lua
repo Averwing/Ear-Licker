@@ -1908,6 +1908,22 @@ do
     local zone, level = cityZones[dest or ""], ns.levels[who(name)]
     return not level or level >= ((zone == "Thunder Bluff" or zone == "Darnassus") and 50 or 40)
   end
+  function ns.price(text) -- what their post says they charge, if it says
+    local low = " " .. text:lower() .. " "
+    local g = low:match("(%d+)%s*g%f[%A]") or low:match("(%d+)%s*gold%f[%A]")
+    local sv
+    for n, rest in low:gmatch("(%d+)%s*s%f[%A](%s*%a*)") do
+      if not (rest:find("water") or rest:find("food")) then sv = n break end -- "55s water" is the level
+    end
+    sv = sv or low:match("(%d+)%s*silver%f[%A]")
+    if g or sv then
+      local out = (g and g .. "g" or "") .. (g and sv and " " or "") .. (sv and sv .. "s" or "")
+      if low:find("stack", 1, true) then out = out .. " a stack" end
+      return "asks " .. out
+    end
+    if low:find("%f[%a]free%f[%A]") then return "free" end
+    if low:find("%f[%a]tips?%f[%A]") then return "for tips" end
+  end
   local quick -- set further down: Waypoint's pop-up
   local function heard(event, text, sender, guid, channel)
     local found = ns.offers(text)
@@ -1928,7 +1944,7 @@ do
     -- say, yell and general chat only carry from nearby; trade only when tradeNear says so
     local near = (where == "Trade" and tradeNear(short, text) or (where and where ~= "Trade")) and GetRealZoneText() or nil
     ads[short] = { at = GetTime(), name = sender, class = class, offers = found, near = near, where = where or "Chat",
-      text = clean(text) }
+      text = clean(text), price = ns.price(clean(text)) }
     if near and quick then quick() end
   end
   local ear = CreateFrame("Frame")
@@ -2092,7 +2108,7 @@ do
     fill()
   end
 
-  local ROW_H = 56
+  local ROW_H = 72
   for i = 1, 5 do
     local row = CreateFrame("Button", nil, side)
     row:SetSize(SIDE_W - 28, ROW_H - 6)
@@ -2105,6 +2121,10 @@ do
     row.where = ns.text(row, 12, ns.BROWN)
     row.where:SetPoint("TOPLEFT", 10, -28)
     row.where:SetWidth(SIDE_W - 130)
+    row.info = ns.text(row, 12, ns.INK) -- level, rating and price
+    row.info:SetPoint("TOPLEFT", 10, -46)
+    row.info:SetWidth(SIDE_W - 48)
+    if row.info.SetWordWrap then row.info:SetWordWrap(false) end
     row.go = ns.button(row, "Whisper", 86, 30, SIDE_W - 120, -10, function() if row.e then ask(row.e) end end, "btn", 13)
     row:SetScript("OnEnter", function(self) -- their whole message on hover
       if not self.e then return end
@@ -2129,6 +2149,9 @@ do
         local mins = math.floor((GetTime() - e.ad.at) / 60)
         row.name:SetText(e.short:match("^[^%-]+") or e.short)
         row.where:SetText(e.ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago"))
+        local level, avg, n = ns.levels[e.short], score(e.short)
+        row.info:SetText((level and "Level " .. level or "Level ?") .. ", "
+          .. (n > 0 and ("%.1f stars"):format(avg) or "no rating yet") .. (e.ad.price and ", " .. e.ad.price or ""))
         row:Show()
       else
         row:Hide()
@@ -2297,7 +2320,8 @@ local function showResults()
       and info.fullName ~= db.last and not tried[info.fullName] then
       local tier = service <= 2 and bestTier(service, info.level)
       local minLevel = (service == 4 and 21) or (service == 3 and 40) or 1
-      if info.level >= minLevel and (service > 2 or tier) and (service ~= 3 or ns.canPort(info.fullName, lane.dest)) then
+      if info.level >= minLevel and (service > 2 or tier) and (service ~= 3 or ns.canPort(info.fullName, lane.dest))
+        and (service > 2 or tier == bestTier(service, 60)) then -- only mages who can make my best water or food
         queue[#queue + 1] = { name = info.fullName, level = info.level, tier = tier }
       end
     end
@@ -2313,7 +2337,8 @@ local function showResults()
     return a.level > b.level
   end)
   if #queue == 0 then
-    stop(lane, "Nobody new found in " .. searchZone .. ".")
+    stop(lane, "Nobody new found in " .. searchZone
+      .. (service <= 2 and " who can make level " .. (bestTier(service, 60) or 1) .. " " .. services[service].name:lower() or "") .. ".")
     ns.chat("nobody")
     return
   end
