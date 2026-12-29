@@ -1707,13 +1707,14 @@ local function message(lane, tier, name, trade)
   else
     ask = s.ask:format(lane.dest)
   end
-  if trade then ask = "saw your message in trade. " .. ask:gsub("^%l", string.upper) end
-  local text = "Hey, " .. ask .. " I'm in " .. GetRealZoneText()
+  ask = ask:gsub("^[Cc]ould I ", "Could I please ")
+  if trade then ask = "I saw your trade message. " .. ask end
+  local text = "Hi! " .. ask .. " I'm in " .. GetRealZoneText()
   if lane.offer ~= "" then text = text .. " and can pay " .. lane.offer end
   text = text .. "."
   -- keep the addon's name in here: the other side's addon looks for it to spot a request
-  if not db.users[who(name)] then text = text .. " I'm using the Ear Licker Services addon. It's free on CurseForge if you'd like it too, and lets you turn these off." end
-  text = text .. " Thanks :)"
+  if not db.users[who(name)] then text = text .. " (Sent with Ear Licker Services, free on CurseForge.)" end
+  text = text .. " Thank you!"
   return text
 end
 

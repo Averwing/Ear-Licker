@@ -8,7 +8,7 @@
 - The list of sellers near you now opens as soon as you pick water, food or a portal, and is never on screen together with the card that asks you to send a whisper.
 - It now says "Hey, I found these people near you," and Waypoint no longer repeats it on the page.
 - A seller someone has just whispered is left alone for 10 minutes, or 5 when they were asked from the list. Players with the add-on now pass this to everyone nearby, their group and their guild.
-- Whispers to players without the add-on now say it's free on CurseForge.
+- Whispers are shorter and more polite, and mention the add-on is free on CurseForge.
 - Asking a seller from the list who advertised in trade sends a whisper that says you saw their message there.
 
 ## v1.3.9
