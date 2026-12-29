@@ -2089,7 +2089,6 @@ do
     row:Hide()
     rows[i] = row
   end
-  local WHAT = { "water", "food", "portals" }
   function fill()
     local list = nearby()
     for i, row in ipairs(rows) do
@@ -2105,8 +2104,8 @@ do
       end
     end
     local n = math.min(#list, #rows)
-    local w = list[1] and list[1].want or (wants()[1] and wants()[1].want)
-    sub:SetText(w and ("Offering local " .. WHAT[w.service] .. ". Ask them now, no waiting.") or "Pick water, food or a portal and press Whisper.")
+    sub:SetText(n > 1 and "Hey, I found these people near you." or n == 1 and "Hey, I found this person near you."
+      or "Pick water, food or a portal and press Whisper.")
     empty:SetShown(n == 0)
     side:SetHeight(n == 0 and 140 or 94 + n * ROW_H)
     return n
