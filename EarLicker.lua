@@ -1315,27 +1315,32 @@ end
 local function timesAsked(name)
   local list, recent = asked[who(name)] or {}, {}
   for _, entry in ipairs(list) do
-    if time() - entry.at < WINDOW then recent[#recent + 1] = entry end
+    if time() - entry.at < (entry.wait or WINDOW) then recent[#recent + 1] = entry end
   end
   asked[who(name)] = recent
   return #recent
 end
-local function noteAsked(name, by)
+local function noteAsked(name, by, wait) -- wait: a shorter break, for someone asked from the list of sellers
   timesAsked(name) -- drops old entries
   local list = asked[who(name)]
   for _, entry in ipairs(list) do
     if entry.by == by and time() - entry.at < 60 then return end
   end
-  list[#list + 1] = { at = time(), by = by }
+  list[#list + 1] = { at = time(), by = by, wait = wait }
 end
-local function tellPeers(name) -- addon users seen in the last 10 minutes
+local function tellPeers(name, short) -- addon users seen in the last 10 minutes
+  local word = "!" .. who(name) .. (short and ";5" or "")
   local n = 0
   for peer, seen in pairs(peers) do
     if n >= 20 then break end
     if GetTime() - seen < WINDOW and peer ~= who(name) then
-      notices[#notices + 1] = { to = peer, text = "!" .. who(name) }
+      notices[#notices + 1] = { to = peer, text = word }
       n = n + 1
     end
+  end
+  -- and everyone in earshot, my group and my guild, ahead of anything else waiting to be sent
+  for _, dist in ipairs({ "YELL", IsInGroup() and (IsInRaid() and "RAID" or "PARTY") or false, IsInGuild() and "GUILD" or false }) do
+    if dist then table.insert(notices, 1, { dist = dist, text = word }) end
   end
 end
 local function ping(name)
@@ -1407,7 +1412,8 @@ C_Timer.NewTicker(1.5, function() -- paced so the game doesn't throttle us
     if note.dist then
       -- a note can wait here through a fight or a dungeon, so look again: am I still in that guild or group?
       local still
-      if note.dist == "GUILD" then still = IsInGuild() else still = note.dist == groupChannel() end
+      if note.dist == "YELL" then still = true
+      elseif note.dist == "GUILD" then still = IsInGuild() else still = note.dist == groupChannel() end
       if still then C_ChatInfo.SendAddonMessage(PREFIX, note.text, note.dist) end
     else
       C_ChatInfo.SendAddonMessage(PREFIX, note.text, "WHISPER", note.to)
@@ -1511,6 +1517,12 @@ share:SetScript("OnEvent", function(_, event, arg1, text, dist, sender)
       end
       return
     end
+    local target = text:match("^!(.+)$") -- someone just whispered this seller: leave them be for a while
+    if target then
+      local name = target:match("^(.-);5$")
+      if #target <= 60 then noteAsked(name or target, from, name and 300 or nil) end
+      return
+    end
     local ver = text:match("v=([%d%.]+);")
     if ver then newVersion(ver) end
     if dist and dist ~= "WHISPER" then -- shared with the whole guild or group: only the version matters
@@ -1523,8 +1535,6 @@ share:SetScript("OnEvent", function(_, event, arg1, text, dist, sender)
       if token == "off" or token == "out" then db.off[from] = token
       elseif token == "taxi" or token == "group" then busy[from] = { state = token, at = GetTime() } end
     end
-    local target = text:match("^!(.+)$")
-    if target then noteAsked(target, from) end
     local cut = text:find(";C;", 1, true) -- helper ratings first, then customer ratings
     local helperPart = cut and text:sub(1, cut) or text
     local custPart = cut and text:sub(cut + 3) or ""
@@ -1688,7 +1698,7 @@ local function offerText()
   return table.concat(tip, " ")
 end
 
-local function message(lane, tier, name)
+local function message(lane, tier, name, trade)
   local s = services[lane.service]
   local ask
   if lane.service <= 2 then
@@ -1697,12 +1707,14 @@ local function message(lane, tier, name)
   else
     ask = s.ask:format(lane.dest)
   end
-  local text = "Hey, " .. ask .. " I'm in " .. GetRealZoneText()
+  ask = ask:gsub("^[Cc]ould I ", "Could I please ")
+  if trade then ask = "I saw your trade message. " .. ask end
+  local text = "Hi! " .. ask .. " I'm in " .. GetRealZoneText()
   if lane.offer ~= "" then text = text .. " and can pay " .. lane.offer end
   text = text .. "."
   -- keep the addon's name in here: the other side's addon looks for it to spot a request
-  if not db.users[who(name)] then text = text .. " I'm using the Ear Licker Services addon, which also lets you turn these messages off once installed." end
-  text = text .. " Thanks :)"
+  if not db.users[who(name)] then text = text .. " (Sent with the Ear Licker Services addon.)" end
+  text = text .. " Thank you!"
   return text
 end
 
@@ -1742,7 +1754,7 @@ local function stop(lane, why)
   if why then status:SetText(why) end
 end
 local function stopAll(why)
-  for _, lane in pairs(lanes) do stop(lane) end
+  for _, lane in pairs(lanes) do stop(lane); lane.want = nil end
   for key, at in pairs(readyAt) do -- nothing sent yet: only a short wait. Once a whisper is out, the timer keeps going
     if not whispered[key] then readyAt[key] = math.min(at, GetTime() + 10) end
   end
@@ -1753,6 +1765,7 @@ local function dropCard() -- close the card and stop that search; nothing is sen
   local lane = cardLane
   if not lane then popup:Hide() return end
   stop(lane, "Stopped.")
+  lane.want = nil
   if readyAt[lane.key] and not whispered[lane.key] then readyAt[lane.key] = math.min(readyAt[lane.key], GetTime() + 10) end
 end
 button(popup, "X", 24, 266, -10, dropCard)
@@ -1848,11 +1861,14 @@ end
 C_Timer.NewTicker(0.2, paintWhisper)
 
 -- people offering in trade, general, say or yell go to the front of the queue
+-- and while I'm already looking, Waypoint pops up to offer the ones near me straight away
 do
   local ads = {} -- who -> what they offered, and where I heard it
+  local seen = {} -- who -> when their nameplate last showed, so I know they're near me
   local words = { -- what's offered, by the service number: water, food, portal, summon
     { water = true }, { food = true }, { portal = true, portals = true, port = true, ports = true, porting = true },
     { summon = true, summons = true, summ = true, summs = true, summoning = true } }
+  local SHORT = { Orgrimmar = "org", Undercity = "uc", ["Thunder Bluff"] = "tb", ["Stormwind City"] = "sw", Darnassus = "darn" }
   local function has(text, ...)
     for i = 1, select("#", ...) do
       if text:find(" " .. select(i, ...) .. " ", 1, true) then return true end
@@ -1874,6 +1890,51 @@ do
     end
     return found
   end
+  -- trade reaches every city, so it only counts as near when I've seen them close by or the line names where I am
+  local function tradeNear(short, text)
+    if seen[short] and GetTime() - seen[short] < 300 then return true end
+    local low, zone = " " .. text:lower():gsub("[^%w']+", " ") .. " ", GetRealZoneText()
+    for _, place in ipairs({ zone, GetSubZoneText() }) do
+      if place and place ~= "" and low:find(" " .. place:lower() .. " ", 1, true) then return true end
+    end
+    return SHORT[zone] ~= nil and low:find(" " .. SHORT[zone] .. " ", 1, true) ~= nil
+  end
+  local function clean(text) -- no colours, links or icons in the list
+    return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|", "/"))
+  end
+  ns.levels = {} -- levels I've seen, from someone close by or a search
+  -- any portal offer counts for every city, as long as the mage is high enough (unknown levels are given the benefit)
+  function ns.canPort(name, dest)
+    local zone, level = cityZones[dest or ""], ns.levels[who(name)]
+    return not level or level >= ((zone == "Thunder Bluff" or zone == "Darnassus") and 50 or 40)
+  end
+  function ns.price(text) -- what their post says they charge, if it says
+    local low = " " .. text:lower() .. " "
+    local g = low:match("(%d+)%s*g%f[%A]") or low:match("(%d+)%s*gold%f[%A]")
+    local sv
+    for n, rest in low:gmatch("(%d+)%s*s%f[%A](%s*%a*)") do
+      if not (rest:find("water") or rest:find("food")) then sv = n break end -- "55s water" is the level
+    end
+    sv = sv or low:match("(%d+)%s*silver%f[%A]")
+    if g or sv then
+      local out = (g and g .. "g" or "") .. (g and sv and " " or "") .. (sv and sv .. "s" or "")
+      if low:find("stack", 1, true) then out = out .. " a stack" end
+      return "asks " .. out
+    end
+    if low:find("%f[%a]free%f[%A]") then return "free" end
+    if low:find("%f[%a]tips?%f[%A]") then return "for tips" end
+  end
+  function ns.levelFrom(text) -- a mage level their post gives away, only when there's no doubt
+    local low = " " .. text:lower():gsub("[^%w]+", " ") .. " "
+    -- only a level 60 mage can make the top water and food
+    for _, sign in ipairs({ " 55 water ", " 55 food ", " lvl55 water ", " lvl55 food ", " crystal water ", " cinnamon roll" }) do
+      if low:find(sign, 1, true) then return 60 end
+    end
+    local n = tonumber(low:match(" (%d%d) mage ") or low:match(" lvl (%d%d) mage ") or low:match(" level (%d%d) mage ")
+      or low:match(" mage lvl (%d%d) ") or low:match(" mage level (%d%d) ") or low:match(" lvl(%d%d) mage "))
+    return n and n >= 1 and n <= 60 and n or nil
+  end
+  local quick -- set further down: Waypoint's pop-up
   local function heard(event, text, sender, guid, channel)
     local found = ns.offers(text)
     if not found or not guid or not GetPlayerInfoByGUID then return end
@@ -1884,13 +1945,47 @@ do
       if services[service].class == class then any = true else found[service] = nil end
     end
     if not any then return end
-    -- say, yell and general chat only carry from nearby; trade reaches every city
-    local near = (event ~= "CHAT_MSG_CHANNEL" or (channel or ""):find("General", 1, true)) and GetRealZoneText() or nil
-    ads[who(sender)] = { at = GetTime(), name = sender, class = class, offers = found, near = near }
+    -- every mage can make water and food, said or not ("the port" alone is usually the harbour, so it doesn't count)
+    if class == "MAGE" and (found[1] or found[2] or has(" " .. text:lower():gsub("[^%w]+", " ") .. " ",
+      "portal", "portals", "ports", "porting", "wts", "selling", "offering")) then found[1], found[2] = true, true end
+    local short, where = who(sender), "Say"
+    if event == "CHAT_MSG_YELL" then where = "Yell"
+    elseif event == "CHAT_MSG_CHANNEL" then where = (channel or ""):find("Trade", 1, true) and "Trade" or (channel or ""):find("General", 1, true) and "General" or nil end
+    -- say, yell and general chat only carry from nearby; trade only when tradeNear says so
+    local near = (where == "Trade" and tradeNear(short, text) or (where and where ~= "Trade")) and GetRealZoneText() or nil
+    local told = class == "MAGE" and ns.levelFrom(clean(text))
+    if told then ns.levels[short] = told end
+    ads[short] = { at = GetTime(), name = sender, class = class, offers = found, near = near, where = where or "Chat",
+      text = clean(text), price = ns.price(clean(text)) }
+    if near and quick then quick() end
   end
   local ear = CreateFrame("Frame")
-  for _, event in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL" }) do ear:RegisterEvent(event) end
+  for _, event in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "NAME_PLATE_UNIT_ADDED",
+    "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED" }) do ear:RegisterEvent(event) end
+  local function learn(unit) -- note a player's level when I can see it
+    if not UnitIsPlayer(unit) then return end
+    local full, level = GetUnitName(unit, true), UnitLevel(unit)
+    if not full or not level or (issecretvalue and (issecretvalue(full) or issecretvalue(level))) then return end
+    if level > 0 then ns.levels[who(full)] = level end
+  end
   ear:SetScript("OnEvent", function(_, event, text, sender, ...)
+    if event == "UPDATE_MOUSEOVER_UNIT" then return learn("mouseover") end
+    if event == "PLAYER_TARGET_CHANGED" then return learn("target") end
+    if event == "NAME_PLATE_UNIT_ADDED" then -- someone close by: a trade ad of theirs counts as near
+      local unit = text
+      if not (UnitIsPlayer(unit) and not UnitIsUnit(unit, "player")) then return end
+      local full = GetUnitName(unit, true)
+      if not full or (issecretvalue and issecretvalue(full)) then return end
+      local short = who(full)
+      seen[short] = GetTime()
+      learn(unit)
+      local ad = ads[short]
+      if ad and not ad.near and ad.where == "Trade" and GetTime() - ad.at < 600 then
+        ad.near = GetRealZoneText()
+        if quick then quick() end
+      end
+      return
+    end
     local channel, guid = select(7, ...), select(10, ...) -- the event's 9th and 12th values
     if issecretvalue and (issecretvalue(text) or issecretvalue(sender) or issecretvalue(guid) or issecretvalue(channel)) then return end
     if not text or not sender or who(sender) == UnitName("player") then return end
@@ -1901,18 +1996,284 @@ do
     return ad and GetTime() - ad.at < 600 and ad.offers[service] and ad or nil
   end
   -- put them first: anyone the search found, then those heard close by that it missed
-  function ns.addAds(queue, service, zone)
+  function ns.addAds(queue, service, zone, dest)
     local inList = {}
     for _, p in ipairs(queue) do inList[who(p.name)] = true; p.ad = ns.adFor(p.name, service) and score(p.name) >= 2.5 or nil end
     if service == 4 then return end -- a summoner can be anywhere, so only the search can place them
     for short, ad in pairs(ads) do
       if not inList[short] and ns.adFor(short, service) and ad.near == zone and score(short) >= 2.5
-        and short ~= db.last and not tried[ad.name] and not tried[short] then
-        local tier = service <= 2 and bestTier(service, 60) or nil
-        if service > 2 or tier then queue[#queue + 1] = { name = ad.name, level = 0, tier = tier, ad = true } end
+        and short ~= db.last and not tried[ad.name] and not tried[short] and (service ~= 3 or ns.canPort(short, dest)) then
+        local tier = service <= 2 and bestTier(service, ns.levels[short] or 60) or nil
+        if service > 2 or (tier and tier == bestTier(service, 60)) then queue[#queue + 1] = { name = ad.name, level = 0, tier = tier, ad = true } end
       end
     end
   end
+
+  -- What I'm looking for: set when I click Whisper, kept for 10 minutes or until it's settled.
+  -- Only water, food and portals: a warlock near me isn't where I want to be summoned to.
+  local function wants()
+    local lane = lanes.MAGE
+    local w = lane.want
+    if w and not (GetTime() < w.untilAt and w.service <= 3) then lane.want, w = nil, nil end
+    if win:IsShown() and selected <= 3 then -- what's picked on the book, even before Whisper
+      w = { service = selected, dest = destName, offer = offerText(), stacks = selected <= 2 and ns.stacks() or nil }
+    end
+    return w and { { lane = lane, want = w } } or {}
+  end
+  -- sellers near me for what I want, newest first
+  local function nearby()
+    local list, zone = {}, GetRealZoneText()
+    for _, l in ipairs(wants()) do
+      local w = l.want
+      for short, ad in pairs(ads) do
+        if GetTime() - ad.at > 600 then ads[short] = nil
+        elseif ad.near == zone and ad.offers[w.service] and score(short) >= 2.5 and timesAsked(ad.name) < LIMIT
+          and not blockedReason(ad.name) and not l.lane.asked[ad.name]
+          and (w.service ~= 3 or ns.canPort(short, w.dest)) and (w.service > 2 or bestTier(w.service, ns.levels[short] or 60) == bestTier(w.service, 60)) then
+          list[#list + 1] = { ad = ad, short = short, lane = l.lane, want = w }
+        end
+      end
+    end
+    table.sort(list, function(a, b) return a.ad.at > b.ad.at end)
+    return list
+  end
+
+  -- the list: a panel on the left side of the book, with a button to ask each seller now
+  local SIDE_W = 272
+  local side = CreateFrame("Frame", "EarLickerNearbyPanel", book)
+  side:SetSize(SIDE_W, 150)
+  side:SetPoint("TOPRIGHT", book, "TOPLEFT", 10, -96) -- tucked against the cover, under its top edge
+  side:SetFrameLevel(book:GetFrameLevel() + 30)
+  side:EnableMouse(true)
+  panel(side)
+  side:Hide()
+  local badge = ns.map(side:CreateTexture(nil, "ARTWORK"), "Mascots")
+  badge:SetTexCoord(0.75, 1, 0.75, 1)
+  badge:SetSize(58, 58)
+  badge:SetPoint("TOPLEFT", 12, -10)
+  local face = ns.map(side:CreateTexture(nil, "OVERLAY"), "Mascots")
+  face:SetTexCoord(0, 0.125, 0, 0.125) -- Waypoint
+  face:SetSize(54, 54)
+  face:SetPoint("CENTER", badge, 0, 2)
+  local head = ns.text(side, 18, ns.GOLD, true)
+  head:SetPoint("TOPLEFT", 76, -18)
+  head:SetText("Selling near you")
+  local sub = ns.text(side, 12, { 0.85, 0.75, 0.56 })
+  sub:SetPoint("TOPLEFT", 76, -42)
+  sub:SetWidth(SIDE_W - 96)
+  local closed -- X pressed: stays shut until someone new turns up
+  button(side, "X", 24, SIDE_W - 36, -10, function() closed = true; side:Hide() end)
+  local line = side:CreateTexture(nil, "ARTWORK")
+  line:SetColorTexture(1, 0.86, 0.5, 0.35)
+  line:SetSize(SIDE_W - 32, 1)
+  line:SetPoint("TOPLEFT", 16, -76)
+  local empty = ns.text(side, 14, ns.CREAM)
+  empty:SetPoint("TOPLEFT", 18, -88)
+  empty:SetWidth(SIDE_W - 36)
+  empty:SetText("Nobody near you is offering what you're looking for right now.")
+  local rows, fill = {}, nil
+  -- ask each seller's add-on to answer, so the whisper only names Ear Licker to those without it
+  local pinged, waiting = {}, {}
+  local function ping(name)
+    local short = who(name)
+    if db.users[short] or (pinged[short] and GetTime() - pinged[short] < 60) then return end
+    pinged[short] = GetTime()
+    table.insert(notices, 1, { to = name, text = "?" })
+  end
+
+  local function ask(e)
+    local ad, lane = e.ad, e.lane
+    local now = wants()[1]
+    local w = now and now.want or e.want -- the offer as it reads now
+    local name = ad.name
+    if w.service == 3 and not w.dest then status:SetText("Click a place on the map first.") return end
+    if InCombatLockdown() then status:SetText("Can't send during combat. Try again after.") return end
+    if timesAsked(name) >= LIMIT then status:SetText(who(name) .. " was just whispered. Try again in a few minutes.") fill() return end
+    local why = blockedReason(name)
+    if why then status:SetText(who(name) .. " " .. why .. ".") fill() return end
+    local tier = w.service <= 2 and bestTier(w.service, ns.levels[who(name)] or 60) or nil
+    if w.service <= 2 and not tier then return end
+    ping(name)
+    local at = pinged[who(name)]
+    if not db.users[who(name)] and at and GetTime() - at < 1.9 then -- give their add-on a moment to answer
+      if not waiting[name] then
+        waiting[name] = true
+        C_Timer.After(2 - (GetTime() - at), function() waiting[name] = nil; ask(e) end)
+      end
+      status:SetText("One moment...")
+      return
+    end
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    ns.sending(name)
+    send(message(w, tier, name, ad.where == "Trade"), "WHISPER", nil, name)
+    noteAsked(name, "me", 300)
+    db.helpers[who(name)] = time()
+    db.served[who(name)] = { at = time(), kind = kinds[w.service], met = false, tip = w.offer ~= "" and w.offer or nil }
+    tellPeers(name, true)
+    tried[name], lane.asked[name], lane.last, db.last = true, true, name, name
+    db.jobDone = nil
+    setRate(nil)
+    if lane.service then -- a search is running: wait on this seller, and the person after them comes in 2 minutes
+      if cardLane == lane then
+        if lane.card and lane.card.name ~= name then table.insert(lane.queue, 1, lane.card) end -- they come back first
+        hideCard()
+      end
+      lane.nextAt, waitDismissed = GetTime() + 120, false
+      readyAt[lane.key], whispered[lane.key] = lane.nextAt, true
+      if lane.ticker then lane.ticker:Cancel() end
+      lane.ticker = C_Timer.NewTimer(120, function() offerNext(lane) end)
+    end
+    status:SetText("Whispered " .. who(name) .. ", who is selling near you.")
+    ns.chat("sent")
+    fill()
+  end
+
+  local ROW_H = 72
+  for i = 1, 5 do
+    local row = CreateFrame("Button", nil, side)
+    row:SetSize(SIDE_W - 28, ROW_H - 6)
+    row:SetPoint("TOPLEFT", 14, -84 - (i - 1) * ROW_H)
+    ns.nine(row, "lite", 8)
+    row.name = ns.text(row, 15, ns.INK)
+    row.name:SetPoint("TOPLEFT", 10, -8)
+    row.name:SetWidth(SIDE_W - 130)
+    if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+    row.where = ns.text(row, 12, ns.BROWN)
+    row.where:SetPoint("TOPLEFT", 10, -28)
+    row.where:SetWidth(SIDE_W - 130)
+    row.info = ns.text(row, 12, ns.INK) -- level, rating and price
+    row.info:SetPoint("TOPLEFT", 10, -46)
+    row.info:SetWidth(SIDE_W - 48)
+    if row.info.SetWordWrap then row.info:SetWordWrap(false) end
+    row.go = ns.button(row, "Whisper", 86, 30, SIDE_W - 120, -10, function() if row.e then ask(row.e) end end, "btn", 13)
+    row:SetScript("OnEnter", function(self) -- their whole message on hover
+      if not self.e then return end
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+      GameTooltip:SetText(self.e.short)
+      GameTooltip:AddLine(self.e.ad.text or "", 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    row.go:HookScript("OnEnter", function() row:GetScript("OnEnter")(row) end)
+    row.go:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    row:Hide()
+    rows[i] = row
+  end
+  function fill()
+    local list = nearby()
+    for i, row in ipairs(rows) do
+      local e = list[i]
+      row.e = e
+      if e then
+        ping(e.ad.name)
+        local mins = math.floor((GetTime() - e.ad.at) / 60)
+        row.name:SetText(e.short:match("^[^%-]+") or e.short)
+        row.where:SetText(e.ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago"))
+        local level, avg, n = ns.levels[e.short], score(e.short)
+        row.info:SetText((level and "Level " .. level or "Level not seen") .. ", "
+          .. (n > 0 and ("%.1f stars"):format(avg) or "no rating yet") .. (e.ad.price and ", " .. e.ad.price or ""))
+        row:Show()
+      else
+        row:Hide()
+      end
+    end
+    local n = math.min(#list, #rows)
+    sub:SetText(n > 1 and "Hey, I found these people near you." or n == 1 and "Hey, I found this person near you."
+      or "Pick water, food or a portal and press Whisper.")
+    empty:SetShown(n == 0)
+    side:SetHeight(n == 0 and 140 or 94 + n * ROW_H)
+    return n
+  end
+  -- keep the panel on screen with the book: the window's clamp grows to take it in
+  side:SetScript("OnShow", function(self)
+    win:SetClampRectInsets(-(SIDE_W - 10), 0, 0, 0)
+    self:SetAlpha(0)
+    self.fade = 0
+  end)
+  side:SetScript("OnHide", function(self) self.manual = nil; win:SetClampRectInsets(0, 0, 0, 0) end)
+  side:SetScript("OnUpdate", function(self, elapsed) -- a quick fade in
+    if self.fade and self.fade < 1 then
+      self.fade = math.min(1, self.fade + elapsed * 5)
+      self:SetAlpha(self.fade)
+    end
+  end)
+  local function showList() -- open the book on the map page, with the panel out
+    if popup:IsShown() then status:SetText("Choose Send whisper or Skip first.") return end
+    closed, side.manual = nil, true
+    if not win:IsShown() then
+      if InCombatLockdown() then return end
+      ns.open(1)
+    end
+    fill()
+    side:Show()
+  end
+  ns.showNearby = showList
+  -- Waypoint's pop-up for when the book is closed: the same fox as on the book
+  local pop = CreateFrame("Frame", "EarLickerNearbyBox", UIParent)
+  pop:SetSize(430, 160)
+  pop:SetPoint("TOP", 0, -150)
+  panel(pop)
+  pop:SetFrameStrata("FULLSCREEN_DIALOG")
+  pop:SetMovable(true)
+  pop:EnableMouse(true)
+  pop:SetClampedToScreen(true)
+  pop:RegisterForDrag("LeftButton")
+  pop:SetScript("OnDragStart", pop.StartMoving)
+  pop:SetScript("OnDragStop", pop.StopMovingOrSizing)
+  pop:Hide()
+  local popBadge = ns.map(pop:CreateTexture(nil, "ARTWORK"), "Mascots")
+  popBadge:SetTexCoord(0.75, 1, 0.75, 1)
+  popBadge:SetSize(100, 100)
+  popBadge:SetPoint("TOPLEFT", 14, -18)
+  local pet = ns.map(pop:CreateTexture(nil, "OVERLAY"), "Mascots")
+  pet:SetTexCoord(0, 0.125, 0, 0.125) -- Waypoint
+  pet:SetSize(92, 92)
+  pet:SetPoint("CENTER", popBadge, 0, 4)
+  local tag = ns.text(pop, 15, ns.GOLD, true)
+  tag:SetPoint("TOP", popBadge, "BOTTOM", 0, -4)
+  tag:SetText("Waypoint")
+  local say = ns.text(pop, 16, ns.CREAM)
+  say:SetPoint("TOPLEFT", 128, -24)
+  say:SetWidth(284)
+  say:SetSpacing(3)
+  say:SetText("Hey, I found someone locally a little bit quicker. Would you like to see the list?")
+  ns.button(pop, "Show list", 120, 26, 128, -110, function() pop:Hide(); showList() end, "btn", 14)
+  ns.button(pop, "Not now", 100, 26, 258, -110, function() pop:Hide() end, "btn", 14)
+  win:HookScript("OnShow", function() pop:Hide() end) -- the panel on the book takes over
+
+  -- the list follows what's picked, folds away when nobody is left, and is never up together with the whisper card
+  local function update(fresh)
+    if popup:IsShown() then side:Hide() return end
+    if fresh then closed = nil end
+    if not db or closed or not win:IsShown() then return end
+    if fill() > 0 then side:Show() elseif not side.manual then side:Hide() end
+  end
+  function ns.picked() update(true) end
+  popup:HookScript("OnShow", function() side:Hide(); pop:Hide() end)
+  popup:HookScript("OnHide", function() C_Timer.After(0, function() update() end) end)
+  win:HookScript("OnShow", function() C_Timer.After(0, function() update() end) end)
+  C_Timer.NewTicker(2, function() if book:IsVisible() then update() end end)
+
+  local told = {} -- he speaks up once for each seller, every 10 minutes
+  function quick()
+    if not db or popup:IsShown() then return end
+    local new
+    for _, e in ipairs(nearby()) do
+      if not told[e.short] or GetTime() - told[e.short] > 600 then told[e.short], new = GetTime(), true end
+    end
+    if side:IsShown() then fill() end
+    if not new then return end
+    if win:IsShown() and book:IsShown() then -- book open: the panel comes out, and says it there
+      closed = nil
+      fill()
+      side:Show()
+      return
+    end
+    if pop:IsShown() or InCombatLockdown() then return end
+    pop:Show()
+    if SOUNDKIT and SOUNDKIT.TELL_MESSAGE then PlaySound(SOUNDKIT.TELL_MESSAGE) end
+  end
+  ns.quickCheck = function() C_Timer.After(0.5, quick) end -- after Whisper: someone may have offered before I clicked
 end
 
 local started
@@ -1933,6 +2294,9 @@ local function search(self)
   stop(lane)
   lane.service, lane.dest, lane.offer = selected, destName, offerText()
   lane.stacks = selected <= 2 and ns.stacks() or nil
+  -- what I'm after, so Waypoint can offer sellers near me while I wait
+  lane.want = { service = selected, dest = destName, offer = lane.offer, stacks = lane.stacks, untilAt = GetTime() + 600 }
+  if ns.quickCheck then ns.quickCheck() end
   pendingLane = lane
   lastSearch, started = GetTime(), true
   lane.key = coolKey()
@@ -1971,16 +2335,18 @@ local function showResults()
   lane.queue = queue
   for i = 1, C_FriendList.GetNumWhoResults() do
     local info = C_FriendList.GetWhoInfo(i)
+    if info and info.fullName and info.level and info.level > 0 then ns.levels[who(info.fullName)] = info.level end
     if info and info.filename == wanted and info.area == searchZone and Ambiguate(info.fullName, "short") ~= me
       and info.fullName ~= db.last and not tried[info.fullName] then
       local tier = service <= 2 and bestTier(service, info.level)
       local minLevel = (service == 4 and 21) or (service == 3 and 40) or 1
-      if info.level >= minLevel and (service > 2 or tier) then
+      if info.level >= minLevel and (service > 2 or tier) and (service ~= 3 or ns.canPort(info.fullName, lane.dest))
+        and (service > 2 or tier == bestTier(service, 60)) then -- only mages who can make my best water or food
         queue[#queue + 1] = { name = info.fullName, level = info.level, tier = tier }
       end
     end
   end
-  ns.addAds(queue, service, searchZone)
+  ns.addAds(queue, service, searchZone, lane.dest)
   table.sort(queue, function(a, b) -- people offering in chat first, then my water/food rank, then best rated, then people who have the addon too
     if (a.ad and 1 or 0) ~= (b.ad and 1 or 0) then return a.ad and true or false end
     if service <= 2 and a.tier ~= b.tier then return a.tier > b.tier end
@@ -1991,7 +2357,8 @@ local function showResults()
     return a.level > b.level
   end)
   if #queue == 0 then
-    stop(lane, "Nobody new found in " .. searchZone .. ".")
+    stop(lane, "Nobody new found in " .. searchZone
+      .. (service <= 2 and " who can make level " .. (bestTier(service, 60) or 1) .. " " .. services[service].name:lower() or "") .. ".")
     ns.chat("nobody")
     return
   end
@@ -2090,6 +2457,7 @@ local function choose(i)
   end
   clearRows()
   paintDots()
+  if ns.picked then ns.picked() end
 end
 for i, info in ipairs({ { "water", "Water" }, { "food", "Food" }, { "port", "Portal" }, { "summon", "Summon" } }) do
   local b = CreateFrame("Button", nil, book)
@@ -2723,6 +3091,7 @@ SlashCmdList.EARLICKER = function(text)
   end
   if text == "tabs" then return ns.tabReport() end
   if text == "summon" then return ns.summonReport() end
+  if text == "nearby" then return ns.showNearby() end
   if text ~= "portal" then return toggle() end
   if not ns.offerPortal() then print("|cffffb84dEar Licker Services:|r there's no mage in your group who can open a city portal.") end
 end
@@ -2822,6 +3191,7 @@ win:SetScript("OnEvent", function(_, event, name, sender)
       for who in pairs(lane.asked) do
         if lane.ticker and Ambiguate(who, "none") == Ambiguate(sender, "none") then
           stop(lane, Ambiguate(who, "short") .. " replied. Stopped whispering for " .. kinds[lane.service]:lower() .. ".")
+          lane.want = nil
           break
         end
       end
@@ -2831,6 +3201,7 @@ win:SetScript("OnEvent", function(_, event, name, sender)
       for who in pairs(lane.asked) do
         if lane.ticker and UnitInParty(Ambiguate(who, "none")) then
           stop(lane, "You're grouped. Stopped whispering for " .. kinds[lane.service]:lower() .. ".")
+          lane.want = nil
           break
         end
       end
