@@ -2859,7 +2859,7 @@ local serviceButton = ns.check(settings, "Taking requests", "Off means nobody ca
   self:Tick(not db.outOfService)
   tellState()
 end)
-local trackButton = ns.check(settings, "Helper tracker", "A compass to the mage you asked, once they join your group.", 18, -96, function(self)
+local trackButton = ns.check(settings, "Helper tracker", "Points to your mage once they join your group.", 18, -96, function(self)
   db.noTracker = not db.noTracker or nil
   self:Tick(not db.noTracker)
 end)
@@ -2868,6 +2868,7 @@ ns.tradeButton = ns.check(settings, "Open trade for me", "When you reach the mag
   self:Tick(not db.noTrade)
 end)
 ns.tradeButton:SetWidth(370)
+serviceButton:SetWidth(410); trackButton:SetWidth(410) -- stop short of the right-hand column
 local dungeonButton = ns.check(settings, "Dungeon pop-ups", "Food, water, portals and summons from your group.", 450, -100, function(self)
   db.noDungeon = not db.noDungeon or nil
   self:Tick(not db.noDungeon)

@@ -1,5 +1,11 @@
 # Ear Licker Services - Changelog
 
+## v1.4.1
+
+**Release name:** Ear Licker Services v1.4.1
+
+- Fixed words overlapping in Settings for characters who aren't mages or warlocks.
+
 ## v1.4.0
 
 **Release name:** Ear Licker Services v1.4.0
