@@ -1,8 +1,7 @@
 # Ear Licker Services - Changelog
 
 ## v1.4.5
-- Enchant Services and Lock Picking now show a short "how it works" window the first time you open each one.
-- A little picture of the trade window shows where your item or lockbox goes.
+- The first time you open Enchant Services or Lock Picking, a "how it works" page shows in the book, with a picture of where your item or lockbox goes in the trade window. Press Next to carry on.
 - The Ratings/Settings tab is now green, so every tab has its own color.
 
 ## v1.4.4
