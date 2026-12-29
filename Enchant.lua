@@ -264,6 +264,8 @@ end
 local function flip(back)
   turned, backward = GetTime(), back
   if back then paper:SetVertexColor(1, 1, 1) else paper:SetVertexColor(0.9, 0.82, 1) end
+  -- the edge matches the tab I clicked: red for the map, purple for enchanting
+  if back then edge:SetColorTexture(0.72, 0.13, 0.11, 0.95) else edge:SetColorTexture(0.25, 0.05, 0.4, 0.55) end
   turn(0)
   leaf:Show()
   if PlaySound then PlaySound(836) end -- the spellbook's page turn
