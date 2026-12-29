@@ -13,7 +13,7 @@
 - Your whisper to an enchanter without Ear Licker now names the add-on.
 - Removed the big titles from the top of the pages.
 - Click an enchanter to read the message they posted in chat.
-- The page now turns back when you return to the map.
+- The page now turns back, with a red edge, when you return to the map.
 - Waypoint is out of his circle, and he chats with you on every page.
 - Close WoW completely and open it again after updating.
 
