@@ -219,8 +219,14 @@ local function needs(mage) -- the water and food this mage can make that I don't
   return water and not carrying(WATER, water) and water or nil, food and not carrying(FOOD, food) and food or nil
 end
 local offeredMage, offeredNeeds -- who and what the open window is about
-local function offerDrinks(mage)
+local function wants(mage) -- what I'm short of, leaving out what I've asked for and am still waiting on
   local water, food = needs(mage)
+  local waiting = DB().run and DB().run.drinkAsked or {}
+  local function late(one) return not one or time() - one.at >= 300 end
+  return late(waiting.water) and water or nil, late(waiting.food) and food or nil
+end
+local function offerDrinks(mage)
+  local water, food = wants(mage)
   if not (water or food) then return end
   offeredMage, offeredNeeds = mage, (water and "w" or "") .. (food and "f" or "")
   local run = DB().run
@@ -246,13 +252,17 @@ local function offerDrinks(mage)
     if ask and whisper(mage, ask) then
       thankLater(mage.name, { water = w or nil, food = f or nil })
       note(mage, w and "Water" or "Food")
-      box.answered()
+      run.drinkAsked = run.drinkAsked or {}
+      if w then run.drinkAsked.water = { at = time(), level = w } end
+      if f then run.drinkAsked.food = { at = time(), level = f } end
+      run.had = true
+      box:Hide() -- not a "no": once I have it and run low again, offer again
     end
   end
   local key, name = look4place()
   askButton:SetText("Ask " .. mage.name:match("^[^%s%-]+"))
-  show(key, "Welcome to " .. nice(name or "the dungeon") .. "!", "Hi, my name is " .. NAMES[key] .. "! I've noticed that you have a mage friend with you. Would you like me to ask for some "
-    .. (water and food and "food or water" or water and "water" or "food") .. "?", function() run.asked[mage.name], run.noDrinks = true, true end) -- no means no, for every mage, all run
+  show(key, run.had and "Running low?" or "Welcome to " .. nice(name or "the dungeon") .. "!", "Hi, my name is " .. NAMES[key] .. "! I've noticed that you have a mage friend with you. Would you like me to ask for some "
+    .. (water and food and "food or water" or water and "water" or "food") .. "?", function() run.noWater = true end) -- no means no, for every mage, all run
   return true
 end
 
@@ -264,7 +274,7 @@ local function hasStone()
 end
 local function offerCookie(run)
   if select(2, UnitClass("player")) == "WARLOCK" or hasStone() then return end
-  if run.stoneAsked and time() - run.stoneAsked < 600 then return end -- still waiting for the one I asked for
+  if run.stoneAsked and time() - run.stoneAsked < 300 then return end -- still waiting for the one I asked for
   local lock
   for _, w in ipairs(helpers("WARLOCK")) do
     if w.level >= 10 then lock = w break end -- too low to know the spell
@@ -554,6 +564,11 @@ local function look()
   end
   sendThanks()
   if run and run.stoneAsked and hasStone() then run.stoneAsked = nil end -- it arrived
+  local waiting = run and run.drinkAsked
+  if waiting then
+    if waiting.water and carrying(WATER, waiting.water.level) then waiting.water = nil end
+    if waiting.food and carrying(FOOD, waiting.food.level) then waiting.food = nil end
+  end
   if not dungeon then
     if not inside then outside = GetRealZoneText() end
     if shownFor and shownFor ~= "summon" then box:Hide() shownFor = nil end
@@ -604,20 +619,19 @@ local function look()
   elseif shownFor == "cookie" and box:IsShown() then
     if hasStone() then box:Hide() shownFor = nil end -- handed one in the meantime
   elseif shownFor == "drinks" and box:IsShown() then
-    local water, food = needs(offeredMage) -- traded in the meantime?
+    local water, food = wants(offeredMage) -- traded in the meantime?
     if not (water or food) then
-      box.answered()
-      shownFor = nil
+      box:Hide()
+      shownFor, run.had = nil, true
     elseif (water and "w" or "") .. (food and "f" or "") ~= offeredNeeds then
       offerDrinks(offeredMage)
     end
   elseif not box:IsShown() then
     shownFor = nil
-    for _, mage in ipairs((run.noDrinks or iAmMage) and {} or helpers("MAGE")) do
-      if run.asked[mage.name] then break end -- one offer is enough, even with two mages
+    for _, mage in ipairs((run.noWater or iAmMage) and {} or helpers("MAGE")) do
       if offerDrinks(mage) then shownFor = "drinks" break end
       local water, food = core.bestTier(1, mage.level), core.bestTier(2, mage.level)
-      if water or food then run.asked[mage.name] = true break end -- I came with enough: don't pop up halfway through
+      if water or food then run.had = true end -- I came with enough: a later offer is for running low
     end
     if not shownFor and not run.noStone and offerCookie(run) then shownFor = "cookie" end -- after the water, one window at a time
   end

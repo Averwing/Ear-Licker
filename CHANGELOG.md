@@ -3,6 +3,7 @@
 ## v1.4.9
 
 - After you use your healthstone, "Need a cookie?" offers to ask for another.
+- After you use up the water or food you asked for, or run low later in a run, it offers to ask your mage again.
 
 ## v1.4.8
 
