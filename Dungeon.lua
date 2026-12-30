@@ -246,7 +246,7 @@ local function offerDrinks(mage)
   local key, name = look4place()
   askButton:SetText("Ask " .. mage.name:match("^[^%s%-]+"))
   show(key, "Welcome to " .. nice(name or "the dungeon") .. "!", "Hi, my name is " .. NAMES[key] .. "! I've noticed that you have a mage friend with you. Would you like me to ask for some "
-    .. (water and food and "food or water" or water and "water" or "food") .. "?", function() run.asked[mage.name] = true end)
+    .. (water and food and "food or water" or water and "water" or "food") .. "?", function() run.asked[mage.name], run.noDrinks = true, true end) -- no means no, for every mage, all run
   return true
 end
 
@@ -551,7 +551,7 @@ local function look()
     end
   elseif not box:IsShown() then
     shownFor = nil
-    for _, mage in ipairs(helpers("MAGE")) do
+    for _, mage in ipairs(run.noDrinks and {} or helpers("MAGE")) do
       if run.asked[mage.name] then break end -- one offer is enough, even with two mages
       if offerDrinks(mage) then shownFor = "drinks" break end
       local water, food = core.bestTier(1, mage.level), core.bestTier(2, mage.level)

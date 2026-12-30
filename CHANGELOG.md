@@ -6,6 +6,7 @@
 - At Blackrock Mountain it shows the mascot for Blackrock Depths, Blackrock Spire, Molten Core or Blackwing Lair instead of Waypoint.
 - A warlock anywhere inside Blackrock Mountain now counts, and you aren't offered a summon if you're inside it too.
 - "No thanks" now keeps the summon window away for two hours at that place, even if there are several warlocks.
+- "No thanks" on the mage water and food window now lasts the whole run, even if there are several mages.
 
 ## v1.4.7
 
