@@ -107,13 +107,25 @@ function ns.ifThere(name, zone, send, gone, btn)
   ns.whereIs(name, function(at)
     busy[key] = nil
     if label then btn:SetText(label); btn:SetEnabled(true) end
-    if at == nil or at == zone then send() else gone(at) end
+    if at == nil or at == zone then send() else gone(at); if ns.chat then ns.chat("left") end end
   end)
   if btn and busy[key] then -- no answer yet: say what the wait is
     label = btn:GetText()
     btn:SetText("Checking...")
     btn:SetEnabled(false)
+    if ns.chat then ns.chat("checking") end
   end
+end
+
+-- the button says it went, then goes back to what it was
+function ns.sent(btn)
+  if not btn or btn:GetText() == "Sent!" then return end
+  local label = btn:GetText()
+  btn:SetText("Sent!")
+  btn:SetEnabled(false)
+  C_Timer.After(1.5, function()
+    if btn:GetText() == "Sent!" then btn:SetText(label); btn:SetEnabled(true) end
+  end)
 end
 
 -- the same for enchanters and rogues, who may be worth asking from another zone: a second press sends anyway

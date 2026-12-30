@@ -151,7 +151,7 @@ local function whisper(ad, btn)
   if InCombatLockdown() then note:SetText("Can't send during combat. Try again after.") return end
   local who = short(ad.name)
   if not ad.checked then
-    ns.askThere(ad, note, function() ad.checked = true; whisper(ad); ad.checked = nil end, function() ads[who] = nil; paint() end, btn)
+    ns.askThere(ad, note, function() ad.checked = true; whisper(ad, btn); ad.checked = nil end, function() ads[who] = nil; paint() end, btn)
     return
   end
   local what = box and box[1]
@@ -166,6 +166,7 @@ local function whisper(ad, btn)
   ns.answered(ad.name)
   ns.pickAsked(ad.name, what)
   note:SetText("Whispered " .. who .. ".")
+  ns.sent(btn)
   ns.chat("sent")
 end
 

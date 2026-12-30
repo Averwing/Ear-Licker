@@ -314,7 +314,7 @@ local function whisper(ad, btn)
   if picked and chosen == short(ad.name) then ask(ad, picked, btn) return end -- name the enchant I picked
   if InCombatLockdown() then note:SetText("Can't send during combat. Try again after.") return end
   if not ad.checked then
-    ns.askThere(ad, note, function() ad.checked = true; whisper(ad); ad.checked = nil end, function() ads[short(ad.name)] = nil; paint() end, btn)
+    ns.askThere(ad, note, function() ad.checked = true; whisper(ad, btn); ad.checked = nil end, function() ads[short(ad.name)] = nil; paint() end, btn)
     return
   end
   local who = short(ad.name)
@@ -328,6 +328,7 @@ local function whisper(ad, btn)
   ns.enchantAsked(ad.name)
   sent[who] = { at = GetTime() }
   note:SetText("Whispered " .. who .. ".")
+  ns.sent(btn)
   ns.chat("sent")
 end
 
@@ -335,7 +336,7 @@ function ask(ad, enchant, btn)
   if InCombatLockdown() then note:SetText("Can't send during combat. Try again after.") return end
   local key = short(ad.name)
   if not ad.checked then
-    ns.askThere(ad, note, function() ad.checked = true; ask(ad, enchant); ad.checked = nil end, function() ads[key] = nil; paint() end, btn)
+    ns.askThere(ad, note, function() ad.checked = true; ask(ad, enchant, btn); ad.checked = nil end, function() ads[key] = nil; paint() end, btn)
     return
   end
   if sent[key] and sent[key].what == enchant and GetTime() - sent[key].at < 60 then
@@ -349,6 +350,7 @@ function ask(ad, enchant, btn)
   ns.answered(ad.name)
   ns.enchantAsked(ad.name, enchant)
   note:SetText("Asked " .. key .. " for " .. enchant .. ".")
+  ns.sent(btn)
   ns.chat("sent")
 end
 
