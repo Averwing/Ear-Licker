@@ -377,6 +377,10 @@ local everyone = {}
 local function lookUp() -- sort out one of the unknowns
   ns.placeNext(everyone, function(ad, at)
     if at == false then ads[short(ad.name)] = nil end
+    if at ~= nil then
+      intro.said, intro.saidUntil = ns.foundNote(ad.name, at), GetTime() + 10
+      C_Timer.After(10.1, paint)
+    end
     paint()
   end)
 end
@@ -524,9 +528,10 @@ function paint()
       row:Hide()
     end
   end
-  intro:SetText(#order > 0 and "Click a name for their enchants. Master 275+, Expert 150+."
+  intro:SetText(intro.said and GetTime() < intro.saidUntil and intro.said
+    or #order > 0 and "Click a name for their enchants. Master 275+, Expert 150+."
     or total > 0 and "No one on this list yet. Try the others below."
-    or "No enchanters yet. This list fills up as people post in chat or open for service with the add-on.")
+    or "No enchanters yet. They show up as they post or open for service.")
   local l = chosen and lists[chosen]
   local names = l and l.names
   local pages = names and math.max(1, math.ceil(#names / LINES)) or 1

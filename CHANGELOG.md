@@ -1,5 +1,10 @@
 # Ear Licker Services - Changelog
 
+## v1.5.1
+
+- Fixed the top line on an empty Lockpicking or Enchanting list running into the city buttons.
+- Removed the quick "are they still there?" lookup. The game blocks it and showed an error. Whisper sends right away, and people with no known city stay under "Other".
+
 ## v1.5.0
 
 - Enchanting and Lockpicking now have a list for each city, opening on the city you are in.
