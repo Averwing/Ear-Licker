@@ -3,6 +3,7 @@
 ## v1.4.8
 
 - The "Need a summon?" window stays up long enough to click, instead of closing on one odd reading.
+- At Blackrock Mountain it shows the mascot for Blackrock Depths, Blackrock Spire, Molten Core or Blackwing Lair instead of Waypoint.
 
 ## v1.4.7
 

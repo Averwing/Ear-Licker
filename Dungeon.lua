@@ -343,6 +343,17 @@ local function rosterZone(unit) -- where the group list says they are
   end
   if matches == 1 then return loose end
 end
+local MOUNTAIN = { depths = true, spire = true, molten = true, blackwing = true } -- all behind the one door
+local function inMountain() -- whoever in my group is already inside says which it is; otherwise guess by the group's size
+  local size = GetRaidRosterInfo and GetNumGroupMembers() or 0
+  for i = 1, size do
+    local where = open((select(7, GetRaidRosterInfo(i))))
+    local key = where and petFor(where)
+    if key and MOUNTAIN[key] then return key, where end
+  end
+  return size > 10 and "molten" or "spire", "Blackrock Mountain"
+end
+local function askKey(lock, key) return lock.name .. (MOUNTAIN[key] and "blackrock" or key) end -- asked once for the mountain
 local DOOR = 300 -- yards: some entrances are a long walk in from the mark on the map
 local function dungeonOf(unit) -- mascot and name of the dungeon they're in, or standing at the door of
   local zone = rosterZone(unit)
@@ -352,7 +363,10 @@ local function dungeonOf(unit) -- mascot and name of the dungeon they're in, or 
   if zone and petFor(zone) then return petFor(zone), zone end
   if map and petFor(map) then return petFor(map), map end
   local yards, name = toEntrance(unit)
-  if yards and yards < DOOR then return petFor(name) or "cave", name end
+  if yards and yards < DOOR then
+    if name == "Blackrock Mountain" then return inMountain() end
+    return petFor(name) or "cave", name
+  end
 end
 local function amFar(unit, key)
   local y, x, inst = spot("player")
@@ -394,7 +408,7 @@ local function offerSummon(lock, key, name)
     end
   end
   show(key, "Need a summon?", "Hi, my name is " .. NAMES[key] .. "! I've noticed that your warlock friend is already at " .. nice(name)
-    .. ", and you're still far away. Would you like me to ask for a summon?", function() DB().summons[lock.name .. key] = time() end)
+    .. ", and you're still far away. Would you like me to ask for a summon?", function() DB().summons[askKey(lock, key)] = time() end)
 end
 
 -- "/earlicker summon": says why the summon window is or isn't there, and opens it if it can
@@ -434,7 +448,7 @@ function ns.summonReport()
   if warlocks == 0 then return out("there's no warlock in your group.") end
   if found then
     db.summons = db.summons or {}
-    db.summons[found.lock.name .. found.key], db.summons.done = nil, nil -- I'm asking to see it again
+    db.summons[askKey(found.lock, found.key)], db.summons.done = nil, nil -- I'm asking to see it again
     ns.showSummon(found.lock, found.key, found.place)
   end
 end
@@ -486,7 +500,7 @@ local function look()
     if run and run.done then db.summons.done, db.summons.doneAt = run.pet or "", time() end
     local lock, key, name
     if not inside and not db.noDungeon and IsInGroup() and not UnitOnTaxi("player") then lock, key, name = summoner() end
-    local asked = lock and db.summons[lock.name .. key]
+    local asked = lock and db.summons[askKey(lock, key)]
     if lock then lostAt = nil end
     if not lock then -- give it half a minute before closing, unless it can't apply any more
       if shownFor == "summon" then
