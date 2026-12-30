@@ -1873,10 +1873,13 @@ local function offerNext(lane)
         hideCard()
         offerNext(lane)
         status:SetText(who(name) .. " isn't in " .. zone .. " any more. Skipped.")
-      end)
+      end, popup.send)
       return
     end
-    hideCard()
+    cardName, cardLane = nil, nil
+    ns.sent(popup.send)
+    onSkip = function() popup:Hide() end
+    C_Timer.After(1.2, function() if not cardName then popup:Hide() end end)
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     ns.sending(name)
     send(message(lane, person.tier, name), "WHISPER", nil, name)
@@ -2172,7 +2175,7 @@ do
     end)
   end
 
-  local function ask(e)
+  local function ask(e, btn)
     local ad, lane = e.ad, e.lane
     local now = wants()[1]
     local w = now and now.want or e.want -- the offer as it reads now
@@ -2185,11 +2188,16 @@ do
     local tier = w.service <= 2 and bestTier(w.service, ns.levels[who(name)] or 60) or nil
     if w.service <= 2 and not tier then return end
     if not e.checked then -- are they still here? then whisper
-      ns.ifThere(name, GetRealZoneText(), function() e.checked = true; ask(e); e.checked = nil end, function()
+      ns.ifThere(name, GetRealZoneText(), function() e.checked = true; side.held = nil; ask(e, btn); e.checked = nil end, function()
         if ads[e.short] then ads[e.short].near = nil end
         status:SetText(who(name) .. " isn't here any more, so I didn't whisper them.")
+        side.held = nil
         fill()
-      end)
+      end, btn)
+      if btn and btn:GetText() == "Checking..." then -- keep the list still while he looks
+        side.held = GetTime() + 3
+        sub:SetText("Checking if they're still available...")
+      end
       return
     end
     ping(name)
@@ -2197,7 +2205,7 @@ do
     if not db.users[who(name)] and at and GetTime() - at < 1.9 then -- give their add-on a moment to answer
       if not waiting[name] then
         waiting[name] = true
-        C_Timer.After(2 - (GetTime() - at), function() waiting[name] = nil; ask(e) end)
+        C_Timer.After(2 - (GetTime() - at), function() waiting[name] = nil; ask(e, btn) end)
       end
       status:SetText("One moment...")
       return
@@ -2224,6 +2232,15 @@ do
     end
     status:SetText("Whispered " .. who(name) .. ", who is selling near you.")
     ns.chat("sent")
+    if btn then -- the row stays a moment, so "Sent!" is seen
+      ns.sent(btn)
+      sub:SetText("Sent! Fingers crossed.")
+      side.held = GetTime() + 1.5
+      C_Timer.After(1.5, function()
+        side.held = nil
+        if side:IsShown() and fill() == 0 and not side.manual then side:Hide() end
+      end)
+    end
     fill()
   end
 
@@ -2244,7 +2261,7 @@ do
     row.info:SetPoint("TOPLEFT", 10, -46)
     row.info:SetWidth(SIDE_W - 48)
     if row.info.SetWordWrap then row.info:SetWordWrap(false) end
-    row.go = ns.button(row, "Whisper", 86, 30, SIDE_W - 120, -10, function() if row.e then ask(row.e) end end, "btn", 13)
+    row.go = ns.button(row, "Whisper", 86, 30, SIDE_W - 120, -10, function(self) if row.e then ask(row.e, self) end end, "btn", 13)
     row:SetScript("OnClick", sweep)
     row:SetScript("OnEnter", function(self) -- their whole message on hover
       if not self.e then return end
@@ -2262,6 +2279,7 @@ do
   side:EnableMouse(true)
   side:SetScript("OnMouseDown", sweep)
   function fill()
+    if side.held and GetTime() < side.held then return side.count or 0 end
     local list = nearby()
     local unsure
     for i, row in ipairs(rows) do
@@ -2287,6 +2305,7 @@ do
       or "Pick water, food or a portal and press Whisper.")
     empty:SetShown(n == 0)
     side:SetHeight(n == 0 and 140 or 94 + n * ROW_H)
+    side.count = n
     return n
   end
   -- keep the panel on screen with the book: the window's clamp grows to take it in
@@ -2754,6 +2773,8 @@ do
     comment = { "Comment saved and sent. Thank you!", "Noted! Others will see your comment." },
     thanks = { "Thank-you sent. Good manners!", "I passed along your thanks." },
     declined = { "They passed. Let's try the next one.", "No luck there. On to the next!" },
+    checking = { "Checking if they're still available...", "One sec, let me sniff them out!" },
+    left = { "Aw, they're not available any more.", "Oh! They've scampered off." },
     stats = { "Your stars help everyone!", "Look at all those trips!", "Good reviews make good neighbours." },
     yell = { "Help is on the way, I hope!", "I shouted for clickers. Fingers crossed!" },
   }
@@ -2763,6 +2784,8 @@ do
     list = { "So many enchants! Pick one.", "Ooh, that's a fine spellbook.", "Which glow suits you?" },
     open = { "Your enchanting table is open!", "Sparkles at the ready!" },
     sent = { "Sent! May your weapon glow soon.", "Your wish is on its way. Sparkle!" },
+    checking = { "Checking if they're still available...", "Let me peek in my crystal ball!" },
+    left = { "Poof! They're not available any more.", "Aw, that one vanished." },
     rated = { "Stars for the enchanter. Magical!", "Your review is sealed with a spell." },
     comment = { "Written in glowing ink. Thank you!", "Noted in the spellbook!" },
     thanks = { "Thanks sent with a little sparkle.", "Good manners are their own magic." },
@@ -2773,6 +2796,8 @@ do
     box = { "That one? Easy does it.", "Let's see who can crack it.", "I can hear the tumblers already." },
     open = { "Picks at the ready!", "Your lock shop is open!" },
     sent = { "Sent! Keep that box handy.", "Your message slipped through." },
+    checking = { "Checking if they're still available...", "Shh, I'm sneaking a peek!" },
+    left = { "Aw, they've slipped away.", "Not available any more. Sneaky!" },
     rated = { "Stars for the rogue. Smooth!", "Review locked in." },
     comment = { "Noted. My lips are locked. Others can read it!", "Written down, safe and sound." },
     thanks = { "Thanks sent. Click!", "Good manners open any door." },
