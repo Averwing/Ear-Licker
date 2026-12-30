@@ -362,6 +362,7 @@ local function dungeonOf(unit) -- mascot and name of the dungeon they're in, or 
   if MASCOT[inst] then return MASCOT[inst], zone or map end
   if zone and petFor(zone) then return petFor(zone), zone end
   if map and petFor(map) then return petFor(map), map end
+  if zone == "Blackrock Mountain" or map == "Blackrock Mountain" then return inMountain() end -- anywhere inside counts
   local yards, name = toEntrance(unit)
   if yards and yards < DOOR then
     if name == "Blackrock Mountain" then return inMountain() end
@@ -369,6 +370,7 @@ local function dungeonOf(unit) -- mascot and name of the dungeon they're in, or 
   end
 end
 local function amFar(unit, key)
+  if MOUNTAIN[key] and GetRealZoneText() == "Blackrock Mountain" then return false end -- already inside: walk
   local y, x, inst = spot("player")
   local hy, hx, hinst = spot(unit)
   if y and hy and (inst == 0 or inst == 1) and (hinst == 0 or hinst == 1) then
