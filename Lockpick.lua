@@ -176,6 +176,10 @@ local everyone = {}
 local function lookUp() -- sort out one of the unknowns
   ns.placeNext(everyone, function(ad, at)
     if at == false then ads[short(ad.name)] = nil end
+    if at ~= nil then
+      intro.said, intro.saidUntil = ns.foundNote(ad.name, at), GetTime() + 10
+      C_Timer.After(10.1, paint)
+    end
     paint()
   end)
 end
@@ -319,7 +323,8 @@ function paint()
       row:Hide()
     end
   end
-  intro:SetText(#order > 0 and "Pick your lockbox on the right, then press Whisper."
+  intro:SetText(intro.said and GetTime() < intro.saidUntil and intro.said
+    or #order > 0 and "Pick your lockbox on the right, then press Whisper."
     or total > 0 and "No one on this list yet. Try the others below."
     or "No rogues yet. They show up as they post or open for service.")
   for i, b in ipairs(picks) do b.text:SetText((BOXES[i] == box and "> " or "") .. BOXES[i][1]) end

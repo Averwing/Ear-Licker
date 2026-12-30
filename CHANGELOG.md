@@ -3,6 +3,7 @@
 ## v1.5.1
 
 - Fixed the top line on an empty Lockpicking or Enchanting list running into the city buttons.
+- When someone under "Other" is found, the top line now says where they went.
 
 ## v1.5.0
 

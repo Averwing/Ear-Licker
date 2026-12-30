@@ -221,3 +221,12 @@ function ns.cityTabs(board, clicked)
   end
   return tabs
 end
+function ns.foundNote(name, at) -- say where a looked-up person went, so they don't just vanish
+  if at == nil then return end
+  name = short(name)
+  if not at then return name .. " is offline, so they're off the list." end
+  for _, c in ipairs(CITIES[UnitFactionGroup("player")] or {}) do
+    if c[1] == at then return "Found " .. name .. " in " .. c[2] .. ". Moved to that list." end
+  end
+  return name .. " is in " .. at .. ", so they're under Other."
+end
