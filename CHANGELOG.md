@@ -1,5 +1,10 @@
 # Ear Licker Services - Changelog
 
+## v1.4.9
+
+- Used your healthstone? The "Need a cookie?" window comes back so you can ask for another one.
+- Running low on water or food? The window comes back so you can ask your mage for more.
+
 ## v1.4.8
 
 - The "Need a summon?" window stays up long enough to click, instead of closing on one odd reading.
