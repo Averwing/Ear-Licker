@@ -321,7 +321,7 @@ function paint()
   end
   intro:SetText(#order > 0 and "Pick your lockbox on the right, then press Whisper."
     or total > 0 and "No one on this list yet. Try the others below."
-    or "No rogues yet. This list fills up as people post in chat or open for service with the add-on.")
+    or "No rogues yet. They show up as they post or open for service.")
   for i, b in ipairs(picks) do b.text:SetText((BOXES[i] == box and "> " or "") .. BOXES[i][1]) end
   local text = "Put the box in the \"Will not be traded\" slot of the trade window, and keep it: the rogue unlocks it there."
   local ad = chosen and ads[chosen]

@@ -526,7 +526,7 @@ function paint()
   end
   intro:SetText(#order > 0 and "Click a name for their enchants. Master 275+, Expert 150+."
     or total > 0 and "No one on this list yet. Try the others below."
-    or "No enchanters yet. This list fills up as people post in chat or open for service with the add-on.")
+    or "No enchanters yet. They show up as they post or open for service.")
   local l = chosen and lists[chosen]
   local names = l and l.names
   local pages = names and math.max(1, math.ceil(#names / LINES)) or 1

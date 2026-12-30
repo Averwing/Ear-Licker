@@ -1,5 +1,9 @@
 # Ear Licker Services - Changelog
 
+## v1.5.1
+
+- Fixed the top line on an empty Lockpicking or Enchanting list running into the city buttons.
+
 ## v1.5.0
 
 - Enchanting and Lockpicking now have a list for each city, opening on the city you are in.
