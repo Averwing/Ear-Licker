@@ -3345,8 +3345,11 @@ win:SetScript("OnEvent", function(_, event, name, sender)
     local low = name:lower()
     local looksLikeRequest = low:find("portal", 1, true) or low:find("summon", 1, true)
       or low:find("water", 1, true) or low:find("food", 1, true)
+    local fromGroup = low:find("please?", 1, true) -- the group pop-ups' own words, which don't name the add-on
+      and (low:find("could i get", 1, true) or low:find("could you open a portal", 1, true))
+      and (UnitInParty(Ambiguate(sender, "none")) or UnitInRaid(Ambiguate(sender, "none")))
     if (class == "MAGE" or class == "WARLOCK") and looksLikeRequest
-      and (name:find("Ear Licker", 1, true) or db.users[Ambiguate(sender, "none")]) then
+      and (fromGroup or name:find("Ear Licker", 1, true) or db.users[Ambiguate(sender, "none")]) then
       db.requested[Ambiguate(sender, "none")] = { at = time(), raw = sender, met = false,
         grouped = low:find("please?", 1, true) and true or nil } -- only requests from my own group say please like that
       if not db.outOfService then showRequest(Ambiguate(sender, "none"), sender) end

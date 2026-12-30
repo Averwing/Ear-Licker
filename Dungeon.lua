@@ -177,18 +177,23 @@ local function say(text, channel, name)
   send(text, channel, nil, name)
   return true
 end
-local AD = " (Ear Licker Services addon)" -- short: we're already in a group together
+-- everyone here is in my group, so no message mentions the add-on
 -- food and water are just for me, so that is a whisper
 local function whisper(mage, ask)
   local msg = "Hey, could I get " .. ask .. ", please? :)"
-  -- the add-on's name has to stay in: the mage's add-on looks for it to spot a request
-  if not DB().users[mage.name] then msg = msg .. AD end
   ns.sending(mage.name)
   if say(msg, "WHISPER", mage.name) then
     core.noteAsked(mage.name, "me")
     return true
   end
   ns.silent[ns.tabKey(mage.name)] = nil -- it wasn't sent after all
+end
+
+-- a thank-you once what I asked for is in my bags
+local function thankLater(name, want)
+  want.at = time()
+  DB().thanks = DB().thanks or {}
+  DB().thanks[name] = want
 end
 
 -- remember the request. "grouped": asked inside my own dungeon or raid group, so there is no rating and no compass
@@ -239,6 +244,7 @@ local function offerDrinks(mage)
     elseif w then ask = ("some level %d water"):format(w)
     elseif f then ask = ("some level %d food"):format(f) end
     if ask and whisper(mage, ask) then
+      thankLater(mage.name, { water = w or nil, food = f or nil })
       note(mage, w and "Water" or "Food")
       box.answered()
     end
@@ -269,12 +275,34 @@ local function offerCookie(run)
   askButton:SetEnabled(true)
   askButton:Show()
   box.ask = function()
-    if whisper(lock, "a cookie (healthstone)") then box.answered() end
+    if whisper(lock, "a cookie (healthstone)") then
+      thankLater(lock.name, { cookie = true })
+      box.answered()
+    end
   end
   local key = look4place()
   show(key, "Need a cookie?", "Hi, my name is " .. NAMES[key] .. "! I've noticed that you have a warlock friend with you and no healthstone in your bags. Would you like me to ask for one?",
     function() run.noCookie = true end)
   return true
+end
+
+local function sendThanks()
+  for name, want in pairs(DB().thanks or {}) do
+    local got, all = false, true
+    for _, one in ipairs({ { want.cookie, hasStone }, { want.water, function() return carrying(WATER, want.water) end },
+      { want.food, function() return carrying(FOOD, want.food) end } }) do
+      if one[1] then
+        if one[2]() then got = true else all = false end
+      end
+    end
+    if got then want.got = want.got or time() end
+    if time() - want.at > 900 or not IsInGroup() then
+      DB().thanks[name] = nil
+    elseif got and (all or time() - want.got >= 45) then -- water and food can come in two trades
+      if ns.silent[ns.tabKey(name)] then ns.sending(name) end
+      if say("Thank you! :)", "WHISPER", name) then DB().thanks[name] = nil end
+    end
+  end
 end
 
 local outside -- the zone I was in before the dungeon: no need for a portal back to it
@@ -294,10 +322,10 @@ local function offerPortal()
             if not IsInGroup() then box:Hide() return end -- left the group while the window was open
             local ask, sent = "could you open a portal to " .. c[1] .. ", please?", nil
             if IsInRaid() then
-              sent = say("Thanks for the run! " .. ask:gsub("^%l", string.upper) .. " :)" .. (DB().users[mage.name] and "" or AD), "WHISPER", mage.name)
+              sent = say("Thanks for the run! " .. ask:gsub("^%l", string.upper) .. " :)", "WHISPER", mage.name)
             else
               local instance = LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
-              sent = say("Thanks for the run! " .. mage.name:match("^[^%s%-]+") .. ", " .. ask .. " :)" .. AD, instance and "INSTANCE_CHAT" or "PARTY")
+              sent = say("Thanks for the run! " .. mage.name:match("^[^%s%-]+") .. ", " .. ask .. " :)", instance and "INSTANCE_CHAT" or "PARTY")
             end
             if not sent then return end
             DB().run = DB().run or { at = time(), asked = {} }
@@ -522,6 +550,7 @@ local function look()
     if shownFor and box:IsShown() then box:Hide() shownFor = nil end -- comes back after the fight
     return
   end
+  sendThanks()
   if not dungeon then
     if not inside then outside = GetRealZoneText() end
     if shownFor and shownFor ~= "summon" then box:Hide() shownFor = nil end
