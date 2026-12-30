@@ -1,5 +1,13 @@
 # Ear Licker Services - Changelog
 
+## v1.4.6
+
+- Click the "Selling near you" list and Ear Licker checks which mages are still in your zone. Those who left drop off.
+- Every Whisper checks first that the mage, warlock, enchanter or rogue is still around.
+- Clicking an enchanter or rogue shows whether they are still here, or which zone they went to.
+- The game only allows this check when you click, so a list that pops up by itself is not checked yet.
+- Restart WoW after updating, since there is a new file.
+
 ## v1.4.5
 - The first time you open Enchant Services or Lock Picking, "how it works" pages show in the book: how to pick and whisper, then how to get it done in the trade window.
 - The pages warn you when an enchant list or a rogue's skill can't be gathered.

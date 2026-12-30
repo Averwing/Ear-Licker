@@ -313,6 +313,10 @@ local ask
 local function whisper(ad)
   if picked and chosen == short(ad.name) then ask(ad, picked) return end -- name the enchant I picked
   if InCombatLockdown() then note:SetText("Can't send during combat. Try again after.") return end
+  if not ad.checked then
+    ns.askThere(ad, note, function() ad.checked = true; whisper(ad); ad.checked = nil end, function() ads[short(ad.name)] = nil; paint() end)
+    return
+  end
   local who = short(ad.name)
   if ns.askedLately(ad.name) then note:SetText(who .. " was just whispered. Try again in a few minutes.") return end
   ns.sending(ad.name)
@@ -330,6 +334,10 @@ end
 function ask(ad, enchant)
   if InCombatLockdown() then note:SetText("Can't send during combat. Try again after.") return end
   local key = short(ad.name)
+  if not ad.checked then
+    ns.askThere(ad, note, function() ad.checked = true; ask(ad, enchant); ad.checked = nil end, function() ads[key] = nil; paint() end)
+    return
+  end
   if sent[key] and sent[key].what == enchant and GetTime() - sent[key].at < 60 then
     note:SetText("You just asked " .. key .. " for that.") return
   end
@@ -347,6 +355,10 @@ end
 local function see(ad)
   local key = short(ad.name)
   chosen, page, picked = key, 1, nil
+  ns.whereIs(ad.name, function(at) -- a quiet look while I read their list
+    if at == false then ads[key] = nil end
+    paint()
+  end)
   if not (lists[key] and lists[key].n) then paint() return end
   local l = lists[key]
   if l and not l.names then
@@ -483,7 +495,7 @@ function paint()
       local l = lists[key]
       local mins = math.floor((GetTime() - ad.at) / 60)
       row.name:SetText((key:match("^[^%-]+") or key) .. ns.enchantStars(ad.name))
-      row.when:SetText((ns.enchantRank(ad.skill) or "Unknown level") .. ", " .. (ad.open and "Open for service" or ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago")))
+      row.when:SetText((ns.enchantRank(ad.skill) or "Unknown level") .. ", " .. (ns.spotText(ad.name) or ad.open and "Open for service" or ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago")))
       row.said:SetText(ad.text)
       row.see:SetShown(l and l.n and true or false)
       row:Show()
