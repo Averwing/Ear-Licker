@@ -177,18 +177,23 @@ local function say(text, channel, name)
   send(text, channel, nil, name)
   return true
 end
-local AD = " (Ear Licker Services addon)" -- short: we're already in a group together
+-- everyone here is in my group, so no message mentions the add-on
 -- food and water are just for me, so that is a whisper
 local function whisper(mage, ask)
   local msg = "Hey, could I get " .. ask .. ", please? :)"
-  -- the add-on's name has to stay in: the mage's add-on looks for it to spot a request
-  if not DB().users[mage.name] then msg = msg .. AD end
   ns.sending(mage.name)
   if say(msg, "WHISPER", mage.name) then
     core.noteAsked(mage.name, "me")
     return true
   end
   ns.silent[ns.tabKey(mage.name)] = nil -- it wasn't sent after all
+end
+
+-- a thank-you once what I asked for is in my bags
+local function thankLater(name, want)
+  want.at = time()
+  DB().thanks = DB().thanks or {}
+  DB().thanks[name] = want
 end
 
 -- remember the request. "grouped": asked inside my own dungeon or raid group, so there is no rating and no compass
@@ -239,6 +244,7 @@ local function offerDrinks(mage)
     elseif w then ask = ("some level %d water"):format(w)
     elseif f then ask = ("some level %d food"):format(f) end
     if ask and whisper(mage, ask) then
+      thankLater(mage.name, { water = w or nil, food = f or nil })
       note(mage, w and "Water" or "Food")
       box.answered()
     end
@@ -246,8 +252,57 @@ local function offerDrinks(mage)
   local key, name = look4place()
   askButton:SetText("Ask " .. mage.name:match("^[^%s%-]+"))
   show(key, "Welcome to " .. nice(name or "the dungeon") .. "!", "Hi, my name is " .. NAMES[key] .. "! I've noticed that you have a mage friend with you. Would you like me to ask for some "
-    .. (water and food and "food or water" or water and "water" or "food") .. "?", function() run.asked[mage.name] = true end)
+    .. (water and food and "food or water" or water and "water" or "food") .. "?", function() run.asked[mage.name], run.noDrinks = true, true end) -- no means no, for every mage, all run
   return true
+end
+
+-- a warlock's healthstone (a "cookie"): every rank, with and without the talent that improves it
+local STONES = { 5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009, 5510, 19010, 19011, 9421, 19012, 19013 }
+local function hasStone()
+  local count = (C_Item and C_Item.GetItemCount) or GetItemCount
+  for _, id in ipairs(STONES) do if (open(count(id)) or 0) > 0 then return true end end
+end
+local function offerCookie(run)
+  if select(2, UnitClass("player")) == "WARLOCK" or hasStone() then return end
+  local lock
+  for _, w in ipairs(helpers("WARLOCK")) do
+    if w.level >= 10 then lock = w break end -- too low to know the spell
+  end
+  if not lock then return end
+  for _, b in ipairs(cities) do b:Hide() end
+  for _, b in ipairs(ticks) do b:Hide() end
+  askButton:SetText("Ask " .. lock.name:match("^[^%s%-]+"))
+  askButton:SetEnabled(true)
+  askButton:Show()
+  box.ask = function()
+    if whisper(lock, "a cookie (healthstone)") then
+      thankLater(lock.name, { cookie = true })
+      box.answered()
+    end
+  end
+  local key = look4place()
+  show(key, "Need a cookie?", "Hi, my name is " .. NAMES[key] .. "! I've noticed that you have a warlock friend with you and no healthstone in your bags. Would you like me to ask for one?",
+    function() run.noCookie = true end)
+  return true
+end
+
+local function sendThanks()
+  for name, want in pairs(DB().thanks or {}) do
+    local got, all = false, true
+    for _, one in ipairs({ { want.cookie, hasStone }, { want.water, function() return carrying(WATER, want.water) end },
+      { want.food, function() return carrying(FOOD, want.food) end } }) do
+      if one[1] then
+        if one[2]() then got = true else all = false end
+      end
+    end
+    if got then want.got = want.got or time() end
+    if time() - want.at > 900 or not IsInGroup() then
+      DB().thanks[name] = nil
+    elseif got and (all or time() - want.got >= 45) then -- water and food can come in two trades
+      if ns.silent[ns.tabKey(name)] then ns.sending(name) end
+      if say("Thank you! :)", "WHISPER", name) then DB().thanks[name] = nil end
+    end
+  end
 end
 
 local outside -- the zone I was in before the dungeon: no need for a portal back to it
@@ -267,10 +322,10 @@ local function offerPortal()
             if not IsInGroup() then box:Hide() return end -- left the group while the window was open
             local ask, sent = "could you open a portal to " .. c[1] .. ", please?", nil
             if IsInRaid() then
-              sent = say("Thanks for the run! " .. ask:gsub("^%l", string.upper) .. " :)" .. (DB().users[mage.name] and "" or AD), "WHISPER", mage.name)
+              sent = say("Thanks for the run! " .. ask:gsub("^%l", string.upper) .. " :)", "WHISPER", mage.name)
             else
               local instance = LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
-              sent = say("Thanks for the run! " .. mage.name:match("^[^%s%-]+") .. ", " .. ask .. " :)" .. AD, instance and "INSTANCE_CHAT" or "PARTY")
+              sent = say("Thanks for the run! " .. mage.name:match("^[^%s%-]+") .. ", " .. ask .. " :)", instance and "INSTANCE_CHAT" or "PARTY")
             end
             if not sent then return end
             DB().run = DB().run or { at = time(), asked = {} }
@@ -343,6 +398,17 @@ local function rosterZone(unit) -- where the group list says they are
   end
   if matches == 1 then return loose end
 end
+local MOUNTAIN = { depths = true, spire = true, molten = true, blackwing = true } -- all behind the one door
+local function inMountain() -- whoever in my group is already inside says which it is; otherwise guess by the group's size
+  local size = GetRaidRosterInfo and GetNumGroupMembers() or 0
+  for i = 1, size do
+    local where = open((select(7, GetRaidRosterInfo(i))))
+    local key = where and petFor(where)
+    if key and MOUNTAIN[key] then return key, where end
+  end
+  return size > 10 and "molten" or "spire", "Blackrock Mountain"
+end
+local function askKey(key) return MOUNTAIN[key] and "blackrock" or key end -- one "no thanks" covers the place, whichever warlock
 local DOOR = 300 -- yards: some entrances are a long walk in from the mark on the map
 local function dungeonOf(unit) -- mascot and name of the dungeon they're in, or standing at the door of
   local zone = rosterZone(unit)
@@ -351,10 +417,15 @@ local function dungeonOf(unit) -- mascot and name of the dungeon they're in, or 
   if MASCOT[inst] then return MASCOT[inst], zone or map end
   if zone and petFor(zone) then return petFor(zone), zone end
   if map and petFor(map) then return petFor(map), map end
+  if zone == "Blackrock Mountain" or map == "Blackrock Mountain" then return inMountain() end -- anywhere inside counts
   local yards, name = toEntrance(unit)
-  if yards and yards < DOOR then return petFor(name) or "cave", name end
+  if yards and yards < DOOR then
+    if name == "Blackrock Mountain" then return inMountain() end
+    return petFor(name) or "cave", name
+  end
 end
 local function amFar(unit, key)
+  if MOUNTAIN[key] and GetRealZoneText() == "Blackrock Mountain" then return false end -- already inside: walk
   local y, x, inst = spot("player")
   local hy, hx, hinst = spot(unit)
   if y and hy and (inst == 0 or inst == 1) and (hinst == 0 or hinst == 1) then
@@ -394,7 +465,7 @@ local function offerSummon(lock, key, name)
     end
   end
   show(key, "Need a summon?", "Hi, my name is " .. NAMES[key] .. "! I've noticed that your warlock friend is already at " .. nice(name)
-    .. ", and you're still far away. Would you like me to ask for a summon?", function() DB().summons[lock.name .. key] = time() end)
+    .. ", and you're still far away. Would you like me to ask for a summon?", function() DB().summons[askKey(key)] = time() end)
 end
 
 -- "/earlicker summon": says why the summon window is or isn't there, and opens it if it can
@@ -427,14 +498,14 @@ function ns.summonReport()
         found = found or { lock = { name = core.who(name), level = level, unit = unit }, key = key, place = place }
       end
       out(("%s (level %d): %s."):format(name, level, why))
-      print(("   list zone: %s, map: %s, area: %s, door: %s %s"):format(tostring(rosterZone(unit)), tostring(map), tostring(inst),
+      print(("   list zone: %s, map: %s, area: %s, door: %s %s"):format(tostring((rosterZone(unit))), tostring(map), tostring(inst),
         tostring(door), yards and (math.floor(yards) .. " yd") or ""))
     end
   end
   if warlocks == 0 then return out("there's no warlock in your group.") end
   if found then
     db.summons = db.summons or {}
-    db.summons[found.lock.name .. found.key], db.summons.done = nil, nil -- I'm asking to see it again
+    db.summons[askKey(found.key)], db.summons.done = nil, nil -- I'm asking to see it again
     ns.showSummon(found.lock, found.key, found.place)
   end
 end
@@ -467,6 +538,7 @@ events:SetScript("OnEvent", function(_, event, _, name, _, _, success)
 end)
 
 local shownFor
+local lostAt -- when the warlock stopped looking summonable: one odd reading must not snatch the window away
 function ns.showSummon(lock, key, name) offerSummon(lock, key, name) shownFor = "summon" end
 local function look()
   local db = DB()
@@ -478,6 +550,7 @@ local function look()
     if shownFor and box:IsShown() then box:Hide() shownFor = nil end -- comes back after the fight
     return
   end
+  sendThanks()
   if not dungeon then
     if not inside then outside = GetRealZoneText() end
     if shownFor and shownFor ~= "summon" then box:Hide() shownFor = nil end
@@ -485,8 +558,16 @@ local function look()
     if run and run.done then db.summons.done, db.summons.doneAt = run.pet or "", time() end
     local lock, key, name
     if not inside and not db.noDungeon and IsInGroup() and not UnitOnTaxi("player") then lock, key, name = summoner() end
-    local asked = lock and db.summons[lock.name .. key]
-    if not lock or (asked and time() - asked < 7200)
+    local asked = lock and db.summons[askKey(key)]
+    if lock then lostAt = nil end
+    if not lock then -- give it half a minute before closing, unless it can't apply any more
+      if shownFor == "summon" then
+        lostAt = lostAt or time()
+        if inside or db.noDungeon or not IsInGroup() or UnitOnTaxi("player") or time() - lostAt >= 30 then
+          box:Hide() shownFor, lostAt = nil, nil
+        end
+      end
+    elseif (asked and time() - asked < 7200)
       or (db.summons.done == key and time() - db.summons.doneAt < 3600) then -- I just finished it myself
       if shownFor == "summon" then box:Hide() shownFor = nil end
     elseif not box:IsShown() then
@@ -509,13 +590,16 @@ local function look()
       if UnitExists(unit) and open(UnitIsDead(unit)) and not open(UnitIsPlayer(unit)) and isLast((UnitName(unit))) then finish() break end
     end
   end
-  if db.noDungeon or select(2, UnitClass("player")) == "MAGE" or not IsInGroup() then
+  local iAmMage = select(2, UnitClass("player")) == "MAGE" -- no water or portals for mages, but cookies are for everyone
+  if db.noDungeon or not IsInGroup() then
     if shownFor then box:Hide() shownFor = nil end
     return
   end
   if run.done then
-    if shownFor == "drinks" then box:Hide() shownFor = nil end
-    if not run.portal and not box:IsShown() and time() - run.doneAt >= 5 and time() - run.doneAt < 900 and offerPortal() then shownFor = "portal" end
+    if shownFor == "drinks" or shownFor == "cookie" then box:Hide() shownFor = nil end
+    if not iAmMage and not run.portal and not box:IsShown() and time() - run.doneAt >= 5 and time() - run.doneAt < 900 and offerPortal() then shownFor = "portal" end
+  elseif shownFor == "cookie" and box:IsShown() then
+    if hasStone() then box:Hide() shownFor = nil end -- handed one in the meantime
   elseif shownFor == "drinks" and box:IsShown() then
     local water, food = needs(offeredMage) -- traded in the meantime?
     if not (water or food) then
@@ -526,12 +610,13 @@ local function look()
     end
   elseif not box:IsShown() then
     shownFor = nil
-    for _, mage in ipairs(helpers("MAGE")) do
+    for _, mage in ipairs((run.noDrinks or iAmMage) and {} or helpers("MAGE")) do
       if run.asked[mage.name] then break end -- one offer is enough, even with two mages
       if offerDrinks(mage) then shownFor = "drinks" break end
       local water, food = core.bestTier(1, mage.level), core.bestTier(2, mage.level)
       if water or food then run.asked[mage.name] = true break end -- I came with enough: don't pop up halfway through
     end
+    if not shownFor and not run.noCookie and offerCookie(run) then shownFor = "cookie" end -- after the water, one window at a time
   end
 end
 C_Timer.NewTicker(3, look)

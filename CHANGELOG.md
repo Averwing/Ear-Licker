@@ -1,5 +1,16 @@
 # Ear Licker Services - Changelog
 
+## v1.4.8
+
+- The "Need a summon?" window stays up long enough to click, instead of closing on one odd reading.
+- At Blackrock Mountain it shows the mascot for Blackrock Depths, Blackrock Spire, Molten Core or Blackwing Lair instead of Waypoint.
+- A warlock anywhere inside Blackrock Mountain now counts, and you aren't offered a summon if you're inside it too.
+- "No thanks" now keeps the summon window away for two hours at that place, even if there are several warlocks.
+- "No thanks" on the mage water and food window now lasts the whole run, even if there are several mages.
+- New: in dungeons and raids, if you have no healthstone and a warlock is with you, a "Need a cookie?" window offers to whisper them.
+- Messages to your dungeon or raid group no longer mention the add-on.
+- Once your water, food or cookie arrives, a thank-you whisper is sent for you.
+
 ## v1.4.7
 
 - The Whisper button says "Checking..." while Ear Licker makes sure the person is still around, then "Sent!".
