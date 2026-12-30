@@ -150,6 +150,10 @@ end
 local function whisper(ad)
   if InCombatLockdown() then note:SetText("Can't send during combat. Try again after.") return end
   local who = short(ad.name)
+  if not ad.checked then
+    ns.askThere(ad, note, function() ad.checked = true; whisper(ad); ad.checked = nil end, function() ads[who] = nil; paint() end)
+    return
+  end
   local what = box and box[1]
   if sent[who] and sent[who].what == what and GetTime() - sent[who].at < 60 then note:SetText("You just asked " .. who .. ".") return end
   if not sent[who] and ns.askedLately(ad.name) then note:SetText(who .. " was just whispered. Try again in a few minutes.") return end
@@ -176,7 +180,16 @@ for i = 1, ROWS do
   row.said = line(row, 12, ns.INK, 12, -54, 396)
   row.go = ns.button(row, "Whisper", 100, 30, 310, -10, function() if row.ad then whisper(row.ad) end end, "btn_p", 13)
   ns.brass(row.go)
-  row:SetScript("OnClick", function() if row.ad then chosen = short(row.ad.name); paint() end end)
+  row:SetScript("OnClick", function()
+    if not row.ad then return end
+    local name = row.ad.name
+    chosen = short(name)
+    ns.whereIs(name, function(at) -- a quiet look while I read about them
+      if at == false then ads[short(name)] = nil end
+      paint()
+    end)
+    paint()
+  end)
   row:Hide()
   rows[i] = row
 end
@@ -280,7 +293,7 @@ function paint()
       row.name:SetText((who:match("^[^%-]+") or who) .. ns.pickStars(ad.name))
       local about = skill and ("Skill " .. skill) or "Skill unknown"
       if box and skill then about = about .. (f == 2 and ", can open yours" or ", not enough for yours") end
-      row.when:SetText(about .. " - " .. (ad.open and "Open for service" or ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago")))
+      row.when:SetText(about .. " - " .. (ns.spotText(ad.name) or ad.open and "Open for service" or ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago")))
       row.said:SetText(ad.text)
       row:Show()
     else

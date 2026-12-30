@@ -1843,6 +1843,7 @@ local function offerNext(lane)
   status:SetText("Choose Send whisper or Skip.")
   ns.chat("found")
   cardName, cardLane, lane.card = name, lane, person
+  local sure
   showCard(name, person.level, (lane.stacks and lane.service <= 2 and (lane.stacks .. " x ") or "") .. kinds[lane.service] .. (lane.offer ~= "" and (" for " .. lane.offer) or "") .. (person.ad and "\nThey offered this in chat" or ""), function()
     if InCombatLockdown() then
       status:SetText("Can't send during combat. Try again after.")
@@ -1857,6 +1858,22 @@ local function offerNext(lane)
     if why then
       offerNext(lane)
       status:SetText(who(name) .. " " .. why .. ". Skipped.")
+      return
+    end
+    if not sure then -- still in the zone? a warlock has to be where I want the summon
+      local function ready() popup.send:SetEnabled(true); popup.send:SetText("Send whisper") end
+      popup.send:SetEnabled(false); popup.send:SetText("Checking...")
+      ns.ifThere(name, lane.zone or GetRealZoneText(), function()
+        ready()
+        if cardName == name and cardLane == lane then sure = true; onSend() end
+      end, function()
+        ready()
+        if cardName ~= name or cardLane ~= lane then return end
+        local zone = lane.zone or GetRealZoneText()
+        hideCard()
+        offerNext(lane)
+        status:SetText(who(name) .. " isn't in " .. zone .. " any more. Skipped.")
+      end)
       return
     end
     hideCard()
@@ -1895,8 +1912,10 @@ end
 
 local whisperButton
 local function coolKey() return selected == 4 and "WARLOCK " .. (destName or "") or "MAGE" end
+function ns.searching() return pending end
+function ns.searchAge() return lastSearch > 0 and GetTime() - lastSearch or 99 end
 local function coolLeft() -- the game also needs a few seconds between any two searches
-  return math.ceil(math.max(readyAt[coolKey()] or 0, lastSearch > 0 and lastSearch + 6 or 0) - GetTime())
+  return math.ceil(math.max(readyAt[coolKey()] or 0, lastSearch > 0 and lastSearch + 6 or 0, ns.checkedAt and ns.checkedAt + 5 or 0) - GetTime())
 end
 local function paintWhisper()
   if not db or InCombatLockdown() then return end -- secure buttons can't be changed in combat
@@ -2137,6 +2156,22 @@ do
     table.insert(notices, 1, { to = name, text = "?" })
   end
 
+  -- a complete /who of a class is in: anyone heard before it who wasn't listed has left
+  function ns.gone(class, zone, here, since)
+    for short, ad in pairs(ads) do
+      if ad.class == class and ad.near == zone and ad.at < since and not here[short] then ad.near = nil end
+    end
+  end
+  -- one click checks every mage on the list; those no longer in my zone drop off
+  local function sweep()
+    local zone, at = GetRealZoneText(), GetTime()
+    if #nearby() == 0 then return end
+    ns.whoIsIn("MAGE", zone, function(here, complete)
+      if complete then ns.gone("MAGE", zone, here, at) end
+      if side:IsShown() and fill() == 0 and not side.manual then side:Hide() end
+    end)
+  end
+
   local function ask(e)
     local ad, lane = e.ad, e.lane
     local now = wants()[1]
@@ -2149,6 +2184,14 @@ do
     if why then status:SetText(who(name) .. " " .. why .. ".") fill() return end
     local tier = w.service <= 2 and bestTier(w.service, ns.levels[who(name)] or 60) or nil
     if w.service <= 2 and not tier then return end
+    if not e.checked then -- are they still here? then whisper
+      ns.ifThere(name, GetRealZoneText(), function() e.checked = true; ask(e); e.checked = nil end, function()
+        if ads[e.short] then ads[e.short].near = nil end
+        status:SetText(who(name) .. " isn't here any more, so I didn't whisper them.")
+        fill()
+      end)
+      return
+    end
     ping(name)
     local at = pinged[who(name)]
     if not db.users[who(name)] and at and GetTime() - at < 1.9 then -- give their add-on a moment to answer
@@ -2202,6 +2245,7 @@ do
     row.info:SetWidth(SIDE_W - 48)
     if row.info.SetWordWrap then row.info:SetWordWrap(false) end
     row.go = ns.button(row, "Whisper", 86, 30, SIDE_W - 120, -10, function() if row.e then ask(row.e) end end, "btn", 13)
+    row:SetScript("OnClick", sweep)
     row:SetScript("OnEnter", function(self) -- their whole message on hover
       if not self.e then return end
       GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -2215,8 +2259,11 @@ do
     row:Hide()
     rows[i] = row
   end
+  side:EnableMouse(true)
+  side:SetScript("OnMouseDown", sweep)
   function fill()
     local list = nearby()
+    local unsure
     for i, row in ipairs(rows) do
       local e = list[i]
       row.e = e
@@ -2224,7 +2271,9 @@ do
         ping(e.ad.name)
         local mins = math.floor((GetTime() - e.ad.at) / 60)
         row.name:SetText(e.short:match("^[^%-]+") or e.short)
-        row.where:SetText(e.ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago"))
+        local seenNow = ns.spotText(e.ad.name)
+        unsure = unsure or not seenNow
+        row.where:SetText(e.ad.where .. ", " .. (seenNow or (mins < 1 and "just now" or mins .. " min ago")))
         local level, avg, n = ns.levels[e.short], score(e.short)
         row.info:SetText((level and "Level " .. level or "Level not seen") .. ", "
           .. (n > 0 and ("%.1f stars"):format(avg) or "no rating yet") .. (e.ad.price and ", " .. e.ad.price or ""))
@@ -2234,7 +2283,7 @@ do
       end
     end
     local n = math.min(#list, #rows)
-    sub:SetText(n > 1 and "Hey, I found these people near you." or n == 1 and "Hey, I found this person near you."
+    sub:SetText(n > 0 and unsure and "Click the list and I'll check they're still here." or n > 1 and "Hey, I found these people near you." or n == 1 and "Hey, I found this person near you."
       or "Pick water, food or a portal and press Whisper.")
     empty:SetShown(n == 0)
     side:SetHeight(n == 0 and 140 or 94 + n * ROW_H)
@@ -2262,6 +2311,7 @@ do
     end
     fill()
     side:Show()
+    sweep()
   end
   ns.showNearby = showList
   -- the list follows what's picked, folds away when nobody is left, and is never up together with the whisper card
@@ -2335,6 +2385,7 @@ local function search(self)
   end
   local mine = lastSearch
   pending = mine
+  lane.zone, lane.askedAt = searchZone, mine
   muteWho()
   status:SetText("Searching " .. searchZone .. "...")
   ns.chat("search")
@@ -2365,6 +2416,15 @@ local function showResults()
         queue[#queue + 1] = { name = info.fullName, level = info.level, tier = tier }
       end
     end
+  end
+  local found, total = C_FriendList.GetNumWhoResults()
+  if service <= 2 and (total or found) <= found and found < 50 and lane.askedAt then
+    local here = {}
+    for i = 1, found do
+      local info = C_FriendList.GetWhoInfo(i)
+      if info and info.fullName and info.area == searchZone then here[who(info.fullName)] = true end
+    end
+    ns.gone("MAGE", searchZone, here, lane.askedAt)
   end
   ns.addAds(queue, service, searchZone, lane.dest)
   table.sort(queue, function(a, b) -- people offering in chat first, then my water/food rank, then best rated, then people who have the addon too
@@ -2571,7 +2631,7 @@ function ns.saveTimers()
     local onCard = cardLane == lane
     if lane.service and (lane.nextAt or onCard or lane.ticker) then
       if onCard then table.insert(lane.queue, 1, lane.card) end -- the person on screen comes back first
-      t.lanes[class] = { service = lane.service, dest = lane.dest, offer = lane.offer, stacks = lane.stacks, key = lane.key, last = lane.last,
+      t.lanes[class] = { service = lane.service, zone = lane.zone, dest = lane.dest, offer = lane.offer, stacks = lane.stacks, key = lane.key, last = lane.last,
         asked = lane.asked, queue = lane.queue, at = t.at + (lane.nextAt and lane.nextAt - now or 0), choosing = not lane.nextAt or nil }
       t.selected, t.dest, t.zone = selected, destName, destZone
     end
@@ -2604,7 +2664,7 @@ function ns.loadTimers()
     local left = math.min(saved.at - time(), 120)
     if left > -60 then
       local lane = lanes[class]
-      for _, k in ipairs({ "service", "dest", "offer", "key", "last", "asked", "queue" }) do lane[k] = saved[k] end
+      for _, k in ipairs({ "service", "dest", "offer", "key", "last", "asked", "queue", "zone" }) do lane[k] = saved[k] end
       for name in pairs(lane.asked) do tried[name] = true end
       left = saved.choosing and 2 or math.max(left, 5) -- choosing: their card was open, so show it again
       lane.ticker = C_Timer.NewTimer(left, function() offerNext(lane) end)
