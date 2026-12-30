@@ -150,3 +150,76 @@ function ns.spotText(name)
   if not s or GetTime() - s.at > 120 or not s.zone then return end
   return s.zone == GetRealZoneText() and "still here" or "now in " .. s.zone
 end
+
+-- Enchanters and rogues, one list per city, starting with the one I'm in
+local CITIES = {
+  Alliance = { { "Stormwind City", "Stormwind", "stormwind", "sw" }, { "Ironforge", "Ironforge", "ironforge" }, { "Darnassus", "Darnassus", "darnassus", "darn" } },
+  Horde = { { "Orgrimmar", "Orgrimmar", "orgrimmar", "org" }, { "Undercity", "Undercity", "undercity", "uc" }, { "Thunder Bluff", "T. Bluff", "thunder bluff", "tb" } },
+}
+function ns.cityIn(line) -- a city their post names (trade chat carries from every city)
+  local text = " " .. line:lower():gsub("[^%a]+", " ") .. " "
+  for _, c in ipairs(CITIES[UnitFactionGroup("player")] or {}) do
+    for i = 3, #c do
+      if text:find(" " .. c[i] .. " ", 1, true) then return c[1] end
+    end
+  end
+end
+function ns.zoneOf(ad) -- the newest thing I know: a /who answer, or what their listing said
+  local s = ns.spot[short(ad.name)]
+  if s and s.zone and GetTime() - s.at < 900 and s.at >= (ad.zoneAt or 0) then return s.zone end
+  return ad.zone
+end
+function ns.zoneNote(ad) -- what a row says when they aren't known to be here
+  local zone = ns.zoneOf(ad)
+  if not zone then return ad.where .. ", city unknown" end
+  if zone ~= GetRealZoneText() then return "in " .. zone end
+end
+function ns.placeNext(list, done) -- only from a click: find out where one person with no city is
+  for _, ad in ipairs(list) do
+    local s = ns.spot[short(ad.name)]
+    if not ns.zoneOf(ad) and not (s and GetTime() - s.at < 900) then return ns.whereIs(ad.name, function(at) done(ad, at) end) end
+  end
+end
+
+function ns.cityTabs(board, clicked)
+  local chosen, buttons, tabs = "near", {}, {}
+  for i = 1, 5 do
+    buttons[i] = ns.button(board, "", 82, 24, 62, -99, function(self) chosen = self.key; clicked() end, "lite", 11)
+  end
+  function tabs.filter(order) -- the people on the chosen list; also paints the buttons
+    local here = GetRealZoneText()
+    local list = { { key = "near", zone = here, label = "Near me" } }
+    for _, c in ipairs(CITIES[UnitFactionGroup("player")] or {}) do
+      if c[1] == here then list[1].label = c[2] else list[#list + 1] = { key = c[1], zone = c[1], label = c[2] } end
+    end
+    list[#list + 1] = { key = "other", label = "Other" }
+    local by, of = {}, {}
+    for _, t in ipairs(list) do
+      by[t.key] = {}
+      if t.zone then of[t.zone] = t.key end
+    end
+    local unknown = {}
+    for _, ad in ipairs(order) do
+      local zone = ns.zoneOf(ad)
+      table.insert(zone and by[of[zone] or "other"] or unknown, ad)
+    end
+    if not by[chosen] then chosen = "near" end
+    local count = {}
+    for key, people in pairs(by) do count[key] = #people end -- the buttons count only those I'm sure of
+    for _, ad in ipairs(unknown) do table.insert(by.near, ad) end -- they may well be here, so below the sure ones
+    local w = math.floor((420 - (#list - 1) * 4) / #list)
+    for i, b in ipairs(buttons) do
+      local t = list[i]
+      b:SetShown(t ~= nil)
+      if t then
+        b.key = t.key
+        b:SetWidth(w)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", 62 + (i - 1) * (w + 4), -99)
+        b:SetText((t.key == chosen and "> " or "") .. t.label .. " " .. count[t.key])
+      end
+    end
+    return by[chosen]
+  end
+  return tabs
+end

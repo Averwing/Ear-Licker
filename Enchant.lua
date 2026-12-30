@@ -166,6 +166,7 @@ local function heard(from, text)
       ads[key] = ad
     end
     ad.at, ad.live = GetTime(), GetTime()
+    ad.zone, ad.zoneAt = clean(zone), GetTime() -- their own add-on knows best
     if paint then paint() end
     return
   end
@@ -371,11 +372,22 @@ local function see(ad)
   paint()
 end
 
+local city -- the row of city buttons, and everyone I know of for them
+local everyone = {}
+city = ns.cityTabs(board, function()
+  rowPage = 1
+  paint()
+  ns.placeNext(everyone, function(ad, at) -- sort out one of the unknowns
+    if at == false then ads[short(ad.name)] = nil end
+    paint()
+  end)
+end)
+
 local rows = {}
 for i = 1, ROWS do
   local row = CreateFrame("Button", nil, board)
   row:SetSize(420, 80)
-  row:SetPoint("TOPLEFT", 62, -122 - (i - 1) * 85)
+  row:SetPoint("TOPLEFT", 62, -126 - (i - 1) * 84)
   ns.nine(row, "lite", 8)
   row.name = line(row, 16, ns.INK, 12, -9, 175)
   row.when = line(row, 12, ns.BROWN, 12, -32, 175)
@@ -485,6 +497,8 @@ function paint()
     if ao ~= bo then return ao and true or false end
     return a.at > b.at
   end)
+  local total
+  everyone, total, order = order, #order, city.filter(order)
   local rowPages = math.max(1, math.ceil(#order / ROWS))
   rowPage = math.max(1, math.min(rowPage, rowPages))
   earlier:SetShown(rowPage > 1)
@@ -497,7 +511,7 @@ function paint()
       local l = lists[key]
       local mins = math.floor((GetTime() - ad.at) / 60)
       row.name:SetText((key:match("^[^%-]+") or key) .. ns.enchantStars(ad.name))
-      row.when:SetText((ns.enchantRank(ad.skill) or "Unknown level") .. ", " .. (ns.spotText(ad.name) or ad.open and "Open for service" or ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago")))
+      row.when:SetText((ns.enchantRank(ad.skill) or "Unknown level") .. ", " .. (ns.zoneNote(ad) or ns.spotText(ad.name) or ad.open and "Open for service" or ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago")))
       row.said:SetText(ad.text)
       row.see:SetShown(l and l.n and true or false)
       row:Show()
@@ -505,7 +519,8 @@ function paint()
       row:Hide()
     end
   end
-  intro:SetText(#order > 0 and "Click a name to see their enchants. Master 275+, Expert 150 to 274, Novice under 150."
+  intro:SetText(#order > 0 and "Click a name for their enchants. Master 275+, Expert 150+."
+    or total > 0 and "No one on this list yet. Try the others below."
     or "No enchanters yet. This list fills up as people post in chat or open for service with the add-on.")
   local l = chosen and lists[chosen]
   local names = l and l.names
@@ -814,7 +829,12 @@ ear:SetScript("OnEvent", function(_, event, ...)
       where = (channel or ""):find("Trade", 1, true) and "Trade" or (channel or ""):find("General", 1, true) and "General" or nil
     end
     if where and short(sender) ~= UnitName("player") and ns.enchantAd(text) then
+      local before = ads[short(sender)]
       ads[short(sender)] = { name = sender, text = clean(text), where = where, at = GetTime(), claim = ns.enchantClaim(text) }
+      local ad = ads[short(sender)]
+      if where ~= "Trade" then ad.zone, ad.zoneAt = GetRealZoneText(), GetTime() -- close enough to hear
+      elseif ns.cityIn(text) then ad.zone, ad.zoneAt = ns.cityIn(text), GetTime()
+      elseif before then ad.zone, ad.zoneAt = before.zone, before.zoneAt end
     end
   end
 end)

@@ -92,6 +92,7 @@ local function heard(from, text)
       ads[who] = ad
     end
     ad.at, ad.live = GetTime(), GetTime()
+    ad.zone, ad.zoneAt = clean(zone), GetTime() -- their own add-on knows best
     if paint then paint() end
     return
   end
@@ -170,11 +171,22 @@ local function whisper(ad, btn)
   ns.chat("sent")
 end
 
+local city -- the row of city buttons, and everyone I know of for them
+local everyone = {}
+city = ns.cityTabs(board, function()
+  rowPage = 1
+  paint()
+  ns.placeNext(everyone, function(ad, at) -- sort out one of the unknowns
+    if at == false then ads[short(ad.name)] = nil end
+    paint()
+  end)
+end)
+
 local rows = {}
 for i = 1, ROWS do
   local row = CreateFrame("Button", nil, board)
   row:SetSize(420, 80)
-  row:SetPoint("TOPLEFT", 62, -122 - (i - 1) * 85)
+  row:SetPoint("TOPLEFT", 62, -126 - (i - 1) * 84)
   ns.nine(row, "lite", 8)
   row.name = line(row, 16, ns.INK, 12, -9, 285)
   row.when = line(row, 12, ns.BROWN, 12, -32, 285)
@@ -280,6 +292,8 @@ function paint()
     if s ~= t then return s > t end
     return a.at > b.at
   end)
+  local total
+  everyone, total, order = order, #order, city.filter(order)
   local rowPages = math.max(1, math.ceil(#order / ROWS))
   rowPage = math.max(1, math.min(rowPage, rowPages))
   earlier:SetShown(rowPage > 1)
@@ -294,14 +308,15 @@ function paint()
       row.name:SetText((who:match("^[^%-]+") or who) .. ns.pickStars(ad.name))
       local about = skill and ("Skill " .. skill) or "Skill unknown"
       if box and skill then about = about .. (f == 2 and ", can open yours" or ", not enough for yours") end
-      row.when:SetText(about .. " - " .. (ns.spotText(ad.name) or ad.open and "Open for service" or ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago")))
+      row.when:SetText(about .. " - " .. (ns.zoneNote(ad) or ns.spotText(ad.name) or ad.open and "Open for service" or ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago")))
       row.said:SetText(ad.text)
       row:Show()
     else
       row:Hide()
     end
   end
-  intro:SetText(#order > 0 and "Pick your lockbox on the right to see who can open it, then press Whisper."
+  intro:SetText(#order > 0 and "Pick your lockbox on the right, then press Whisper."
+    or total > 0 and "No one on this list yet. Try the others below."
     or "No rogues yet. This list fills up as people post in chat or open for service with the add-on.")
   for i, b in ipairs(picks) do b.text:SetText((BOXES[i] == box and "> " or "") .. BOXES[i][1]) end
   local text = "Put the box in the \"Will not be traded\" slot of the trade window, and keep it: the rogue unlocks it there."
@@ -399,7 +414,12 @@ ear:SetScript("OnEvent", function(_, event, ...)
       where = (channel or ""):find("Trade", 1, true) and "Trade" or (channel or ""):find("General", 1, true) and "General" or nil
     end
     if where and short(sender) ~= UnitName("player") and ns.pickAd(text) then
+      local before = ads[short(sender)]
       ads[short(sender)] = { name = sender, text = clean(text), where = where, at = GetTime(), claim = ns.pickClaim(text) }
+      local ad = ads[short(sender)]
+      if where ~= "Trade" then ad.zone, ad.zoneAt = GetRealZoneText(), GetTime() -- close enough to hear
+      elseif ns.cityIn(text) then ad.zone, ad.zoneAt = ns.cityIn(text), GetTime()
+      elseif before then ad.zone, ad.zoneAt = before.zone, before.zoneAt end
     end
   end
 end)

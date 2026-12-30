@@ -1,5 +1,11 @@
 # Ear Licker Services - Changelog
 
+## v1.5.0
+
+- Enchanting and Lockpicking now have a list for each city, opening on the city you are in.
+- The buttons at the top show how many are in each city, and you can open any of them, even when your own is empty.
+- People whose city is not known yet show at the bottom of your city's list, marked "city unknown".
+
 ## v1.4.9
 
 - Used your healthstone? The "Need a cookie?" window comes back so you can ask for another one.
