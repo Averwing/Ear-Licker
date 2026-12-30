@@ -3,7 +3,7 @@
 ## v1.5.1
 
 - Fixed the top line on an empty Lockpicking or Enchanting list running into the city buttons.
-- When someone under "Other" is found, the top line now says where they went.
+- Removed the quick "are they still there?" lookup. The game blocks it and showed an error. Whisper sends right away, and people with no known city stay under "Other".
 
 ## v1.5.0
 

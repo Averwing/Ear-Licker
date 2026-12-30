@@ -2281,7 +2281,6 @@ do
   function fill()
     if side.held and GetTime() < side.held then return side.count or 0 end
     local list = nearby()
-    local unsure
     for i, row in ipairs(rows) do
       local e = list[i]
       row.e = e
@@ -2290,7 +2289,6 @@ do
         local mins = math.floor((GetTime() - e.ad.at) / 60)
         row.name:SetText(e.short:match("^[^%-]+") or e.short)
         local seenNow = ns.spotText(e.ad.name)
-        unsure = unsure or not seenNow
         row.where:SetText(e.ad.where .. ", " .. (seenNow or (mins < 1 and "just now" or mins .. " min ago")))
         local level, avg, n = ns.levels[e.short], score(e.short)
         row.info:SetText((level and "Level " .. level or "Level not seen") .. ", "
@@ -2301,7 +2299,7 @@ do
       end
     end
     local n = math.min(#list, #rows)
-    sub:SetText(n > 0 and unsure and "Click the list and I'll check they're still here." or n > 1 and "Hey, I found these people near you." or n == 1 and "Hey, I found this person near you."
+    sub:SetText(n > 1 and "Hey, I found these people near you." or n == 1 and "Hey, I found this person near you."
       or "Pick water, food or a portal and press Whisper.")
     empty:SetShown(n == 0)
     side:SetHeight(n == 0 and 140 or 94 + n * ROW_H)

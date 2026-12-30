@@ -2,7 +2,8 @@
 -- so everything here is called from a click and nothing runs on a timer.
 local _, ns = ...
 local GAP, FRESH = 5, 45 -- the server wants a few seconds between searches; an answer this new is still good
-local job, blocked, muted = nil, false, {}
+-- Off: Forever refuses SendWho from an add-on even on a click. Only a secure macro button, like the map's, may search.
+local job, blocked, muted = nil, true, {}
 ns.spot = {} -- name -> { at, zone }  zone false: not found online
 local function short(name) return Ambiguate(name, "none") end
 local ear = CreateFrame("Frame")
