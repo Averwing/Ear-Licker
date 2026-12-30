@@ -7,6 +7,7 @@
 - A warlock anywhere inside Blackrock Mountain now counts, and you aren't offered a summon if you're inside it too.
 - "No thanks" now keeps the summon window away for two hours at that place, even if there are several warlocks.
 - "No thanks" on the mage water and food window now lasts the whole run, even if there are several mages.
+- New: in dungeons and raids, if you have no healthstone and a warlock is with you, a "Need a cookie?" window offers to whisper them.
 
 ## v1.4.7
 

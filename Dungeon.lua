@@ -250,6 +250,33 @@ local function offerDrinks(mage)
   return true
 end
 
+-- a warlock's healthstone (a "cookie"): every rank, with and without the talent that improves it
+local STONES = { 5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009, 5510, 19010, 19011, 9421, 19012, 19013 }
+local function hasStone()
+  local count = (C_Item and C_Item.GetItemCount) or GetItemCount
+  for _, id in ipairs(STONES) do if (open(count(id)) or 0) > 0 then return true end end
+end
+local function offerCookie(run)
+  if select(2, UnitClass("player")) == "WARLOCK" or hasStone() then return end
+  local lock
+  for _, w in ipairs(helpers("WARLOCK")) do
+    if w.level >= 10 then lock = w break end -- too low to know the spell
+  end
+  if not lock then return end
+  for _, b in ipairs(cities) do b:Hide() end
+  for _, b in ipairs(ticks) do b:Hide() end
+  askButton:SetText("Ask " .. lock.name:match("^[^%s%-]+"))
+  askButton:SetEnabled(true)
+  askButton:Show()
+  box.ask = function()
+    if whisper(lock, "a cookie (healthstone)") then box.answered() end
+  end
+  local key = look4place()
+  show(key, "Need a cookie?", "Hi, my name is " .. NAMES[key] .. "! I've noticed that you have a warlock friend with you and no healthstone in your bags. Would you like me to ask for one?",
+    function() run.noCookie = true end)
+  return true
+end
+
 local outside -- the zone I was in before the dungeon: no need for a portal back to it
 local function offerPortal()
   for _, mage in ipairs(helpers("MAGE")) do
@@ -534,13 +561,16 @@ local function look()
       if UnitExists(unit) and open(UnitIsDead(unit)) and not open(UnitIsPlayer(unit)) and isLast((UnitName(unit))) then finish() break end
     end
   end
-  if db.noDungeon or select(2, UnitClass("player")) == "MAGE" or not IsInGroup() then
+  local iAmMage = select(2, UnitClass("player")) == "MAGE" -- no water or portals for mages, but cookies are for everyone
+  if db.noDungeon or not IsInGroup() then
     if shownFor then box:Hide() shownFor = nil end
     return
   end
   if run.done then
-    if shownFor == "drinks" then box:Hide() shownFor = nil end
-    if not run.portal and not box:IsShown() and time() - run.doneAt >= 5 and time() - run.doneAt < 900 and offerPortal() then shownFor = "portal" end
+    if shownFor == "drinks" or shownFor == "cookie" then box:Hide() shownFor = nil end
+    if not iAmMage and not run.portal and not box:IsShown() and time() - run.doneAt >= 5 and time() - run.doneAt < 900 and offerPortal() then shownFor = "portal" end
+  elseif shownFor == "cookie" and box:IsShown() then
+    if hasStone() then box:Hide() shownFor = nil end -- handed one in the meantime
   elseif shownFor == "drinks" and box:IsShown() then
     local water, food = needs(offeredMage) -- traded in the meantime?
     if not (water or food) then
@@ -551,12 +581,13 @@ local function look()
     end
   elseif not box:IsShown() then
     shownFor = nil
-    for _, mage in ipairs(run.noDrinks and {} or helpers("MAGE")) do
+    for _, mage in ipairs((run.noDrinks or iAmMage) and {} or helpers("MAGE")) do
       if run.asked[mage.name] then break end -- one offer is enough, even with two mages
       if offerDrinks(mage) then shownFor = "drinks" break end
       local water, food = core.bestTier(1, mage.level), core.bestTier(2, mage.level)
       if water or food then run.asked[mage.name] = true break end -- I came with enough: don't pop up halfway through
     end
+    if not shownFor and not run.noCookie and offerCookie(run) then shownFor = "cookie" end -- after the water, one window at a time
   end
 end
 C_Timer.NewTicker(3, look)
