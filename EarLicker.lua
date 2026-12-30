@@ -1873,7 +1873,7 @@ local function offerNext(lane)
         hideCard()
         offerNext(lane)
         status:SetText(who(name) .. " isn't in " .. zone .. " any more. Skipped.")
-      end)
+      end, popup.send)
       return
     end
     hideCard()
@@ -2172,7 +2172,7 @@ do
     end)
   end
 
-  local function ask(e)
+  local function ask(e, btn)
     local ad, lane = e.ad, e.lane
     local now = wants()[1]
     local w = now and now.want or e.want -- the offer as it reads now
@@ -2189,7 +2189,7 @@ do
         if ads[e.short] then ads[e.short].near = nil end
         status:SetText(who(name) .. " isn't here any more, so I didn't whisper them.")
         fill()
-      end)
+      end, btn)
       return
     end
     ping(name)
@@ -2244,7 +2244,7 @@ do
     row.info:SetPoint("TOPLEFT", 10, -46)
     row.info:SetWidth(SIDE_W - 48)
     if row.info.SetWordWrap then row.info:SetWordWrap(false) end
-    row.go = ns.button(row, "Whisper", 86, 30, SIDE_W - 120, -10, function() if row.e then ask(row.e) end end, "btn", 13)
+    row.go = ns.button(row, "Whisper", 86, 30, SIDE_W - 120, -10, function(self) if row.e then ask(row.e, self) end end, "btn", 13)
     row:SetScript("OnClick", sweep)
     row:SetScript("OnEnter", function(self) -- their whole message on hover
       if not self.e then return end

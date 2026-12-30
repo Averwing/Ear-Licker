@@ -147,11 +147,11 @@ local function hasAddon(ad)
   return false
 end
 
-local function whisper(ad)
+local function whisper(ad, btn)
   if InCombatLockdown() then note:SetText("Can't send during combat. Try again after.") return end
   local who = short(ad.name)
   if not ad.checked then
-    ns.askThere(ad, note, function() ad.checked = true; whisper(ad); ad.checked = nil end, function() ads[who] = nil; paint() end)
+    ns.askThere(ad, note, function() ad.checked = true; whisper(ad); ad.checked = nil end, function() ads[who] = nil; paint() end, btn)
     return
   end
   local what = box and box[1]
@@ -178,7 +178,7 @@ for i = 1, ROWS do
   row.name = line(row, 16, ns.INK, 12, -9, 285)
   row.when = line(row, 12, ns.BROWN, 12, -32, 285)
   row.said = line(row, 12, ns.INK, 12, -54, 396)
-  row.go = ns.button(row, "Whisper", 100, 30, 310, -10, function() if row.ad then whisper(row.ad) end end, "btn_p", 13)
+  row.go = ns.button(row, "Whisper", 100, 30, 310, -10, function(self) if row.ad then whisper(row.ad, self) end end, "btn_p", 13)
   ns.brass(row.go)
   row:SetScript("OnClick", function()
     if not row.ad then return end

@@ -1,5 +1,9 @@
 # Ear Licker Services - Changelog
 
+## v1.4.7
+
+- The Whisper button says "Checking..." while Ear Licker makes sure the person is still around.
+
 ## v1.4.6
 
 - Click the "Selling near you" list and Ear Licker checks which mages are still in your zone. Those who left drop off.

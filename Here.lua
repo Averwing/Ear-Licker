@@ -99,19 +99,26 @@ end
 -- Before a whisper to someone who has to be in `zone`. send() goes ahead, gone(where) is told they aren't there.
 -- When the game can't say, the whisper goes as before.
 local busy = {}
-function ns.ifThere(name, zone, send, gone)
+function ns.ifThere(name, zone, send, gone, btn)
   local key = short(name)
   if busy[key] then return end
   busy[key] = true
+  local label
   ns.whereIs(name, function(at)
     busy[key] = nil
+    if label then btn:SetText(label); btn:SetEnabled(true) end
     if at == nil or at == zone then send() else gone(at) end
   end)
+  if btn and busy[key] then -- no answer yet: say what the wait is
+    label = btn:GetText()
+    btn:SetText("Checking...")
+    btn:SetEnabled(false)
+  end
 end
 
 -- the same for enchanters and rogues, who may be worth asking from another zone: a second press sends anyway
 local warned = {}
-function ns.askThere(ad, note, send, offline)
+function ns.askThere(ad, note, send, offline, btn)
   local key = short(ad.name)
   if warned[key] and GetTime() - warned[key] < 30 then warned[key] = nil return send() end
   ns.ifThere(ad.name, GetRealZoneText(), send, function(at)
@@ -122,7 +129,7 @@ function ns.askThere(ad, note, send, offline)
       note:SetText(key .. " isn't online any more, so I took them off the list.")
       offline()
     end
-  end)
+  end, btn)
 end
 
 -- what a list row says after checking

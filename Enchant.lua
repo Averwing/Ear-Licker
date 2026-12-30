@@ -310,11 +310,11 @@ local function hasAddon(ad)
 end
 
 local ask
-local function whisper(ad)
-  if picked and chosen == short(ad.name) then ask(ad, picked) return end -- name the enchant I picked
+local function whisper(ad, btn)
+  if picked and chosen == short(ad.name) then ask(ad, picked, btn) return end -- name the enchant I picked
   if InCombatLockdown() then note:SetText("Can't send during combat. Try again after.") return end
   if not ad.checked then
-    ns.askThere(ad, note, function() ad.checked = true; whisper(ad); ad.checked = nil end, function() ads[short(ad.name)] = nil; paint() end)
+    ns.askThere(ad, note, function() ad.checked = true; whisper(ad); ad.checked = nil end, function() ads[short(ad.name)] = nil; paint() end, btn)
     return
   end
   local who = short(ad.name)
@@ -331,11 +331,11 @@ local function whisper(ad)
   ns.chat("sent")
 end
 
-function ask(ad, enchant)
+function ask(ad, enchant, btn)
   if InCombatLockdown() then note:SetText("Can't send during combat. Try again after.") return end
   local key = short(ad.name)
   if not ad.checked then
-    ns.askThere(ad, note, function() ad.checked = true; ask(ad, enchant); ad.checked = nil end, function() ads[key] = nil; paint() end)
+    ns.askThere(ad, note, function() ad.checked = true; ask(ad, enchant); ad.checked = nil end, function() ads[key] = nil; paint() end, btn)
     return
   end
   if sent[key] and sent[key].what == enchant and GetTime() - sent[key].at < 60 then
@@ -379,7 +379,7 @@ for i = 1, ROWS do
   row.when = line(row, 12, ns.BROWN, 12, -32, 175)
   row.said = line(row, 12, ns.INK, 12, -54, 396)
   row.see = ns.button(row, "See enchants", 112, 30, 190, -10, function() if row.ad then see(row.ad) end end, "lite", 13)
-  row.go = ns.button(row, "Whisper", 100, 30, 310, -10, function() if row.ad then whisper(row.ad) end end, "btn_p", 13)
+  row.go = ns.button(row, "Whisper", 100, 30, 310, -10, function(self) if row.ad then whisper(row.ad, self) end end, "btn_p", 13)
   row:SetScript("OnClick", function() if row.ad then see(row.ad) end end)
   row:Hide()
   rows[i] = row
@@ -419,9 +419,9 @@ local more = ns.button(side, "More", 90, 26, 322, -396, function() page = page +
 local want = ns.text(side, 13, ns.BROWN)
 want:SetPoint("TOPLEFT", 14, -428)
 want:SetWidth(380)
-local go = ns.button(side, "Send whisper", 160, 30, 133, -466, function()
+local go = ns.button(side, "Send whisper", 160, 30, 133, -466, function(self)
   local ad = chosen and ads[chosen]
-  if ad and picked then ask(ad, picked) end
+  if ad and picked then ask(ad, picked, self) end
 end, "btn_p", 13)
 
 local earlier = ns.button(board, "Previous", 90, 24, 62, -556, function() rowPage = rowPage - 1; paint() end, "lite", 12)
