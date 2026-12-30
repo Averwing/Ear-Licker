@@ -264,6 +264,7 @@ local function hasStone()
 end
 local function offerCookie(run)
   if select(2, UnitClass("player")) == "WARLOCK" or hasStone() then return end
+  if run.stoneAsked and time() - run.stoneAsked < 600 then return end -- still waiting for the one I asked for
   local lock
   for _, w in ipairs(helpers("WARLOCK")) do
     if w.level >= 10 then lock = w break end -- too low to know the spell
@@ -277,12 +278,13 @@ local function offerCookie(run)
   box.ask = function()
     if whisper(lock, "a cookie (healthstone)") then
       thankLater(lock.name, { cookie = true })
-      box.answered()
+      run.stoneAsked = time()
+      box:Hide() -- not a "no": once I have it and use it, offer again
     end
   end
   local key = look4place()
   show(key, "Need a cookie?", "Hi, my name is " .. NAMES[key] .. "! I've noticed that you have a warlock friend with you and no healthstone in your bags. Would you like me to ask for one?",
-    function() run.noCookie = true end)
+    function() run.noStone = true end)
   return true
 end
 
@@ -551,6 +553,7 @@ local function look()
     return
   end
   sendThanks()
+  if run and run.stoneAsked and hasStone() then run.stoneAsked = nil end -- it arrived
   if not dungeon then
     if not inside then outside = GetRealZoneText() end
     if shownFor and shownFor ~= "summon" then box:Hide() shownFor = nil end
@@ -616,7 +619,7 @@ local function look()
       local water, food = core.bestTier(1, mage.level), core.bestTier(2, mage.level)
       if water or food then run.asked[mage.name] = true break end -- I came with enough: don't pop up halfway through
     end
-    if not shownFor and not run.noCookie and offerCookie(run) then shownFor = "cookie" end -- after the water, one window at a time
+    if not shownFor and not run.noStone and offerCookie(run) then shownFor = "cookie" end -- after the water, one window at a time
   end
 end
 C_Timer.NewTicker(3, look)

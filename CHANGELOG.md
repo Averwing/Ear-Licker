@@ -1,5 +1,9 @@
 # Ear Licker Services - Changelog
 
+## v1.4.9
+
+- After you use your healthstone, "Need a cookie?" offers to ask for another.
+
 ## v1.4.8
 
 - The "Need a summon?" window stays up long enough to click, instead of closing on one odd reading.
