@@ -171,14 +171,17 @@ function ns.zoneOf(ad) -- the newest thing I know: a /who answer, or what their 
 end
 function ns.zoneNote(ad) -- what a row says when they aren't known to be here
   local zone = ns.zoneOf(ad)
-  if not zone then return ad.where .. ", city unknown" end
+  if not zone then return "city unknown" end
   if zone ~= GetRealZoneText() then return "in " .. zone end
 end
 function ns.placeNext(list, done) -- only from a click: find out where one person with no city is
-  for _, ad in ipairs(list) do
-    local s = ns.spot[short(ad.name)]
-    if not ns.zoneOf(ad) and not (s and GetTime() - s.at < 900) then return ns.whereIs(ad.name, function(at) done(ad, at) end) end
+  local next
+  for _, ad in ipairs(list) do -- whoever has waited longest, so one hard name doesn't hold up the rest
+    if not ns.zoneOf(ad) and (not next or (ad.tried or 0) < (next.tried or 0)) then next = ad end
   end
+  if not next then return end
+  next.tried = GetTime()
+  ns.whereIs(next.name, function(at) done(next, at) end)
 end
 
 function ns.cityTabs(board, clicked)
@@ -198,15 +201,10 @@ function ns.cityTabs(board, clicked)
       by[t.key] = {}
       if t.zone then of[t.zone] = t.key end
     end
-    local unknown = {}
-    for _, ad in ipairs(order) do
-      local zone = ns.zoneOf(ad)
-      table.insert(zone and by[of[zone] or "other"] or unknown, ad)
+    for _, ad in ipairs(order) do -- not knowing where they are doesn't make them local
+      table.insert(by[of[ns.zoneOf(ad) or ""] or "other"], ad)
     end
     if not by[chosen] then chosen = "near" end
-    local count = {}
-    for key, people in pairs(by) do count[key] = #people end -- the buttons count only those I'm sure of
-    for _, ad in ipairs(unknown) do table.insert(by.near, ad) end -- they may well be here, so below the sure ones
     local w = math.floor((420 - (#list - 1) * 4) / #list)
     for i, b in ipairs(buttons) do
       local t = list[i]
@@ -216,7 +214,7 @@ function ns.cityTabs(board, clicked)
         b:SetWidth(w)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", 62 + (i - 1) * (w + 4), -99)
-        b:SetText((t.key == chosen and "> " or "") .. t.label .. " " .. count[t.key])
+        b:SetText((t.key == chosen and "> " or "") .. t.label .. " " .. #by[t.key])
       end
     end
     return by[chosen]

@@ -4,7 +4,7 @@
 
 - Enchanting and Lockpicking now have a list for each city, opening on the city you are in.
 - The buttons at the top show how many are in each city, and you can open any of them, even when your own is empty.
-- People whose city is not known yet show at the bottom of your city's list, marked "city unknown".
+- People whose city is not known yet are under "Other". Opening the page or pressing a city button looks one up and moves them to their city.
 
 ## v1.4.9
 

@@ -3204,7 +3204,11 @@ do -- bookmarks on the book, tabs on the right side of the board
     f:SetPoint("CENTER", isTab and 2 or -6, 0)
     f:SetJustifyH("CENTER")
     f:SetText(text)
-    b:SetScript("OnClick", function() showPage(page) end)
+    b:SetScript("OnClick", function()
+      showPage(page)
+      local look = page == 3 and ns.lookUpEnchant or page == 4 and ns.lookUpPick
+      if look then look() end
+    end)
   end
   ns.mark, ns.win, ns.book, ns.stats = mark, win, book, stats -- for Enchant.lua
   mark(book, "Map", true, 84, 50, 996, -124, 1)

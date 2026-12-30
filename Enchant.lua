@@ -374,14 +374,18 @@ end
 
 local city -- the row of city buttons, and everyone I know of for them
 local everyone = {}
-city = ns.cityTabs(board, function()
-  rowPage = 1
-  paint()
-  ns.placeNext(everyone, function(ad, at) -- sort out one of the unknowns
+local function lookUp() -- sort out one of the unknowns
+  ns.placeNext(everyone, function(ad, at)
     if at == false then ads[short(ad.name)] = nil end
     paint()
   end)
+end
+city = ns.cityTabs(board, function()
+  rowPage = 1
+  paint()
+  lookUp()
 end)
+ns.lookUpEnchant = lookUp -- the bookmark that opens this page is a click too
 
 local rows = {}
 for i = 1, ROWS do
@@ -512,6 +516,7 @@ function paint()
       local mins = math.floor((GetTime() - ad.at) / 60)
       row.name:SetText((key:match("^[^%-]+") or key) .. ns.enchantStars(ad.name))
       row.when:SetText((ns.enchantRank(ad.skill) or "Unknown level") .. ", " .. (ns.zoneNote(ad) or ns.spotText(ad.name) or ad.open and "Open for service" or ad.where .. ", " .. (mins < 1 and "just now" or mins .. " min ago")))
+      row.when:SetWidth(l and l.n and 175 or 285)
       row.said:SetText(ad.text)
       row.see:SetShown(l and l.n and true or false)
       row:Show()
@@ -540,6 +545,8 @@ function paint()
     end
     local found = not ad and "This enchanter is no longer listed." or ad.open and "Found through Ear Licker."
       or "Found in " .. ad.where .. "."
+    local zone = ad and ns.zoneOf(ad)
+    if ad then found = found .. (zone and " They're in " .. zone .. "." or " City unknown.") end
     local rank = ns.enchantRank(ad and ad.skill) -- their post may say
     text = found .. "\n\n" .. (has and "They haven't shared their list" or "They don't have the add-on")
       .. (rank and ", so their patterns are unknown.\nSkill level: " .. rank .. ", from their post."

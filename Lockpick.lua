@@ -173,14 +173,18 @@ end
 
 local city -- the row of city buttons, and everyone I know of for them
 local everyone = {}
-city = ns.cityTabs(board, function()
-  rowPage = 1
-  paint()
-  ns.placeNext(everyone, function(ad, at) -- sort out one of the unknowns
+local function lookUp() -- sort out one of the unknowns
+  ns.placeNext(everyone, function(ad, at)
     if at == false then ads[short(ad.name)] = nil end
     paint()
   end)
+end
+city = ns.cityTabs(board, function()
+  rowPage = 1
+  paint()
+  lookUp()
 end)
+ns.lookUpPick = lookUp -- the bookmark that opens this page is a click too
 
 local rows = {}
 for i = 1, ROWS do
@@ -323,7 +327,7 @@ function paint()
   local ad = chosen and ads[chosen]
   if ad then
     local comments = table.concat(ns.pickComments(chosen), "\n")
-    text = (chosen:match("^[^%-]+") or chosen) .. "\n" .. ns.pickRating(chosen) .. (comments ~= "" and "\n" .. comments or "")
+    text = (chosen:match("^[^%-]+") or chosen) .. (ns.zoneOf(ad) and ", " .. ns.zoneOf(ad) or ", city unknown") .. "\n" .. ns.pickRating(chosen) .. (comments ~= "" and "\n" .. comments or "")
       .. (ad.open and "" or "\n\nThey said in " .. ad.where .. ":\n\"" .. ad.text .. "\"") .. "\n\n" .. text
   end
   if ad and not skillOf(ad) then -- say so, rather than leave them guessing
