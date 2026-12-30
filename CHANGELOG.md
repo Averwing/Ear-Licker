@@ -5,6 +5,7 @@
 - The "Need a summon?" window stays up long enough to click, instead of closing on one odd reading.
 - At Blackrock Mountain it shows the mascot for Blackrock Depths, Blackrock Spire, Molten Core or Blackwing Lair instead of Waypoint.
 - A warlock anywhere inside Blackrock Mountain now counts, and you aren't offered a summon if you're inside it too.
+- "No thanks" now keeps the summon window away for two hours at that place, even if there are several warlocks.
 
 ## v1.4.7
 

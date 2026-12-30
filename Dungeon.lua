@@ -353,7 +353,7 @@ local function inMountain() -- whoever in my group is already inside says which 
   end
   return size > 10 and "molten" or "spire", "Blackrock Mountain"
 end
-local function askKey(lock, key) return lock.name .. (MOUNTAIN[key] and "blackrock" or key) end -- asked once for the mountain
+local function askKey(key) return MOUNTAIN[key] and "blackrock" or key end -- one "no thanks" covers the place, whichever warlock
 local DOOR = 300 -- yards: some entrances are a long walk in from the mark on the map
 local function dungeonOf(unit) -- mascot and name of the dungeon they're in, or standing at the door of
   local zone = rosterZone(unit)
@@ -410,7 +410,7 @@ local function offerSummon(lock, key, name)
     end
   end
   show(key, "Need a summon?", "Hi, my name is " .. NAMES[key] .. "! I've noticed that your warlock friend is already at " .. nice(name)
-    .. ", and you're still far away. Would you like me to ask for a summon?", function() DB().summons[askKey(lock, key)] = time() end)
+    .. ", and you're still far away. Would you like me to ask for a summon?", function() DB().summons[askKey(key)] = time() end)
 end
 
 -- "/earlicker summon": says why the summon window is or isn't there, and opens it if it can
@@ -450,7 +450,7 @@ function ns.summonReport()
   if warlocks == 0 then return out("there's no warlock in your group.") end
   if found then
     db.summons = db.summons or {}
-    db.summons[askKey(found.lock, found.key)], db.summons.done = nil, nil -- I'm asking to see it again
+    db.summons[askKey(found.key)], db.summons.done = nil, nil -- I'm asking to see it again
     ns.showSummon(found.lock, found.key, found.place)
   end
 end
@@ -502,7 +502,7 @@ local function look()
     if run and run.done then db.summons.done, db.summons.doneAt = run.pet or "", time() end
     local lock, key, name
     if not inside and not db.noDungeon and IsInGroup() and not UnitOnTaxi("player") then lock, key, name = summoner() end
-    local asked = lock and db.summons[askKey(lock, key)]
+    local asked = lock and db.summons[askKey(key)]
     if lock then lostAt = nil end
     if not lock then -- give it half a minute before closing, unless it can't apply any more
       if shownFor == "summon" then
