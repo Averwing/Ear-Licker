@@ -427,7 +427,7 @@ function ns.summonReport()
         found = found or { lock = { name = core.who(name), level = level, unit = unit }, key = key, place = place }
       end
       out(("%s (level %d): %s."):format(name, level, why))
-      print(("   list zone: %s, map: %s, area: %s, door: %s %s"):format(tostring(rosterZone(unit)), tostring(map), tostring(inst),
+      print(("   list zone: %s, map: %s, area: %s, door: %s %s"):format(tostring((rosterZone(unit))), tostring(map), tostring(inst),
         tostring(door), yards and (math.floor(yards) .. " yd") or ""))
     end
   end
@@ -467,6 +467,7 @@ events:SetScript("OnEvent", function(_, event, _, name, _, _, success)
 end)
 
 local shownFor
+local lostAt -- when the warlock stopped looking summonable: one odd reading must not snatch the window away
 function ns.showSummon(lock, key, name) offerSummon(lock, key, name) shownFor = "summon" end
 local function look()
   local db = DB()
@@ -486,7 +487,15 @@ local function look()
     local lock, key, name
     if not inside and not db.noDungeon and IsInGroup() and not UnitOnTaxi("player") then lock, key, name = summoner() end
     local asked = lock and db.summons[lock.name .. key]
-    if not lock or (asked and time() - asked < 7200)
+    if lock then lostAt = nil end
+    if not lock then -- give it half a minute before closing, unless it can't apply any more
+      if shownFor == "summon" then
+        lostAt = lostAt or time()
+        if inside or db.noDungeon or not IsInGroup() or UnitOnTaxi("player") or time() - lostAt >= 30 then
+          box:Hide() shownFor, lostAt = nil, nil
+        end
+      end
+    elseif (asked and time() - asked < 7200)
       or (db.summons.done == key and time() - db.summons.doneAt < 3600) then -- I just finished it myself
       if shownFor == "summon" then box:Hide() shownFor = nil end
     elseif not box:IsShown() then

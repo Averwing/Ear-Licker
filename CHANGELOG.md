@@ -1,5 +1,9 @@
 # Ear Licker Services - Changelog
 
+## v1.4.8
+
+- The "Need a summon?" window stays up long enough to click, instead of closing on one odd reading.
+
 ## v1.4.7
 
 - The Whisper button says "Checking..." while Ear Licker makes sure the person is still around, then "Sent!".
