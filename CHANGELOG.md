@@ -1,5 +1,15 @@
 # Ear Licker Services - Changelog
 
+## v1.5.3
+
+- New: Auto Invite, for portals and summons. When you and the mage or warlock both have it on, they invite you as soon as you ask, and you join by yourself.
+- Auto Invite starts off. Ear Licker offers it once when you open the book, and there's an "Auto Invite" button beside Settings. You can also type /earlicker invite.
+- It only joins mages and warlocks you asked in the last 10 minutes, even if they don't have the add-on.
+- Mages and warlocks can set a smallest offer and a lowest customer rating. Nobody is invited while you're away, fighting, flying, in a dungeon, in a group or not taking requests.
+- When a customer joins, a party message says what they asked for and asks if that's right. If it isn't clear what they wanted, it asks. You can change the greeting or turn it off.
+- The request card has an Invite button.
+- Restart WoW after updating, since there is a new file.
+
 ## v1.5.2
 
 - The "are they still there?" check is back, done the way the game allows. Before you whisper a mage, warlock, enchanter or rogue, Ear Licker checks that they're still online and where they are.

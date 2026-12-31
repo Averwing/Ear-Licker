@@ -1331,6 +1331,10 @@ button(reqPop, "Decline", 90, 115, -136, function()
   if reqRaw then notices[#notices + 1] = { to = reqRaw, text = "X" } end -- their addon moves on to the next helper
   reqPop:Hide()
 end)
+reqPop.invite = button(reqPop, "Invite", 90, 213, -136, function()
+  if reqRaw then ns.inviteCustomer(reqRaw) end
+  reqPop:Hide()
+end)
 local shownAt = {}
 local function showRequest(name, raw)
   if shownAt[name] and GetTime() - shownAt[name] < 300 then return end
@@ -1346,6 +1350,7 @@ local function showRequest(name, raw)
   end
   for _, line in ipairs(commentsFor("c", name)) do lines[#lines + 1] = line end
   reqText:SetText(table.concat(lines, "\n"))
+  reqPop.invite:SetShown(not UnitInParty(name) and not UnitInRaid(name))
   reqPop:Show()
 end
 
@@ -1883,6 +1888,7 @@ local function offerNext(lane)
     C_Timer.After(1.2, function() if not cardName then popup:Hide() end end)
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     ns.sending(name)
+    ns.askInvite(name, lane.service, lane.dest, lane.offer)
     send(message(lane, person.tier, name), "WHISPER", nil, name)
     noteAsked(name, "me")
     db.helpers[who(name)] = lane.service <= 3 and time() or nil
@@ -2213,6 +2219,7 @@ do
     end
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     ns.sending(name)
+    ns.askInvite(name, w.service, w.dest, w.offer)
     send(message(w, tier, name, ad.where == "Trade"), "WHISPER", nil, name)
     noteAsked(name, "me", 300)
     db.helpers[who(name)] = time()
@@ -3014,6 +3021,7 @@ local dungeonButton = ns.check(settings, "Dungeon pop-ups", "Food, water, portal
   db.noDungeon = not db.noDungeon or nil
   self:Tick(not db.noDungeon)
 end)
+ns.button(settings, "Auto Invite", 196, 32, 242, -8, function() ns.invitePanel() end, "btn", 15)
 -- mages and warlocks only
 local clearButton = ns.button(settings, "Clear my comments", 196, 32, 650, -8, function()
   for _, targets in pairs(db.notes) do
@@ -3252,6 +3260,7 @@ SlashCmdList.EARLICKER = function(text)
   if text == "tabs" then return ns.tabReport() end
   if text == "summon" then return ns.summonReport() end
   if text == "nearby" then return ns.showNearby() end
+  if text == "invite" then return ns.invitePanel() end
   if text ~= "portal" then return toggle() end
   if not ns.offerPortal() then print("|cffffb84dEar Licker Services:|r there's no mage in your group who can open a city portal.") end
 end
