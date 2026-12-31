@@ -1675,7 +1675,8 @@ do
   b:SetAttribute("useOnKeyDown", false)
   b:SetScript("PreClick", function(self) 
     local clicks = silentTabs()
-    self:SetAttribute("macrotext", clicks)
+    local look = popup.about and ns.whoLine and ns.whoLine(popup.about) -- are they still there? asked by this click
+    self:SetAttribute("macrotext", look and look .. "\n" .. clicks or clicks)
     ns.lastTabs = clicks ~= "" and clicks:gsub("/click ", ""):gsub(" MiddleButton", ""):gsub("\n", ", ") or nil
   end)
   b:SetScript("PostClick", function() onSend() end)

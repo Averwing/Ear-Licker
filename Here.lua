@@ -147,6 +147,18 @@ function ns.whereIs(name, done)
   end) then done(nil) end
 end
 
+-- For a button that already runs its own macro (the whisper card): start the search and hand back the line to add.
+-- The whisper that follows the click then waits for this same answer. nil: nothing to ask, or too soon to ask.
+function ns.whoLine(name)
+  if InCombatLockdown() then return end
+  armed = {}
+  local ok, err = pcall(ns.whereIs, name, function() end)
+  local q = armed.q
+  armed = nil
+  if not ok then geterrorhandler()(err) end
+  return q and "/who " .. q
+end
+
 -- everyone of one class in a zone, in one go: done(here, complete), where here[name] is true
 function ns.whoIsIn(class, zone, done)
   return run(class .. " " .. zone, ('z-"%s" c-"%s"'):format(zone, LOCALIZED_CLASS_NAMES_MALE[class]), function(replied, list, complete)
