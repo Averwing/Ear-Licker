@@ -199,7 +199,7 @@ for i = 1, ROWS do
   row.name = line(row, 16, ns.INK, 12, -9, 285)
   row.when = line(row, 12, ns.BROWN, 12, -32, 285)
   row.said = line(row, 12, ns.INK, 12, -54, 396)
-  row.go = ns.button(row, "Whisper", 100, 30, 310, -10, function(self) if row.ad then whisper(row.ad, self) end end, "btn_p", 13)
+  row.go = ns.whoClick(ns.button(row, "Whisper", 100, 30, 310, -10, function(self) if row.ad then whisper(row.ad, self) end end, "btn_p", 13))
   ns.brass(row.go)
   row:SetScript("OnClick", function()
     if not row.ad then return end

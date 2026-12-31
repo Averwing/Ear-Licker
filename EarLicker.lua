@@ -2261,7 +2261,7 @@ do
     row.info:SetPoint("TOPLEFT", 10, -46)
     row.info:SetWidth(SIDE_W - 48)
     if row.info.SetWordWrap then row.info:SetWordWrap(false) end
-    row.go = ns.button(row, "Whisper", 86, 30, SIDE_W - 120, -10, function(self) if row.e then ask(row.e, self) end end, "btn", 13)
+    row.go = ns.whoClick(ns.button(row, "Whisper", 86, 30, SIDE_W - 120, -10, function(self) if row.e then ask(row.e, self) end end, "btn", 13))
     row:SetScript("OnClick", sweep)
     row:SetScript("OnEnter", function(self) -- their whole message on hover
       if not self.e then return end
@@ -2879,6 +2879,7 @@ do -- Waypoint keeps an eye on this page too
   words:SetWidth(138)
   ns.statsFox = words
 end
+do -- the stats page, settings, bookmarks and slash commands: their own block, so the file stays under Lua's 200-local limit
 local cards = {}
 for i, info in ipairs({ { "sq_port", "Rides taken" }, { "sq_water", "Water" }, { "sq_food", "Food" }, { "sq_star", "Rated me" } }) do
   local c = CreateFrame("Frame", nil, stats)
@@ -3207,6 +3208,7 @@ do -- bookmarks on the book, tabs on the right side of the board
       local look = page == 3 and ns.lookUpEnchant or page == 4 and ns.lookUpPick
       if look then look() end
     end)
+    if page == 3 or page == 4 then ns.whoClick(b) end -- opening those pages looks one person up
   end
   ns.mark, ns.win, ns.book, ns.stats = mark, win, book, stats -- for Enchant.lua
   mark(book, "Map", true, 84, 50, 996, -124, 1)
@@ -3219,6 +3221,7 @@ do -- bookmarks on the book, tabs on the right side of the board
   v = ns.text(stats, 13, { 0.85, 0.75, 0.56 }); v:SetPoint("BOTTOMRIGHT", -46, 28); v:SetText(version)
 end
 
+ns.showPage = showPage
 function ns.open(page) win:Show(); refreshTiers(); openWorld(); showPage(page); ns.welcome(win) end -- prices follow my level
 local function toggle()
   if InCombatLockdown() then print("Ear Licker Services: can't open or close during combat.") return end
@@ -3251,6 +3254,7 @@ SlashCmdList.EARLICKER = function(text)
   if text ~= "portal" then return toggle() end
   if not ns.offerPortal() then print("|cffffb84dEar Licker Services:|r there's no mage in your group who can open a city portal.") end
 end
+end -- stats page block
 
 -- for Dungeon.lua
 ns.core = {

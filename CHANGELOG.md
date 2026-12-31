@@ -1,5 +1,12 @@
 # Ear Licker Services - Changelog
 
+## v1.5.2
+
+- The "are they still there?" check is back, done the way the game allows. Before you whisper an enchanter, a rogue or a mage from the "Selling near you" list, Ear Licker checks that they're still online and where they are.
+- Opening Enchanting or Lockpicking, or pressing a city button, finds the city of one person under "Other" and moves them there. The top line says where they went.
+- Summons: a warlock in Burning Steppes or Searing Gorge now counts for Blackrock Mountain, but only when someone in your group is already inside.
+- Tidied the add-on's main file to make room for future updates. Nothing should look or work differently.
+
 ## v1.5.1
 
 - Fixed the top line on an empty Lockpicking or Enchanting list running into the city buttons.

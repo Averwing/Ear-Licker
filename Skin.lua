@@ -143,6 +143,10 @@ function ns.dress(b, kind, size, on)
   h:SetPoint("TOPLEFT", 4, -4); h:SetPoint("BOTTOMRIGHT", -4, 4)
   h:SetColorTexture(1, 0.9, 0.6, 0.18)
 end
+function ns.whoClick(b) -- a button whose click may look someone up: Here.lua's secure cover goes over it
+  b:HookScript("OnEnter", function(self) if ns.coverOver then ns.coverOver(self) end end)
+  return b
+end
 function ns.button(parent, text, w, h, x, y, onClick, kind, size, on)
   local b = CreateFrame("Button", nil, parent)
   ns.dress(b, kind or "btn", size or 12, on)

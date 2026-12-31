@@ -401,7 +401,7 @@ for i = 1, ROWS do
   row.when = line(row, 12, ns.BROWN, 12, -32, 175)
   row.said = line(row, 12, ns.INK, 12, -54, 396)
   row.see = ns.button(row, "See enchants", 112, 30, 190, -10, function() if row.ad then see(row.ad) end end, "lite", 13)
-  row.go = ns.button(row, "Whisper", 100, 30, 310, -10, function(self) if row.ad then whisper(row.ad, self) end end, "btn_p", 13)
+  row.go = ns.whoClick(ns.button(row, "Whisper", 100, 30, 310, -10, function(self) if row.ad then whisper(row.ad, self) end end, "btn_p", 13))
   row:SetScript("OnClick", function() if row.ad then see(row.ad) end end)
   row:Hide()
   rows[i] = row
@@ -441,10 +441,10 @@ local more = ns.button(side, "More", 90, 26, 322, -396, function() page = page +
 local want = ns.text(side, 13, ns.BROWN)
 want:SetPoint("TOPLEFT", 14, -428)
 want:SetWidth(380)
-local go = ns.button(side, "Send whisper", 160, 30, 133, -466, function(self)
+local go = ns.whoClick(ns.button(side, "Send whisper", 160, 30, 133, -466, function(self)
   local ad = chosen and ads[chosen]
   if ad and picked then ask(ad, picked, self) end
-end, "btn_p", 13)
+end, "btn_p", 13))
 
 local earlier = ns.button(board, "Previous", 90, 24, 62, -556, function() rowPage = rowPage - 1; paint() end, "lite", 12)
 local later = ns.button(board, "Next", 90, 24, 392, -556, function() rowPage = rowPage + 1; paint() end, "lite", 12)

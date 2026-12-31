@@ -1,9 +1,9 @@
--- Is that seller still around? A quiet /who. The game only allows one when I click something,
--- so everything here is called from a click and nothing runs on a timer.
+-- Is that seller still around? A quiet /who. The game only lets a /who through from a secure click,
+-- so an invisible secure button (the cover, below) sits over the button the mouse is on and sends it.
 local _, ns = ...
 local GAP, FRESH = 5, 45 -- the server wants a few seconds between searches; an answer this new is still good
--- Off: Forever refuses SendWho from an add-on even on a click. Only a secure macro button, like the map's, may search.
-local job, blocked, muted = nil, true, {}
+local job, blocked, muted = nil, false, {}
+local armed -- set only while the cover is being clicked: the search it should send
 ns.spot = {} -- name -> { at, zone }  zone false: not found online
 local function short(name) return Ambiguate(name, "none") end
 local ear = CreateFrame("Frame")
@@ -35,7 +35,7 @@ local function run(key, query, done)
     if job.key == key then job.done[#job.done + 1] = done return true end
     return false
   end
-  if blocked or InCombatLockdown() or not (C_FriendList and C_FriendList.SendWho) then return false end
+  if blocked or InCombatLockdown() or not armed then return false end
   if ns.searching and ns.searching() then return false end
   if ns.checkedAt and GetTime() - ns.checkedAt < GAP then return false end
   if ns.searchAge and ns.searchAge() < GAP then return false end
@@ -45,20 +45,85 @@ local function run(key, query, done)
     if frame ~= ear and frame ~= ns.win then frame:UnregisterEvent("WHO_LIST_UPDATE"); muted[frame] = true end
   end
   C_FriendList.SetWhoToUi(true)
-  C_FriendList.SendWho(query)
+  armed.q = query -- the cover's macro sends it the moment this click finishes
   C_Timer.After(3, function() if job == mine then finish(false) end end)
   return true
 end
 
 ear:RegisterEvent("WHO_LIST_UPDATE")
+ear:RegisterEvent("PLAYER_REGEN_DISABLED")
 pcall(ear.RegisterEvent, ear, "ADDON_ACTION_BLOCKED")
 ear:SetScript("OnEvent", function(_, event, addon, what)
   if event == "WHO_LIST_UPDATE" then finish(true)
+  elseif event == "PLAYER_REGEN_DISABLED" then ns.uncover()
   elseif addon == "EarLicker" and tostring(what):find("SendWho", 1, true) then
     blocked = true -- the game won't have it: stop asking, and whisper as before
     finish(false)
   end
 end)
+
+-- The cover: one secure button, moved over whichever lookup button the mouse is on (never in combat).
+-- A click on it presses the button under it as usual, and sends the /who that button asked for.
+-- It hangs off UIParent and is placed by numbers, so the windows under it stay free to move and hide.
+local cover = CreateFrame("Button", "EarLickerWhoCover", UIParent, "SecureActionButtonTemplate")
+cover:Hide()
+cover:RegisterForClicks("LeftButtonUp")
+cover:SetAttribute("type", "macro")
+cover:SetAttribute("useOnKeyDown", false)
+cover:SetAttribute("macrotext", "")
+do
+  local h = cover:CreateTexture(nil, "HIGHLIGHT") -- the same glow the button under it would show
+  h:SetPoint("TOPLEFT", 4, -4); h:SetPoint("BOTTOMRIGHT", -4, 4)
+  h:SetColorTexture(1, 0.9, 0.6, 0.18)
+end
+local function usable(b) return b and b:IsVisible() and b:IsEnabled() and MouseIsOver(b) end
+local function place(b)
+  if InCombatLockdown() or not usable(b) or not b:GetLeft() then return end
+  local k = b:GetEffectiveScale() / UIParent:GetEffectiveScale()
+  cover:ClearAllPoints()
+  cover:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", b:GetLeft() * k, b:GetBottom() * k)
+  cover:SetSize(b:GetWidth() * k, b:GetHeight() * k)
+  if cover.target ~= b then
+    cover:SetFrameStrata(b:GetFrameStrata())
+    cover:SetFrameLevel(b:GetFrameLevel() + 20)
+  end
+  cover.target = b
+  cover:Show()
+end
+function ns.uncover()
+  if InCombatLockdown() then return end
+  cover:SetAttribute("macrotext", "")
+  cover:Hide()
+  cover.target = nil
+end
+cover:SetScript("OnUpdate", function(self)
+  if InCombatLockdown() then return end
+  if usable(self.target) then place(self.target) else ns.uncover() end
+end)
+cover:SetScript("OnEnter", function(self) -- tooltips still come from the button under it
+  local f = self.target and self.target:GetScript("OnEnter")
+  if f then f(self.target) end
+end)
+cover:SetScript("OnLeave", function(self)
+  local f = self.target and self.target:GetScript("OnLeave")
+  if f then f(self.target) end
+end)
+cover:SetScript("PreClick", function(self)
+  if InCombatLockdown() then return end
+  self:SetAttribute("macrotext", "")
+  local b = self.target
+  if not (b and b:IsVisible() and b:IsEnabled()) then return end
+  armed = {}
+  local ok, err = pcall(b.Click, b, "LeftButton")
+  local q = armed.q
+  armed = nil
+  if q then self:SetAttribute("macrotext", "/who " .. q) end
+  if not ok then geterrorhandler()(err) end
+end)
+cover:SetScript("PostClick", function(self)
+  if not InCombatLockdown() then self:SetAttribute("macrotext", "") end
+end)
+ns.coverOver = place -- Skin.lua's ns.whoClick buttons call this on hover
 
 -- where is this one person? done(zone), done(false) not found, done(nil) couldn't tell
 function ns.whereIs(name, done)
@@ -188,7 +253,7 @@ end
 function ns.cityTabs(board, clicked)
   local chosen, buttons, tabs = "near", {}, {}
   for i = 1, 5 do
-    buttons[i] = ns.button(board, "", 82, 24, 62, -99, function(self) chosen = self.key; clicked() end, "lite", 11)
+    buttons[i] = ns.whoClick(ns.button(board, "", 82, 24, 62, -99, function(self) chosen = self.key; clicked() end, "lite", 11))
   end
   function tabs.filter(order) -- the people on the chosen list; also paints the buttons
     local here = GetRealZoneText()
