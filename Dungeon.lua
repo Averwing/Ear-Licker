@@ -420,6 +420,12 @@ local function inMountain() -- whoever in my group is already inside says which 
   end
   return size > 10 and "molten" or "spire", "Blackrock Mountain"
 end
+local function groupInMountain() -- someone in my group is already inside Blackrock Mountain
+  for i = 1, GetRaidRosterInfo and GetNumGroupMembers() or 0 do
+    local where = open((select(7, GetRaidRosterInfo(i))))
+    if where == "Blackrock Mountain" or (where and MOUNTAIN[petFor(where) or ""]) then return true end
+  end
+end
 local function askKey(key) return MOUNTAIN[key] and "blackrock" or key end -- one "no thanks" covers the place, whichever warlock
 local DOOR = 300 -- yards: some entrances are a long walk in from the mark on the map
 local function dungeonOf(unit) -- mascot and name of the dungeon they're in, or standing at the door of
@@ -435,6 +441,10 @@ local function dungeonOf(unit) -- mascot and name of the dungeon they're in, or 
     if name == "Blackrock Mountain" then return inMountain() end
     return petFor(name) or "cave", name
   end
+  -- the two zones around the mountain are a short ride from its door: count a warlock there,
+  -- but only when the group is plainly heading in (someone is already inside)
+  local area = zone or map
+  if (area == "Burning Steppes" or area == "Searing Gorge") and groupInMountain() then return inMountain() end
 end
 local function amFar(unit, key)
   if MOUNTAIN[key] and GetRealZoneText() == "Blackrock Mountain" then return false end -- already inside: walk
