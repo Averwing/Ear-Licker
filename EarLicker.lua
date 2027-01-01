@@ -1735,10 +1735,10 @@ local function laneFor(i) return lanes[services[i].class] end
 
 -- mage level needed to conjure each rank in tiers
 local learned = { Water = { 4, 10, 20, 30, 40, 50, 60 }, Food = { 6, 12, 22, 32, 42, 52, 60 } }
-local function bestTier(service, mageLevel)
+local function bestTier(service, mageLevel, buyerLevel) -- buyerLevel: me, unless someone else is asking
   local need = learned[services[service].name]
   for i = #tiers, 1, -1 do
-    if tiers[i] <= UnitLevel("player") and need[i] <= mageLevel then return tiers[i] end
+    if tiers[i] <= (buyerLevel or UnitLevel("player")) and need[i] <= mageLevel then return tiers[i] end
   end
 end
 

@@ -32,14 +32,56 @@ function ns.wantsIn(line)
   return #found > 0 and found or nil
 end
 
+-- the level they typed ("level 25 water", "lvl 12 here"), or their own if the game or the add-on knows it
+local function buyerLevel(line, short, guid)
+  local text = " " .. line:lower():gsub("[^%w]+", " ") .. " "
+  for _, word in ipairs({ "level", "lvl", "lv" }) do
+    local n = tonumber(text:match(" " .. word .. " ?(%d+) "))
+    if n and n >= 1 and n <= 60 then return n end
+  end
+  if not secret(guid) and guid and UnitTokenFromGUID then -- only works for someone close by
+    local unit = UnitTokenFromGUID(guid)
+    local n = not secret(unit) and unit and UnitLevel(unit)
+    if not secret(n) and n and n > 0 then return n end
+  end
+  return ns.levels and ns.levels[short]
+end
+
+-- a city named in the line, and the level a mage learns to teleport there
+local CITIES = {
+  { zone = "Orgrimmar", side = "Horde", level = 20, names = { "org", "orgri", "orgrimmar", "og" } },
+  { zone = "Undercity", side = "Horde", level = 20, names = { "uc", "undercity" } },
+  { zone = "Thunder Bluff", side = "Horde", level = 30, names = { "tb", "thunder bluff", "thunderbluff" } },
+  { zone = "Stormwind City", side = "Alliance", level = 20, names = { "sw", "stormwind" } },
+  { zone = "Ironforge", side = "Alliance", level = 20, names = { "ironforge", "in if", "at if" } },
+  { zone = "Darnassus", side = "Alliance", level = 30, names = { "darn", "darna", "darnassus" } },
+}
+-- water and food are handed over in person: am I in the city they named, or can I get myself there?
+local function canReach(text)
+  local zone, side, level, named = GetRealZoneText(), UnitFactionGroup("player"), UnitLevel("player"), false
+  for _, city in ipairs(CITIES) do
+    if has(text, city.names) then
+      named = true
+      if zone == city.zone or (side == city.side and level >= city.level) then return true end
+    end
+  end
+  return not named
+end
+
+local UNKNOWN = 20 -- with no idea of their level, only mages from here up hear about water and food
+
 -- can this character do it?
-local function canDo(service, line)
+local function canDo(service, line, buyer)
   local _, class = UnitClass("player")
   local level, text = UnitLevel("player"), " " .. line:lower():gsub("[^%w]+", " ") .. " "
   if service == 4 then return class == "WARLOCK" and level >= 20 end
   if class ~= "MAGE" then return false end
   if service == 3 then return level >= (has(text, { "tb", "thunder bluff", "darn", "darnassus" }) and 50 or 40) end
-  return level >= 60 or not has(text, { "55", "60" }) -- only a level 60 mage makes the top water and food
+  if not has(text, WORDS[3]) and not canReach(text) then return false end -- with a portal, the city is where they're going
+  if level < 60 and has(text, { "55", "60" }) then return false end -- only a level 60 mage makes the top water and food
+  if not buyer then return level >= UNKNOWN end
+  local best = ns.core.bestTier(service, level, buyer)
+  return best ~= nil and best == ns.core.bestTier(service, 60, buyer) -- the best they can use, or it's no help to them
 end
 
 local pop = CreateFrame("Frame", "EarLickerBuyerBox", UIParent)
@@ -106,12 +148,12 @@ local function freeToShow()
   return GetTime() - lastShown >= GAP
 end
 
-local function alert(line, sender, where)
+local function alert(line, sender, where, guid)
   local found = ns.wantsIn(line)
   if not found then return end
-  local want = {}
+  local want, buyer = {}, buyerLevel(line, Ambiguate(sender, "none"), guid)
   for _, service in ipairs(found) do
-    if canDo(service, line) then want[#want + 1] = NAMES[service] end
+    if canDo(service, line, buyer) then want[#want + 1] = NAMES[service] end
   end
   if #want == 0 or not freeToShow() then return end
   local short = Ambiguate(sender, "none")
@@ -142,14 +184,14 @@ end
 ear:SetScript("OnEvent", function(_, event, ...)
   if event == "PLAYER_REGEN_DISABLED" then pop:Hide() return end
   local text, sender = ...
-  local channel = select(9, ...)
+  local channel, guid = select(9, ...), select(12, ...)
   if secret(text) or secret(sender) or secret(channel) or not text or not sender then return end
   local where = event == "CHAT_MSG_SAY" and "Say" or event == "CHAT_MSG_YELL" and "Yell" or nil
   if event == "CHAT_MSG_CHANNEL" then
     where = (channel or ""):find("Trade", 1, true) and "Trade (may be another city)"
       or (channel or ""):find("General", 1, true) and "General" or nil
   end
-  if where then alert(text, sender, where) end
+  if where then alert(text, sender, where, guid) end
 end)
 
 -- "/earlicker buyers" turns the alerts off and on

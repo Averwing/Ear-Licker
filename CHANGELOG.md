@@ -1,5 +1,11 @@
 # Ear Licker Services - Changelog
 
+## v1.5.6
+
+- Fixed low-level mages getting a pop-up for every water or food request in chat. Now it only shows when you can make the best water or food that player can use.
+- If their level isn't known, the pop-up only shows for mages level 20 and up.
+- Water and food requests that name a city, such as "in ORG", are now skipped unless you are in that city or can teleport there.
+
 ## v1.5.5
 
 - Fixed an error when the mouse went over some buttons, such as the Enchanting and Lockpicking tabs. It also stopped the "are they still there?" check from running on those buttons.
