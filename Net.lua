@@ -21,6 +21,7 @@ local function hide()
     local frame = _G["ChatFrame" .. i]
     if frame then
       if ChatFrame_RemoveChannel then ChatFrame_RemoveChannel(frame, CHANNEL)
+      elseif frame.RemoveChannel then frame:RemoveChannel(CHANNEL)
       elseif RemoveChatWindowChannel then RemoveChatWindowChannel(i, CHANNEL) end
     end
   end
@@ -30,17 +31,18 @@ local function join()
   hide()
 end
 
--- keep the channel's comings and goings out of chat
+-- keep the channel's comings and goings out of chat. Newer clients keep this function in ChatFrameUtil
+local addFilter = ChatFrame_AddMessageEventFilter or ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter or function() end
 local function ours(_, _, ...)
   local base = select(9, ...)
   return not secret(base) and base == CHANNEL
 end
 for _, event in ipairs({ "CHAT_MSG_CHANNEL_LIST", "CHAT_MSG_CHANNEL_JOIN", "CHAT_MSG_CHANNEL_LEAVE",
   "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER" }) do
-  ChatFrame_AddMessageEventFilter(event, ours)
+  addFilter(event, ours)
 end
 -- someone who logged off since the list was read: no "No player named ..." for them
-ChatFrame_AddMessageEventFilter("CHAT_MSG_SYSTEM", function(_, _, text)
+addFilter("CHAT_MSG_SYSTEM", function(_, _, text)
   if secret(text) or not ERR_CHAT_PLAYER_NOT_FOUND_S then return false end
   for name, at in pairs(asked) do
     if GetTime() - at < 60 and text == ERR_CHAT_PLAYER_NOT_FOUND_S:format(name) then

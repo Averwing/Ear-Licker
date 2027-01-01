@@ -76,7 +76,7 @@ do
   h:SetPoint("TOPLEFT", 4, -4); h:SetPoint("BOTTOMRIGHT", -4, 4)
   h:SetColorTexture(1, 0.9, 0.6, 0.18)
 end
-local function usable(b) return b and b:IsVisible() and b:IsEnabled() and MouseIsOver(b) end
+local function usable(b) return b and b:IsVisible() and b:IsEnabled() and b:IsMouseOver() end
 local function place(b)
   if InCombatLockdown() or not usable(b) or not b:GetLeft() then return end
   local k = b:GetEffectiveScale() / UIParent:GetEffectiveScale()
