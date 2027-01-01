@@ -33,8 +33,11 @@ local function cleanOffer(text)
   if #text <= 14 and (text:match("^%d+g$") or text:match("^%d+s$") or text:match("^%d+g %d+s$")) then return text end
   return ""
 end
-local function goldIn(offer)
-  return (tonumber(offer:match("(%d+)g")) or 0) + (tonumber(offer:match("(%d+)s")) or 0) / 100
+local function silverIn(offer) -- whole silver, so 50s against 50s is never a rounding question
+  return (tonumber(offer:match("(%d+)g")) or 0) * 100 + (tonumber(offer:match("(%d+)s")) or 0)
+end
+local function leastSilver() -- autoMinGold is in gold, and can be part of one: 0.5 is 50 silver
+  return math.floor((DB().autoMinGold or 0) * 100 + 0.5)
 end
 
 -- customer's side ---------------------------------------------------------------------------------------------
@@ -87,7 +90,7 @@ local function tryInvite(name)
   local away = UnitIsAFK("player")
   if secret(away) or away then return end
   if inviting and GetTime() - inviting.at < 60 then return end -- one customer at a time
-  if goldIn(order.offer) < (db.autoMinGold or 0) then return end
+  if silverIn(order.offer) < leastSilver() then return end
   local avg, n = core.score(name, "c")
   if db.autoMinStars and n > 0 and avg < db.autoMinStars then return end
   order.invited, inviting = true, { name = name, at = GetTime() }
@@ -222,10 +225,16 @@ local function build()
     panel.words:SetText(GREETING)
     panel.words:ClearFocus()
   end)
-  line(panel, 14, ns.CREAM, 20, -254, nil, "Smallest offer to invite for (gold)")
-  panel.gold = box(panel, 380, -246, 80)
+  line(panel, 14, ns.CREAM, 20, -254, nil, "Smallest offer to invite for")
+  panel.gold, panel.silver = box(panel, 266, -246, 70), box(panel, 372, -246, 62)
   panel.gold:SetNumeric(true)
   panel.gold:SetMaxLetters(4)
+  panel.silver:SetNumeric(true)
+  panel.silver:SetMaxLetters(2)
+  ns.put(panel, "coin_g"):SetPoint("TOPLEFT", 341, -251)
+  ns.put(panel, "coin_s"):SetPoint("TOPLEFT", 439, -251)
+  panel.gold:SetScript("OnTabPressed", function() panel.silver:SetFocus() end)
+  panel.silver:SetScript("OnTabPressed", function() panel.gold:SetFocus() end)
   line(panel, 14, ns.CREAM, 20, -292, nil, "Lowest customer rating")
   panel.stars = ns.button(panel, "", 80, 28, 380, -284, function()
     local at = 1
@@ -241,11 +250,13 @@ local function build()
     local text = strtrim(self:GetText())
     DB().autoGreeting = text ~= "" and text ~= GREETING and text or nil
   end)
-  panel.gold:SetScript("OnTextChanged", function(self, byHand)
+  local function typed(_, byHand)
     if not byHand then return end
-    local n = tonumber(self:GetText()) or 0
+    local n = (tonumber(panel.gold:GetText()) or 0) + (tonumber(panel.silver:GetText()) or 0) / 100
     DB().autoMinGold = n > 0 and n or nil
-  end)
+  end
+  panel.gold:SetScript("OnTextChanged", typed)
+  panel.silver:SetScript("OnTextChanged", typed)
 end
 
 function ns.invitePanel()
@@ -256,9 +267,12 @@ function ns.invitePanel()
   if panel.greet then
     panel.greet:Tick(not db.autoQuiet)
     panel.words:SetText(db.autoGreeting or GREETING)
-    panel.gold:SetText(tostring(db.autoMinGold or 0))
+    local least = leastSilver()
+    panel.gold:SetText(tostring(math.floor(least / 100)))
+    panel.silver:SetText(tostring(least % 100))
     panel.stars:SetText(db.autoMinStars and db.autoMinStars .. " stars" or "Any")
   end
+  if EarLickerInviteOffer then EarLickerInviteOffer:Hide() end -- it would sit right on top of this
   panel:Show()
 end
 
