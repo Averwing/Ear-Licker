@@ -115,7 +115,12 @@ frame:SetScript("OnEvent", function(_, event, ...)
       if answer and GetTime() - (answered[from] or -60) >= 30 then
         answered[from] = GetTime()
         queue[#queue + 1] = { to = sender, text = answer }
+        if ns.shopNote then queue[#queue + 1] = { to = sender, text = ns.shopNote() } end -- what I sell and my prices
       end
+      return
+    end
+    if text:match("^S|[%d=;]*$") and sellers[from] then
+      if ns.netShop then ns.netShop(sender, text) end
       return
     end
     local class, level, zone = text:match("^O|(%u+)|(%d+)|([^|]*)$")

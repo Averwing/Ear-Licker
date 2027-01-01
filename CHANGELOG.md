@@ -1,5 +1,17 @@
 # Ear Licker Services - Changelog
 
+## v1.5.7
+
+- New: a shop page for mages. On a mage, the book now opens on what you can sell instead of what you can buy.
+- It lists only the water, food and portals your character has learned, each with one fair price for its level. Change a price with - and +, or untick something to leave it out.
+- "Post in Trade" shows in a city and "Post in General" out in the world. "Yell" works in both. You see the message before it goes out.
+- There is a short wait between posts: 2 minutes for Trade or General, 1 minute for a yell.
+- Mages with Ear Licker and mages without it are now ranked together in "Selling near you": most stars first, then the lowest price, then the newest.
+- Buyers with Ear Licker see your shop's own prices there, even if you haven't posted. Your shop page shows your place among the mages selling in your zone.
+- Need a summon or something you can't make yet? Press "Buy instead", or click a place on the map.
+- Posts with separate prices for portals and water no longer show up with the prices added together.
+- Restart WoW after updating, since there is a new file.
+
 ## v1.5.6
 
 - Fixed low-level mages getting a pop-up for every water or food request in chat. Now it only shows when you can make the best water or food that player can use.

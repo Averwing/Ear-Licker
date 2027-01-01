@@ -118,6 +118,7 @@ local function setDest(name, zone)
   clearRows()
   paintDots()
   if portButton and name then portButton.auto() end
+  if name and ns.shopAway then ns.shopAway() end
   if name and ns.chat then ns.chat(destCity and "city" or "place", shown) end
 end
 
@@ -509,18 +510,22 @@ local currentTier
 -- food and water cost less for lower levels: from this level, Normal, High and Urgent in silver for 4 stacks,
 -- then what a vendor asks for one stack of 20 at that level: every offer stays under the vendor
 local drinkPrices = { { 55, 100, 300, 500, 160 }, { 45, 75, 150, 300, 160 }, { 35, 50, 100, 200, 80 }, { 25, 25, 50, 100, 40 }, { 15, 10, 25, 50, 20 }, { 5, 3, 6, 12, 5 }, { 0, 1, 2, 3, 1 } }
+-- silver for that many stacks of the best water (1) or food (2) for a level; i: Normal, High or Urgent
+function ns.fairPrice(level, stacks, service, i)
+  local price, vendor = 100, nil
+  for _, row in ipairs(drinkPrices) do
+    if level >= row[1] then price, vendor = row[(i or 1) + 1], row[5] break end
+  end
+  price = math.floor(price * stacks / 4 + 0.5)
+  if ns.perFive then vendor = ns.perFive(level, service) * 4 end -- a price seen at a vendor counts
+  if vendor then price = math.min(price, math.ceil(vendor * stacks) - 1) end
+  return math.max(1, price)
+end
+ns.portalPrice = tiers3[1][3] * 100
 local function tierPrice(i) -- gold, silver, and how it reads on the button
   local price = tiers3[i][selected == 4 and 5 or 3] * 100
   if selected <= 2 then
-    local level = UnitLevel("player") or 0
-    local stacks, vendor = math.min(6, db and db.stacks or 4), nil
-    for _, row in ipairs(drinkPrices) do
-      if level >= row[1] then price, vendor = row[i + 1], row[5] break end
-    end
-    price = math.floor(price * stacks / 4 + 0.5)
-    if ns.perFive then vendor = ns.perFive(level) * 4 end -- a price seen at a vendor counts
-    if vendor then price = math.min(price, math.ceil(vendor * stacks) - 1) end
-    price = math.max(1, price)
+    price = ns.fairPrice(UnitLevel("player") or 0, math.min(6, db and db.stacks or 4), selected, i)
   end
   local g, sv = math.floor(price / 100), price % 100
   local label = {}
@@ -671,8 +676,8 @@ do -- how much a mage's and a vendor's drink or food give, read from the game's 
   for _, list in ipairs(shop) do
     for level, id in pairs(list) do sells[id] = usual[level] end
   end
-  function ns.perFive(level) -- silver for five of the best a vendor sells me at this level
-    local word = selected == 2 and "health" or "mana"
+  function ns.perFive(level, service) -- silver for five of the best a vendor sells me at this level
+    local word = (service or selected) == 2 and "health" or "mana"
     local sold = 1
     for need in pairs(usual) do
       if level >= need then sold = math.max(sold, need) end
@@ -1991,6 +1996,7 @@ do
       if not (rest:find("water") or rest:find("food")) then sv = n break end -- "55s water" is the level
     end
     sv = sv or low:match("(%d+)%s*silver%f[%A]")
+    if g and sv and not low:find("%d%s*g%a*%s*%d+%s*s") then return end -- two things, two prices: leave it to their post
     if g or sv then
       local out = (g and g .. "g" or "") .. (g and sv and " " or "") .. (sv and sv .. "s" or "")
       if low:find("stack", 1, true) then out = out .. " a stack" end
@@ -2010,6 +2016,50 @@ do
     return n and n >= 1 and n <= 60 and n or nil
   end
   local quick -- set further down: brings the list out
+  -- a mage's shop, sent by their add-on: what they really sell right now, and for how much
+  local function stocked(ad)
+    if ad.shop then ad.offers = { ad.shop[1] and true, ad.shop[2] and true, ad.shop[3] and true } end
+    return ad
+  end
+  function ns.netShop(name, text)
+    local ad = ads[who(name)]
+    if not ad or ad.class ~= "MAGE" then return end
+    ad.shop = {}
+    for service, price in text:gmatch("([1-3])=(%d+);") do
+      price = tonumber(price)
+      if price >= 1 and price <= 9999 then ad.shop[tonumber(service)] = price end
+    end
+    stocked(ad)
+    if ad.near == GetRealZoneText() and quick then quick() end
+  end
+  local function asks(ad, service) -- silver, and how it reads in the list
+    local price = ad.shop and ad.shop[service]
+    if price then return price, "asks " .. ns.coins(price) .. (service <= 2 and " for 80" or "") end
+    local g, sv = (ad.price or ""):match("(%d+)g"), (ad.price or ""):match("(%d+)s")
+    if (g or sv) and not ad.price:find("stack", 1, true) then return (tonumber(g) or 0) * 100 + (tonumber(sv) or 0), ad.price end
+    return 99999, ad.price -- not known: after those who say
+  end
+  -- one order for everyone, with the add-on or without: most stars, then the lowest price, then the newest
+  local function before(a, b, service)
+    local ra, rb = score(a.name), score(b.name)
+    if ra ~= rb then return ra > rb end
+    local pa, pb = asks(a, service), asks(b, service)
+    if pa ~= pb then return pa < pb end
+    return a.at > b.at
+  end
+  function ns.myRank() -- my place by stars among the mages selling here, and how many we are
+    local total, votes, zone = 0, 0, GetRealZoneText()
+    for _, n in pairs(db.heard["@"] or {}) do total, votes = total + n, votes + 1 end
+    local mine = votes >= 3 and total / votes or 3 -- under 3 ratings nobody is told theirs
+    local place, count = 1, 1
+    for short, ad in pairs(ads) do
+      if ad.class == "MAGE" and ad.near == zone and GetTime() - ad.at < 600 then
+        count = count + 1
+        if score(short) > mine then place = place + 1 end
+      end
+    end
+    return place, count
+  end
   local function heard(event, text, sender, guid, channel)
     local found = ns.offers(text)
     if not found or not guid or not GetPlayerInfoByGUID then return end
@@ -2030,8 +2080,9 @@ do
     local near = (where == "Trade" and tradeNear(short, text) or (where and where ~= "Trade")) and GetRealZoneText() or nil
     local told = class == "MAGE" and ns.levelFrom(clean(text))
     if told then ns.levels[short] = told end
-    ads[short] = { at = GetTime(), name = sender, class = class, offers = found, near = near, where = where or "Chat",
-      text = clean(text), price = ns.price(clean(text)) }
+    local old = ads[short]
+    ads[short] = stocked({ at = GetTime(), name = sender, class = class, offers = found, near = near, where = where or "Chat",
+      text = clean(text), price = ns.price(clean(text)), shop = old and GetTime() - old.at < 600 and old.shop or nil })
     if near and quick then quick() end
   end
   local ear = CreateFrame("Frame")
@@ -2095,7 +2146,7 @@ do
     end
     return w and { { lane = lane, want = w } } or {}
   end
-  -- sellers near me for what I want, newest first
+  -- sellers near me for what I want, best first
   local function nearby()
     local list, zone = {}, GetRealZoneText()
     for _, l in ipairs(wants()) do
@@ -2109,7 +2160,7 @@ do
         end
       end
     end
-    table.sort(list, function(a, b) return a.ad.at > b.ad.at end)
+    table.sort(list, function(a, b) return before(a.ad, b.ad, a.want.service) end)
     return list
   end
 
@@ -2119,8 +2170,8 @@ do
     local old = ads[short]
     ns.levels[short] = level
     local offers = class == "MAGE" and { true, true, level >= 40 or nil } or { [4] = level >= 20 or nil }
-    ads[short] = { at = GetTime(), name = name, class = class, offers = offers, near = zone, where = "Ear Licker", net = true,
-      text = old and old.text or "Open for business in " .. zone, price = old and old.price }
+    ads[short] = stocked({ at = GetTime(), name = name, class = class, offers = offers, near = zone, where = "Ear Licker", net = true,
+      text = old and old.text or "Open for business in " .. zone, price = old and old.price, shop = old and old.shop })
     db.users[short] = true
     if zone == GetRealZoneText() and quick then quick() end
   end
@@ -2299,8 +2350,9 @@ do
         local seenNow = ns.spotText(e.ad.name)
         row.where:SetText(e.ad.where .. ", " .. (seenNow or (mins < 1 and "just now" or mins .. " min ago")))
         local level, avg, n = ns.levels[e.short], score(e.short)
+        local _, asked = asks(e.ad, e.want.service)
         row.info:SetText((level and "Level " .. level or "Level not seen") .. ", "
-          .. (n > 0 and ("%.1f stars"):format(avg) or "no rating yet") .. (e.ad.price and ", " .. e.ad.price or ""))
+          .. (n > 0 and ("%.1f stars"):format(avg) or "no rating yet") .. (asked and ", " .. asked or ""))
         row:Show()
       else
         row:Hide()
@@ -2782,6 +2834,8 @@ do
     checking = { "Checking if they're still available...", "One sec, let me sniff them out!" },
     left = { "Aw, they're not available any more.", "Oh! They've scampered off." },
     stats = { "Your stars help everyone!", "Look at all those trips!", "Good reviews make good neighbours." },
+    shop = { "Open for business!", "Fresh water, warm bread, step right up!" },
+    posted = { "The word is out!", "That ought to bring them in." },
     yell = { "Help is on the way, I hope!", "I shouted for clickers. Fingers crossed!" },
   }
   local magic = { -- his own lines on the enchanting page

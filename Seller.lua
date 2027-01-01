@@ -1,0 +1,247 @@
+local _, ns = ...
+-- Mage shop: on a mage, the right page sells instead of buys. It lists what this character can really make,
+-- with one fair price each, and posts it in Trade (in a city), General (out in the world) or a yell.
+-- Nothing is posted until a button is pressed.
+if select(2, UnitClass("player")) ~= "MAGE" then return end
+
+local book, core = ns.book, ns.core
+local AMOUNT = 4 -- stacks of 20 the price is for
+local WAIT = { chat = 120, yell = 60 } -- seconds between two posts, so nobody gets flooded
+
+-- the spells for each rank, lowest first; the customer level for each is 1, 5, 15, 25, 35, 45, 55
+local DRINK = {
+  { name = "water", spells = { 5504, 5505, 5506, 6127, 10138, 10139, 10140 }, from = 4, icon = "med_water" },
+  { name = "food", spells = { 587, 597, 990, 6129, 10144, 10145, 28612 }, from = 6, icon = "med_food" },
+}
+local USE = { 1, 5, 15, 25, 35, 45, 55 }
+local PORTALS = {
+  Horde = { { "Orgrimmar", 11417 }, { "Undercity", 11418 }, { "Thunder Bluff", 11420 } },
+  Alliance = { { "Stormwind", 10059 }, { "Ironforge", 11416 }, { "Darnassus", 11419 } },
+}
+local CITY = { Orgrimmar = true, Undercity = true, ["Thunder Bluff"] = true, ["Stormwind City"] = true, Ironforge = true, Darnassus = true }
+
+local function has(id) -- have I learned this spell?
+  if IsPlayerSpell and IsPlayerSpell(id) then return true end
+  if IsSpellKnown and IsSpellKnown(id) then return true end
+  return C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(id) or false
+end
+
+local function shop() -- my own prices and what I left out, for this character
+  EarLickerCharDB = EarLickerCharDB or {}
+  EarLickerCharDB.shop = EarLickerCharDB.shop or { price = {}, off = {}, at = {} }
+  return EarLickerCharDB.shop
+end
+
+-- everything on sale: { key, name, price } or { key, why } when I can't do it yet
+local function stock()
+  local out = {}
+  for i, d in ipairs(DRINK) do
+    local use
+    for rank = #d.spells, 1, -1 do
+      if has(d.spells[rank]) then use = USE[rank] break end
+    end
+    if use then
+      local key = d.name .. use -- a better rank starts again from its own fair price
+      out[i] = { key = key, off = d.name, use = use, name = "Level " .. use .. " " .. d.name, fair = ns.fairPrice(use, AMOUNT, i) }
+    else
+      out[i] = { name = d.name:gsub("^%l", string.upper), why = (UnitLevel("player") or 0) < d.from and "You learn this at level " .. d.from or "Visit your mage trainer" }
+    end
+  end
+  local cities, all, here = {}, true, GetRealZoneText() or ""
+  for _, p in ipairs(PORTALS[UnitFactionGroup("player")] or {}) do
+    if not has(p[2]) then all = false
+    elseif here:find(p[1], 1, true) ~= 1 then cities[#cities + 1] = p[1] end -- nobody needs a portal to where we are
+  end
+  if #cities > 0 then
+    out[3] = { key = "portal", off = "portal", name = "Portals", cities = cities, all = all, fair = ns.portalPrice }
+  else
+    out[3] = { name = "Portals", why = (UnitLevel("player") or 0) < 40 and "You learn these at level 40" or "None to sell here yet" }
+  end
+  for _, item in ipairs(out) do
+    if item.key then item.price = shop().price[item.key] or item.fair end
+  end
+  return out
+end
+
+-- the post itself. "WTS", the level, the place and the prices are worded so other Ear Licker users' lists can read them
+function ns.shopAd()
+  local items, parts = stock(), {}
+  local water, food, portal = items[1], items[2], items[3]
+  local function on(item) return item.key and not shop().off[item.off] end
+  if on(portal) then
+    local list = table.concat(portal.cities, ", "):gsub(", ([^,]+)$", " and %1")
+    parts[1] = "portals to " .. (portal.all and #portal.cities > 1 and "every " .. UnitFactionGroup("player") .. " city" or list) .. " " .. ns.coins(portal.price)
+  end
+  local function drink(name, item) return ("level %d %s %d for %s"):format(item.use, name, AMOUNT * 20, ns.coins(item.price)) end
+  if on(water) and on(food) and water.use == food.use and water.price == food.price then
+    parts[#parts + 1] = drink("water or food", water)
+  else
+    if on(water) then parts[#parts + 1] = drink("water", water) end
+    if on(food) then parts[#parts + 1] = drink("food", food) end
+  end
+  if #parts == 0 then return end
+  return ("WTS from a level %d mage in %s: %s. Whisper me!"):format(UnitLevel("player"), GetRealZoneText(), table.concat(parts, ", "))
+end
+
+function ns.shopNote() -- the same for Ear Licker users near me, as an unseen message: service=silver
+  local out = "S|"
+  for i, item in ipairs(stock()) do
+    if item.key and not shop().off[item.off] then out = out .. i .. "=" .. item.price .. ";" end
+  end
+  return out
+end
+
+local function channel(word) -- the number of Trade or General, if I'm in it and it works here
+  local list = { GetChannelList() }
+  for i = 1, #list, 3 do
+    local id, name, disabled = list[i], list[i + 1], list[i + 2]
+    if type(name) == "string" and name:find("^" .. word) and not disabled then return id end
+  end
+end
+local function market() -- Trade in a city, General everywhere else
+  local trade = CITY[GetRealZoneText() or ""] and channel("Trade")
+  if trade then return trade, "Trade" end
+  return channel("General"), "General"
+end
+
+-- the page: covers the buying side
+local page = CreateFrame("Frame", "EarLickerShopPage", book)
+page:SetPoint("TOPLEFT", 552, -50)
+page:SetSize(430, 448)
+page:SetFrameLevel(book:GetFrameLevel() + 50)
+page:EnableMouse(true)
+ns.nine(page, "sheet", 10)
+page:Hide()
+
+local function words(size, color, x, y, w)
+  local t = ns.text(page, size, color)
+  t:SetPoint("TOPLEFT", x, y)
+  t:SetWidth(w)
+  return t
+end
+local title = ns.text(page, 26, ns.RED, true)
+title:SetPoint("TOPLEFT", 18, -14)
+title:SetText("Your mage shop")
+local sub = words(14, ns.BROWN, 18, -46, 394)
+
+local paint
+local rows = {}
+for i, icon in ipairs({ "med_water", "med_food", "med_port" }) do
+  local y = -84 - (i - 1) * 58
+  local row = { }
+  row.tick = CreateFrame("Button", nil, page)
+  row.tick:SetSize(270, 56)
+  row.tick:SetPoint("TOPLEFT", 14, y)
+  row.box = ns.put(row.tick, "check_on", "ARTWORK", 24)
+  row.box:SetPoint("LEFT", 2, 0)
+  row.icon = ns.put(row.tick, icon, "ARTWORK", 44)
+  row.icon:SetPoint("LEFT", 32, 0)
+  row.name = ns.text(row.tick, 17, ns.INK)
+  row.name:SetPoint("TOPLEFT", 84, -10)
+  row.note = ns.text(row.tick, 13, ns.BROWN)
+  row.note:SetPoint("TOPLEFT", 84, -32)
+  row.tick:SetScript("OnClick", function()
+    local off = row.item and row.item.off
+    if off then shop().off[off] = not shop().off[off] or nil; paint() end
+  end)
+  row.price = ns.text(page, 16, ns.INK)
+  row.price:SetPoint("TOPLEFT", 318, y - 20)
+  row.price:SetWidth(66)
+  row.price:SetJustifyH("CENTER")
+  local function change(way)
+    local item = row.item
+    if not (item and item.key) then return end
+    local p = item.price
+    local base = way < 0 and p - 1 or p -- going down from 10s takes the small steps
+    local step = base < 10 and 1 or base < 100 and 5 or 25
+    shop().price[item.key] = math.max(1, math.min(9999, p + way * step))
+    if shop().price[item.key] == item.fair then shop().price[item.key] = nil end
+    paint()
+  end
+  row.less = ns.button(page, "-", 28, 28, 288, y - 14, function() change(-1) end, "lite", 17)
+  row.more = ns.button(page, "+", 28, 28, 386, y - 14, function() change(1) end, "lite", 17)
+  rows[i] = row
+end
+
+words(13, ns.BROWN, 18, -262, 394):SetText("What you'll post:")
+local draft = words(14, ns.INK, 18, -280, 394)
+draft:SetHeight(70)
+draft:SetJustifyV("TOP")
+local note = words(13, ns.BROWN, 18, -400, 250)
+
+local function left(kind)
+  local ago = time() - (shop().at[kind] or 0)
+  return ago >= 0 and ago < WAIT[kind] and WAIT[kind] - ago or 0
+end
+local said, saidUntil
+local function tell(text) said, saidUntil = text, GetTime() + 8 end
+
+local function post(kind)
+  local text = ns.shopAd()
+  if not text or left(kind) > 0 then return end
+  if InCombatLockdown() then tell("Can't post during combat."); paint() return end
+  local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+  local where
+  if kind == "yell" then
+    where = "Yelled it."
+    send(text, "YELL")
+  else
+    local id, name = market()
+    if not id then paint() return end
+    where = "Posted in " .. name .. "."
+    send(text, "CHANNEL", nil, id)
+  end
+  shop().at[kind] = time()
+  tell(where)
+  ns.chat("posted")
+  paint()
+end
+local chatButton = ns.button(page, "", 222, 42, 16, -352, function() post("chat") end, "btn", 17)
+local yellButton = ns.button(page, "", 168, 42, 246, -352, function() post("yell") end, "btn", 17)
+
+-- buying is still there, for a summon or something I can't make myself
+local buying = false
+local back
+local function show()
+  page:SetShown(not buying)
+  back:SetShown(buying)
+  if not buying then paint() end
+end
+ns.button(page, "Buy instead", 130, 30, 284, -404, function() buying = true; show() end, "lite", 14)
+back = ns.button(book, "Back to my shop", 150, 28, 564, -42, function() buying = false; show(); ns.chat("shop") end, "lite", 14)
+function ns.shopAway() buying = true; show() end -- picking a place on the map means I want to go there
+ns.win:HookScript("OnHide", function() buying = false; said = nil end)
+
+function paint()
+  local place, count = ns.myRank()
+  sub:SetText(("Level %d mage in %s. "):format(UnitLevel("player") or 0, GetRealZoneText() or "")
+    .. (count > 1 and ("By stars, you're %d of %d mages selling here."):format(place, count) or "No other mages selling here yet."))
+  for i, item in ipairs(stock()) do
+    local row = rows[i]
+    row.item = item
+    local can = item.key ~= nil
+    ns.art(row.box, can and not shop().off[item.off] and "check_on" or "check_off")
+    row.tick:SetAlpha(can and 1 or 0.5)
+    row.name:SetText(item.name)
+    row.note:SetText(item.why or item.cities and table.concat(item.cities, ", "):gsub("Thunder Bluff", "TB")
+      or (AMOUNT * 20) .. " for " .. ns.coins(item.price) .. (item.price ~= item.fair and " (fair: " .. ns.coins(item.fair) .. ")" or ""))
+    row.price:SetText(can and ns.coins(item.price) or "")
+    row.less:SetShown(can)
+    row.more:SetShown(can)
+  end
+  local text = ns.shopAd()
+  draft:SetText(text or "Nothing to sell yet. Tick something above, or come back when you've learned Conjure Water.")
+  local id, name = market()
+  local wait, yellWait = left("chat"), left("yell")
+  chatButton:SetText("Post in " .. name .. (wait > 0 and " (" .. wait .. "s)" or ""))
+  chatButton:SetEnabled(text ~= nil and id ~= nil and wait == 0)
+  yellButton:SetText("Yell" .. (yellWait > 0 and " (" .. yellWait .. "s)" or ""))
+  yellButton:SetEnabled(text ~= nil and yellWait == 0)
+  note:SetText(said and GetTime() < saidUntil and said
+    or not id and "You're not in " .. name .. " chat here. Type /join " .. name
+    or EarLickerDB and EarLickerDB.outOfService and "Service is off in Settings, so request cards won't show."
+    or "")
+end
+
+book:HookScript("OnShow", show)
+C_Timer.NewTicker(1, function() if page:IsVisible() then paint() end end) -- timers, a new level, another zone
