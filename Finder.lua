@@ -76,6 +76,7 @@ local function dress(look)
   if c then nameText:SetTextColor(math.min(1, c[1] + 0.2), math.min(1, c[2] + 0.35), math.min(1, c[3] + 0.3))
   else nameText:SetTextColor(unpack(ns.GOLD)) end
   if look.face then ns.map(face, look.face) end
+  ns.outfit(face, look.face)
   face:SetShown(look.face and true or false)
 end
 

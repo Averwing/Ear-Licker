@@ -130,11 +130,19 @@ local function show(key, heading, body, answered)
   for i, k in ipairs(ORDER) do
     if k == key then
       local x, y = (i - 1) % 8 / 8, math.floor((i - 1) / 8) / 8
+      ns.map(pet, "Mascots")
       pet:SetTexCoord(x, x + 0.125, y, y + 0.125)
+      ns.outfit(pet, key)
     end
   end
   tag:SetText(NAMES[key])
   title:SetText(heading)
+  local party = ns.holiday()
+  if party then -- "Happy Halloween! I'm Cinder!"
+    local n
+    body, n = body:gsub("^Hi, my name is ", party.hello .. "! I'm ")
+    if n == 0 then body = party.hello .. "! " .. body end
+  end
   text:SetText(body)
   box.answered = function() answered() box:Hide() end
   box:Show()
@@ -663,8 +671,8 @@ do
     back:SetSize(130, 130)
     back:SetPoint("TOPLEFT", 18, -58)
     local lou = ns.map(f:CreateTexture(nil, "OVERLAY"), "Mascots") -- the first mascot in the picture
-    lou:SetTexCoord(0, 0.125, 0, 0.125)
     lou:SetSize(120, 120)
+    ns.outfit(lou, "cave")
     lou:SetPoint("CENTER", back, 0, 4)
     local name = ns.text(f, 17, ns.GOLD, true)
     name:SetPoint("TOP", back, "BOTTOM", 0, -8)

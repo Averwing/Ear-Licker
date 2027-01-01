@@ -59,8 +59,8 @@ badge:SetTexCoord(0.75, 1, 0.75, 1)
 badge:SetSize(100, 100)
 badge:SetPoint("TOPLEFT", 14, -18)
 local pet = ns.map(pop:CreateTexture(nil, "OVERLAY"), "Mascots")
-pet:SetTexCoord(0, 0.125, 0, 0.125) -- Waypoint
 pet:SetSize(92, 92)
+ns.outfit(pet, "cave") -- Waypoint
 pet:SetPoint("CENTER", badge, 0, 4)
 local tag = ns.text(pop, 15, ns.GOLD, true)
 tag:SetPoint("TOP", badge, "BOTTOM", 0, -4)

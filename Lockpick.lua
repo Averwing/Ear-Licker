@@ -113,6 +113,7 @@ board:Hide()
 ns.button(board, "X", 40, 40, 884, -4, function() ns.win:Hide() end, "btn", 17)
 local face = ns.map(board:CreateTexture(nil, "OVERLAY"), "Rogue") -- Waypoint, picking a lock
 face:SetSize(112, 112)
+ns.outfit(face, "Rogue")
 face:SetPoint("TOPLEFT", 548, -534)
 local cheer = ns.text(board, 16, ns.BROWN)
 cheer:SetPoint("LEFT", board, "TOPLEFT", 668, -590)
@@ -361,6 +362,7 @@ local explain = ns.howto(board, 4, "seenPick3", {
   face = function(t, f)
     ns.map(t, "Rogue")
     t:SetSize(104, 104)
+    ns.outfit(t, "Rogue")
     t:SetPoint("TOPLEFT", f, 176, -492)
   end,
   pictureTitle = "Picking your lockbox",

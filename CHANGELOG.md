@@ -1,5 +1,14 @@
 # Ear Licker Services - Changelog
 
+## v1.5.4
+
+- New: Waypoint dresses up for the holidays! He has a costume and his own greetings for New Year, Chinese New Year, Valentine's Day, Easter, Midsummer, Thanksgiving, Halloween and Christmas.
+- His dungeon and raid friends join in, each with a hat and a holiday hello. Most of them get something for their neck too.
+- Everyone changes back by themselves when the holiday is over.
+- Thanksgiving is celebrated on both the Canadian and the American dates.
+- Want a peek? Type /earlicker holiday to try on each costume, and /earlicker holiday off to stop.
+- Restart WoW after updating, since there are new files.
+
 ## v1.5.3
 
 - New: Auto Invite, for portals and summons. When you and the mage or warlock both have it on, they invite you as soon as you ask, and you join by yourself.

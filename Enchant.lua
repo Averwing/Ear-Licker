@@ -206,6 +206,7 @@ board:Hide()
 ns.button(board, "X", 40, 40, 884, -4, function() ns.win:Hide() end, "btn", 17)
 local face = ns.map(board:CreateTexture(nil, "OVERLAY"), "Enchant") -- Waypoint, enchanting a sword
 face:SetSize(92, 92)
+ns.outfit(face, "Enchant")
 face:SetPoint("TOPLEFT", 548, -558)
 local cheer = ns.text(board, 16, ns.BROWN)
 cheer:SetPoint("LEFT", board, "TOPLEFT", 648, -606)
@@ -770,6 +771,7 @@ local explain = ns.howto(board, 3, "seenEnchant3", {
   face = function(t, f)
     ns.map(t, "Enchant")
     t:SetSize(108, 108)
+    ns.outfit(t, "Enchant")
     t:SetPoint("TOPLEFT", f, 176, -490)
   end,
   pictureTitle = "Picking an enchant",

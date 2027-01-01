@@ -2137,8 +2137,8 @@ do
   panel(side)
   side:Hide()
   local face = ns.map(side:CreateTexture(nil, "OVERLAY"), "Mascots")
-  face:SetTexCoord(0, 0.125, 0, 0.125) -- Waypoint
   face:SetSize(62, 62)
+  ns.outfit(face, "cave") -- Waypoint
   face:SetPoint("TOPLEFT", 10, -6)
   local head = ns.text(side, 18, ns.GOLD, true)
   head:SetPoint("TOPLEFT", 76, -18)
@@ -2719,8 +2719,8 @@ do
   fox:SetSize(76, 76)
   fox:SetFrameLevel(book:GetFrameLevel() + 20)
   local pet = ns.map(fox:CreateTexture(nil, "OVERLAY"), "Mascots")
-  pet:SetTexCoord(0, 0.125, 0, 0.125)
   pet:SetAllPoints()
+  ns.outfit(pet, "cave")
   -- what he says is written straight onto the page, beside him
   local words = ns.text(fox, 16, ns.BROWN)
   words:Hide()
@@ -2815,6 +2815,9 @@ do
       if other and other:IsVisible() then
         local set
         if other == ns.enchantFox then set = magic[what] elseif other == ns.pickFox then set = locks[what] else set = lines[what] end
+        if set and ns.holiday() and (what == "sparkle" or what == "sneak" or what == "stats") and math.random(2) == 1 then
+          other:SetText(ns.holidayLine(name or UnitName("player"))) return
+        end
         if set then other:SetText(set[math.random(#set)]:format(name or UnitName("player"))) return end
       end -- nothing to say there (the page is just closing): try the next one
     end
@@ -2837,6 +2840,12 @@ do
   CreateFrame("Frame", nil, book):SetScript("OnUpdate", function()
     if greeted or not fox:IsVisible() then return end
     greeted = true
+    if ns.holiday() then -- a holiday wish instead of the time of day
+      write(selected)
+      words:SetText(ns.holidayLine((UnitName("player"))))
+      words:Show()
+      return
+    end
     local hour = tonumber(date("%H"))
     local part = (hour < 5 or hour >= 22) and "night" or hour < 12 and "morning" or hour < 17 and "afternoon" or "evening"
     ns.chat(part, (UnitName("player")))
@@ -2879,8 +2888,8 @@ do
 end
 do -- Waypoint keeps an eye on this page too
   local face = ns.map(stats:CreateTexture(nil, "OVERLAY"), "Mascots")
-  face:SetTexCoord(0, 0.125, 0, 0.125)
   face:SetSize(72, 72)
+  ns.outfit(face, "cave")
   face:SetPoint("TOPLEFT", 36, -12)
   local words = ns.text(stats, 12, ns.GOLD)
   words:SetPoint("LEFT", face, "RIGHT", 4, -2)
