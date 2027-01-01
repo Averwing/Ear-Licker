@@ -1,5 +1,10 @@
 # Ear Licker Services - Changelog
 
+## v1.5.5
+
+- Auto Invite: mages and warlocks can now set the smallest offer in gold and silver, so lower-level customers can be let in for less than a gold.
+- Fixed the one-time "New: Auto Invite" message covering the Auto Invite settings if you opened them while it was up.
+
 ## v1.5.4
 
 - New: Waypoint dresses up for the holidays! He has a costume and his own greetings for New Year, Chinese New Year, Valentine's Day, Easter, Midsummer, Thanksgiving, Halloween and Christmas.
