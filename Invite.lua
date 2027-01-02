@@ -129,6 +129,42 @@ local function heardWhisper(text, sender)
   C_Timer.After(0.1, function() tryInvite(name) end)
 end
 
+-- a whisper that only says "invite": invited if I posted my shop in the last 10 minutes, or have Auto Invite on.
+-- They don't need the add-on for this one
+local function saysInvite(text)
+  local low = " " .. text:lower():gsub("[\"'\128-\255]", ""):gsub("[^%w]+", " ") .. " "
+  if select(2, low:gsub("%w+", "")) > 8 then return end -- a longer story isn't a plain "invite please"
+  for _, word in ipairs({ "no", "not", "dont", "stop", "cant", "guild", "raid", "dungeon", "why", "who" }) do
+    if low:find(" " .. word .. " ", 1, true) then return end
+  end
+  for _, word in ipairs({ "invite", "inv", "invit", "invite me", "invs" }) do
+    if low:find(" " .. word .. " ", 1, true) then return true end
+  end
+end
+local wordAt = {}
+local function heardInvite(text, sender)
+  local db, name = DB(), core.who(sender)
+  local selling = ns.selling and ns.selling()
+  if db.noInviteWord or not isHelper() or not (selling or db.autoInvite) or not saysInvite(text) then return end
+  if core.partyHas(name) or GetTime() - (wordAt[name] or -60) < 30 then return end
+  if db.outOfService or InCombatLockdown() or IsInInstance() or IsInRaid() or UnitOnTaxi("player") then return end
+  local away = UnitIsAFK("player")
+  if secret(away) or away then return end
+  if IsInGroup() and (not UnitIsGroupLeader("player") or GetNumGroupMembers() >= 5) then return end
+  local order = orders[name]
+  if order and order.invited and GetTime() - order.at < 30 then return end -- Auto Invite has done it already
+  local offer = order and order.offer or ""
+  if not selling and silverIn(offer) < leastSilver() then return end -- my shop has its own prices
+  local avg, n = core.score(name, "c")
+  if db.autoMinStars and n > 0 and avg < db.autoMinStars then return end
+  wordAt[name] = GetTime()
+  orders[name] = { at = GetTime(), raw = sender, what = order and GetTime() - order.at < 600 and order.what or nil, offer = offer, invited = true }
+  db.requested[name] = { at = time(), raw = sender, met = false } -- for the tracker, and the rating window afterwards
+  C_Timer.After(0.2, function() EarLickerRequestBox:Hide() end)
+  if not blocked.invite then say("inviting " .. name .. ", who asked for an invite.") end
+  ns.inviteCustomer(sender)
+end
+
 -- they joined: say what they asked for, or ask. Once for each request
 local function greeting(name, order)
   local first, what = name:match("^(%S+)"), described(order)
@@ -199,7 +235,7 @@ end
 
 local panel
 local function build()
-  panel = movable(CreateFrame("Frame", "EarLickerInvitePanel", UIParent), 480, 372)
+  panel = movable(CreateFrame("Frame", "EarLickerInvitePanel", UIParent), 480, 424)
   line(panel, 20, ns.GOLD, 20, -18, nil, "Auto Invite")
   ns.button(panel, "X", 24, 24, 440, -14, function() panel:Hide() end)
   local helper = isHelper()
@@ -245,6 +281,12 @@ local function build()
   end)
   line(panel, 12, { 0.85, 0.75, 0.56 }, 20, -324, 440,
     "Everyone else still gets the normal request card. Customers without ratings count as fine.")
+  panel.word = ns.check(panel, 'Invite people who whisper "invite"', myClass() == "MAGE"
+    and "For 10 minutes after each shop post, or any time with Auto Invite on." or "Any time Auto Invite is on.", 20, -368, function(self)
+    DB().noInviteWord = not DB().noInviteWord or nil
+    self:Tick(not DB().noInviteWord)
+  end)
+  panel.word:SetWidth(440)
   panel.words:SetScript("OnTextChanged", function(self, byHand)
     if not byHand then return end
     local text = strtrim(self:GetText())
@@ -266,6 +308,7 @@ function ns.invitePanel()
   panel.on:Tick(db.autoInvite)
   if panel.greet then
     panel.greet:Tick(not db.autoQuiet)
+    panel.word:Tick(not db.noInviteWord)
     panel.words:SetText(db.autoGreeting or GREETING)
     local least = leastSilver()
     panel.gold:SetText(tostring(math.floor(least / 100)))
@@ -312,6 +355,7 @@ frame:SetScript("OnEvent", function(_, event, a, b, c, d)
   elseif event == "CHAT_MSG_WHISPER" then
     if secret(a) or secret(b) then return end
     heardWhisper(a, b)
+    heardInvite(a, b)
   elseif event == "PARTY_INVITE_REQUEST" then
     if secret(a) or type(a) ~= "string" then return end
     invited(a)

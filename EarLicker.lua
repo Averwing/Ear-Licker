@@ -549,6 +549,7 @@ do -- how much a mage's and a vendor's drink or food give, read from the game's 
   -- item numbers by the level needed to use them
   local mage = { { [1] = 5350, [5] = 2288, [15] = 2136, [25] = 3772, [35] = 8077, [45] = 8078, [55] = 8079 }, -- conjured water
     { [1] = 5349, [5] = 1113, [15] = 1114, [25] = 1487, [35] = 8075, [45] = 8076, [55] = 22895 } } -- conjured food
+  ns.conjured = mage
   local shop = { { [1] = 159, [5] = 1179, [15] = 1205, [25] = 1708, [35] = 1645, [45] = 8766 }, -- vendor drinks
     { [1] = 4540, [5] = 4541, [15] = 4542, [25] = 4544, [35] = 4601, [45] = 8950 } } -- vendor bread and pie
   local known, waiting, asked, scan = {}, {}, {}, nil
@@ -1954,7 +1955,7 @@ do
   local ads = {} -- who -> what they offered, and where I heard it
   local seen = {} -- who -> when their nameplate last showed, so I know they're near me
   local words = { -- what's offered, by the service number: water, food, portal, summon
-    { water = true }, { food = true }, { portal = true, portals = true, port = true, ports = true, porting = true },
+    { water = true }, { food = true, conjured = true }, { portal = true, portals = true, port = true, ports = true, porting = true },
     { summon = true, summons = true, summ = true, summs = true, summoning = true } }
   local SHORT = { Orgrimmar = "org", Undercity = "uc", ["Thunder Bluff"] = "tb", ["Stormwind City"] = "sw", Darnassus = "darn" }
   local function has(text, ...)
@@ -1988,8 +1989,9 @@ do
     return SHORT[zone] ~= nil and low:find(" " .. SHORT[zone] .. " ", 1, true) ~= nil
   end
   local function clean(text) -- no colours, links or icons in the list
-    return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|", "/"))
+    return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:|]+:", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|", "/"))
   end
+  ns.plain = clean
   ns.levels = {} -- levels I've seen, from someone close by or a search
   -- any portal offer counts for every city, as long as the mage is high enough (unknown levels are given the benefit)
   function ns.canPort(name, dest)
@@ -2025,6 +2027,15 @@ do
     local n = tonumber(low:match(" (%d%d) mage ") or low:match(" lvl (%d%d) mage ") or low:match(" level (%d%d) mage ")
       or low:match(" mage lvl (%d%d) ") or low:match(" mage level (%d%d) ") or low:match(" lvl(%d%d) mage "))
     return n and n >= 1 and n <= 60 and n or nil
+  end
+  local MAKES = { [1] = 4, [5] = 10, [15] = 20, [25] = 30, [35] = 40, [45] = 50 }
+  function ns.makerLevel(text) -- a linked item or "level 5 water" in a shop's post: about what level the mage is
+    local id = tonumber(text:match("|Hitem:(%d+)"))
+    for _, list in ipairs(ns.conjured) do
+      for use, item in pairs(list) do if item == id then return MAKES[use] or 60 end end
+    end
+    local low = " " .. text:lower():gsub("[^%w]+", " ") .. " "
+    return MAKES[tonumber(low:match(" level (%d+) water ") or low:match(" level (%d+) food "))]
   end
   local quick -- set further down: brings the list out
   -- a mage's shop, sent by their add-on: what they really sell right now, and for how much
@@ -2101,7 +2112,8 @@ do
     -- say, yell and general chat only carry from nearby; trade only when tradeNear says so
     local near = (where == "Trade" and tradeNear(short, text) or (where and where ~= "Trade")) and GetRealZoneText() or nil
     local told = class == "MAGE" and ns.levelFrom(clean(text))
-    if told then ns.levels[short] = told end
+    if told then ns.levels[short] = told
+    elseif class == "MAGE" and not ns.levels[short] then ns.levels[short] = ns.makerLevel(text) end
     local old = ads[short]
     ads[short] = stocked({ at = GetTime(), name = sender, class = class, offers = found, near = near, where = where or "Chat",
       text = clean(text), price = ns.price(clean(text)), shop = old and GetTime() - old.at < 600 and old.shop or nil, pack = old and old.pack })
@@ -3092,7 +3104,7 @@ local serviceButton = ns.check(settings, "Taking requests", "Off means nobody ca
   self:Tick(not db.outOfService)
   tellState()
 end)
-local trackButton = ns.check(settings, "Helper tracker", "Points to whoever you asked, once grouped.", 18, -96, function(self)
+local trackButton = ns.check(settings, "Tracker", "Points to your helper or customer, once grouped.", 18, -96, function(self)
   db.noTracker = not db.noTracker or nil
   self:Tick(not db.noTracker)
 end)

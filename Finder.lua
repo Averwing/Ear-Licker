@@ -1,4 +1,5 @@
--- The tracker: a compass that points to the mage, warlock, enchanter or rogue you asked, once they're in your group
+-- The tracker: a compass that points to the mage, warlock, enchanter or rogue you asked, once they're in your group,
+-- and a mage to the customer who asked them
 local _, ns = ...
 local hidden, wasGrouped = false, false
 local HERE = 8 -- yards: close enough
@@ -53,6 +54,7 @@ ns.button(box, "X", 24, 22, 284, -10, function() hidden = true; box:Hide() end, 
 -- enchanters and rogues get their own colours, Waypoint at his work, and their own mark
 local LOOKS = {
   mage = { marker = 1, word = "star", who = "mage" },
+  cust = { marker = 1, word = "star", who = "customer", label = "Your customer", icon = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1" },
   ench = { marker = 3, word = "diamond", who = "enchanter", tint = { 0.78, 0.45, 1 }, face = "Enchant",
     served = "enchServed", label = "Enchant", icon = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_3" },
   pick = { marker = 5, word = "moon", who = "rogue", tint = { 1, 0.76, 0.22 }, face = "Rogue",
@@ -196,6 +198,11 @@ local function helperName(unit)
   for _, look in ipairs({ LOOKS.ench, LOOKS.pick }) do
     for name, j in pairs(db[look.served] or {}) do -- whoever I asked last wins; done once the trade has happened
       if not j.done and time() - j.at < 1800 and j.at > when and is(name) then found, job, kind, when = name, j, look, j.at end
+    end
+  end
+  if select(2, UnitClass("player")) == "MAGE" then -- my customer: a warlock's is far away until the summon
+    for name, j in pairs(db.requested or {}) do
+      if not j.done and not j.grouped and time() - j.at < 1800 and j.at > when and is(name) then found, job, kind, when = name, j, LOOKS.cust, j.at end
     end
   end
   return found, job, kind

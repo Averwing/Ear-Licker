@@ -32,6 +32,10 @@ local function shop() -- my own prices and what I left out, for this character
   return EarLickerCharDB.shop
 end
 local function stacks() return math.max(1, math.min(MOST, shop().stacks or 4)) end -- how many my price is for
+local function made(service, use) -- full stacks of it in my bags
+  local count = C_Item and C_Item.GetItemCount or GetItemCount
+  return math.floor((count and count(ns.conjured[service][use]) or 0) / 20)
+end
 local function stacksText(n) return n .. (n == 1 and " stack" or " stacks") end
 
 -- everything on sale: { key, name, price } or { key, why } when I can't do it yet
@@ -66,8 +70,16 @@ local function stock(n)
   return out
 end
 
--- the post itself. "WTS", the level, the place and the prices are worded so other Ear Licker users' lists can read them
-function ns.shopAd()
+-- the game's own link for the water or food I make, so people can click it in chat to see it
+local function link(service, use)
+  local id = ns.conjured[service][use]
+  local info = C_Item and C_Item.GetItemInfo or GetItemInfo
+  local found = id and info and select(2, info(id)) -- nothing the first time: the game is still loading it
+  return found
+end
+
+-- the post itself. "WTS", the goods and the prices are worded so other Ear Licker users' lists can read them
+local function write(links) -- links: how many of water and food may have one
   local items, parts = stock(), {}
   local water, food, portal = items[1], items[2], items[3]
   local function on(item) return item.key and not shop().off[item.off] end
@@ -75,15 +87,26 @@ function ns.shopAd()
     local list = table.concat(portal.cities, ", "):gsub(", ([^,]+)$", " and %1")
     parts[1] = "portals to " .. (portal.all and #portal.cities > 1 and "every " .. UnitFactionGroup("player") .. " city" or list) .. " " .. ns.coins(portal.price)
   end
-  local function drink(name, item) return ("level %d %s %s for %s"):format(item.use, name, stacksText(stacks()), ns.coins(item.price)) end
+  local function goods(service, item) -- the link says it all; without one, the level and what it is
+    return links >= service and link(service, item.use) or "level " .. item.use .. " " .. item.off
+  end
+  local function cost(item) return " " .. stacksText(stacks()) .. " for " .. ns.coins(item.price) end
   if on(water) and on(food) and water.use == food.use and water.price == food.price then
-    parts[#parts + 1] = drink("water or food", water)
+    parts[#parts + 1] = goods(1, water) .. " or " .. goods(2, food) .. cost(water)
   else
-    if on(water) then parts[#parts + 1] = drink("water", water) end
-    if on(food) then parts[#parts + 1] = drink("food", food) end
+    if on(water) then parts[#parts + 1] = goods(1, water) .. cost(water) end
+    if on(food) then parts[#parts + 1] = goods(2, food) .. cost(food) end
   end
   if #parts == 0 then return end
-  return ("WTS from a level %d mage in %s: %s. Whisper me!"):format(UnitLevel("player"), GetRealZoneText(), table.concat(parts, ", "))
+  local zone = GetRealZoneText() or "" -- Trade reaches every city, so there it has to say which one I'm in
+  return "WTS " .. table.concat(parts, ", ") .. (CITY[zone] and " in " .. zone or "") .. ". Whisper me" .. (EarLickerDB and EarLickerDB.noInviteWord and "!" or ' "invite"!')
+end
+function ns.shopAd() -- a chat message holds 255 characters, and a link uses a lot of them
+  for links = 2, 1, -1 do
+    local text = write(links)
+    if not text or #text <= 255 then return text end
+  end
+  return write(0)
 end
 
 -- the same for Ear Licker users near me, as an unseen message: service=silver. Water (1) and food (2) go out as the price
@@ -216,6 +239,15 @@ local function left(kind)
   local ago = time() - (shop().at[kind] or 0)
   return ago >= 0 and ago < WAIT[kind] and WAIT[kind] - ago or 0
 end
+local function inviteLeft() -- seconds left of the 10 minutes after my last post, unless I stopped them
+  local ago = time() - math.max(shop().at.chat or 0, shop().at.yell or 0)
+  return not shop().stopped and ago >= 0 and ago < 600 and 600 - ago or 0
+end
+function ns.selling() return inviteLeft() > 0 end
+local function timing() -- does the timer decide anything? With Auto Invite on, "invite" always works
+  local db = EarLickerDB
+  return db and not db.noInviteWord and not db.autoInvite and not db.outOfService and inviteLeft() > 0
+end
 local said, saidUntil
 local function tell(text) said, saidUntil = text, GetTime() + 8 end
 
@@ -234,13 +266,19 @@ local function post(kind)
     where = "Posted in " .. name .. "."
     send(text, "CHANNEL", nil, id)
   end
-  shop().at[kind] = time()
+  shop().at[kind], shop().stopped = time(), nil
   tell(where)
   ns.chat("posted")
   paint()
 end
 local chatButton = ns.button(page, "", 222, 42, 16, -352, function() post("chat") end, "btn", 17)
 local yellButton = ns.button(page, "", 168, 42, 246, -352, function() post("yell") end, "btn", 17)
+
+local stopButton = ns.button(page, "Stop inviting", 112, 28, 302, -402, function()
+  shop().stopped = true
+  tell("Stopped. Nobody else is invited until you post again.")
+  paint()
+end, "lite", 13)
 
 -- buying is still there for a summon or a portal: picking a place on the map opens it
 local buying = false
@@ -269,24 +307,36 @@ function paint()
     row.tick:SetAlpha(can and 1 or 0.5)
     row.name:SetText(item.name)
     row.note:SetText(item.why or item.cities and table.concat(item.cities, ", "):gsub("Thunder Bluff", "TB")
-      or stacksText(stacks()) .. (item.price == item.fair and ", going price" or ", usually " .. ns.coins(item.fair)))
+      or made(i, item.use) .. " of " .. stacksText(stacks()) .. " made" .. (item.price == item.fair and "" or ", usually " .. ns.coins(item.fair)))
     row.price:SetText(can and ns.coins(item.price) or "")
     row.less:SetShown(can)
     row.more:SetShown(can)
   end
   local text = ns.shopAd()
-  draft:SetText(text or "Nothing to sell yet. Tick something above, or come back when you've learned Conjure Water.")
+  draft:SetText(text and ns.plain(text) or "Nothing to sell yet. Tick something above, or come back when you've learned Conjure Water.")
   local id, name = market()
   local wait, yellWait = left("chat"), left("yell")
   chatButton:SetText("Post in " .. name .. (wait > 0 and " (" .. wait .. "s)" or ""))
   chatButton:SetEnabled(text ~= nil and id ~= nil and wait == 0)
   yellButton:SetText("Yell" .. (yellWait > 0 and " (" .. yellWait .. "s)" or ""))
   yellButton:SetEnabled(text ~= nil and yellWait == 0)
+  local timer = timing()
+  stopButton:SetShown(timer and true or false)
+  note:SetWidth(timer and 276 or 394)
   note:SetText(said and GetTime() < saidUntil and said
+    or timer and ('Inviting whoever whispers "invite" for %d:%02d'):format(math.floor(inviteLeft() / 60), inviteLeft() % 60)
     or not id and "You're not in " .. name .. " chat here. Type /join " .. name
     or EarLickerDB and EarLickerDB.outOfService and "Service is off in Settings, so request cards won't show."
     or "Need a summon or portal yourself? Click a place on the map.")
 end
 
 book:HookScript("OnShow", show)
-C_Timer.NewTicker(1, function() if page:IsVisible() then paint() end end) -- timers, a new level, another zone
+local wasTiming
+C_Timer.NewTicker(1, function()
+  if page:IsVisible() then paint() end
+  local on = timing()
+  if wasTiming and not on and inviteLeft() == 0 and not shop().stopped then
+    print("|cffffb84dEar Licker Services:|r your shop post is 10 minutes old, so \"invite\" whispers no longer invite people. Post again to start over.")
+  end
+  wasTiming = on
+end) -- timers, a new level, another zone

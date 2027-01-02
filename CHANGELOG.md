@@ -1,5 +1,17 @@
 # Ear Licker Services - Changelog
 
+## v1.6.0
+
+- Mage shop posts are shorter. They now just say what you're selling, how many stacks and the price, such as "WTS [Conjured Water] or [Conjured Muffin] 4 stacks for 3s. Whisper me "invite"!"
+- The water and food in your post are item links, so anyone can click them in chat to see what they look like.
+- In a city, the post also says which city you're in, because Trade chat reaches every city.
+- New for mages: anyone who whispers you "invite" or "inv" is invited to your group by itself, for 10 minutes after each post of your shop. They don't need Ear Licker.
+- With Auto Invite on, invite whispers work any time, for warlocks too. You can turn them off in the Auto Invite window.
+- Your shop shows how much of those 10 minutes is left. Press "Stop inviting" to end it sooner. A chat message tells you when the time is up.
+- Your shop shows how many stacks of water and food you have made, such as "2 of 4 stacks made".
+- Nobody is invited while you're away, fighting, flying, in a dungeon or raid, or not taking requests, or when your group is full.
+- New for mages: the tracker now points to your customer too, once they're in your group. Before, it only helped customers find you.
+
 ## v1.5.9
 
 - Fixed the mage shop's preset prices being too low. They now go by your own level, the same as the Normal price customers see. At level 9, 4 stacks of water or food is 3s instead of 1s.
