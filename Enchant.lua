@@ -461,7 +461,7 @@ open = ns.button(board, "Open for service: OFF", 200, 32, 172, -552, function()
   end
   EarLickerCharDB.enchantOpen = not EarLickerCharDB.enchantOpen or nil
   paintOpen()
-  if EarLickerCharDB.enchantOpen then ns.chat("open") end
+  if EarLickerCharDB.enchantOpen then ns.chat("open") ns.shiftStart() end
   note:SetText(EarLickerCharDB.enchantOpen and "You're listed. Ear Licker users can see your " .. #EarLickerCharDB.enchants .. " recipes."
     or "You're no longer listed.")
 end, "btn_p", 13)
@@ -597,6 +597,7 @@ local function footer()
     or "Are you an enchanter? Open your enchanting window once so others can see your list.")
 end
 
+ns.enchantBoard = board
 ns.mark(ns.book, "Enchant\nServices\nBeta", false, 84, 72, 996, -184, 3)
 ns.mark(ns.stats, "Enchant\nServices\nBeta", false, 104, 72, 932, -186, 3, true)
 ns.mark(board, "Lock\nPicking\nBeta", false, 84, 72, 996, -260, 4)

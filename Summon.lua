@@ -26,6 +26,8 @@ local function learned()
 end
 local function price() return shop().price or ns.summonPrice end
 
+function ns.summonAsks() return price() end -- for the shift
+
 local function here()
   local zone, sub = GetRealZoneText() or "", GetSubZoneText() or ""
   return { name = sub ~= "" and sub ~= zone and sub .. ", " .. zone or zone, zone = zone }
@@ -95,6 +97,7 @@ local function tell(text) said, saidUntil = text, GetTime() + 8 end
 local function setOpen(on)
   if on and not spot then spot = here() end
   open = on
+  if on then ns.shiftStart() end
   if not on then shop().stopped = true end
   paint()
 end

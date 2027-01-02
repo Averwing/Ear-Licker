@@ -252,7 +252,7 @@ open = ns.button(board, "Open for service: OFF", 200, 32, 172, -552, function()
   EarLickerCharDB = EarLickerCharDB or {}
   EarLickerCharDB.pickOpen = not EarLickerCharDB.pickOpen or nil
   paintOpen()
-  if EarLickerCharDB.pickOpen then ns.chat("open") end
+  if EarLickerCharDB.pickOpen then ns.chat("open") ns.shiftStart() end
   note:SetText(EarLickerCharDB.pickOpen and "You're listed. Ear Licker users can find you here." or "You're no longer listed.")
 end, "btn_p", 13)
 ns.brass(open)
@@ -343,6 +343,7 @@ function paint()
   detail:SetText(text)
 end
 
+ns.pickBoard = board
 ns.mark(ns.book, "Lock\nPicking\nBeta", false, 84, 72, 996, -260, 4)
 ns.mark(ns.stats, "Lock\nPicking\nBeta", false, 104, 72, 932, -262, 4, true)
 ns.mark(board, "Map", false, 84, 50, 996, -124, 1)

@@ -1,5 +1,17 @@
 # Ear Licker Services - Changelog
 
+## v1.6.3
+
+- New: shifts, for mages, warlocks, enchanters and rogues. A shift starts by itself when you post or open your shop, and counts what customers pay you in trades.
+- A small bar shows what you've earned, how many customers you've had and how long you've been open. Click it for more, or press "End shift" when you're done.
+- A shift also ends by itself 20 minutes after your last payment. Those 20 minutes don't count towards your time or gold per hour. If you're still open, the next payment starts a new one.
+- Dungeons, raids and battlegrounds don't count: no payments and no time open while you're inside.
+- At the end, Waypoint shows how it went: gold earned and per hour, customers, tips, your best hour and how long you were open. He has something to say about every shift, and cheers you on in chat at 5, 10, 25, 50 and 100 customers or when you beat your best.
+- A blue "My Shifts" tab on the side of the book opens your shift any time, with your last five shifts and what you made in the last 7 days.
+- Tips are whatever customers pay above your shop's price. Enchants and lockpicking have no set price, so they show the average per customer instead.
+- Type /earlicker shift to see your shift at any time, or /earlicker shift off if you don't want it.
+- Restart WoW after updating, since there is a new file.
+
 ## v1.6.2
 
 - New: a path on the minimap. Once you're grouped, light blue dots lead you to your mage, enchanter or rogue, or to your customer.

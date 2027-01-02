@@ -111,6 +111,11 @@ end
 
 -- the same for Ear Licker users near me, as an unseen message: service=silver. Water (1) and food (2) go out as the price
 -- for 4 stacks, which is what older versions read; then 4=how many stacks I sell, 5 and 6=my real water and food price
+function ns.shopPrices() -- for the shift: water, food and portal in silver, and how many stacks the first two are for
+  local out = { stacks = stacks() }
+  for i, item in ipairs(stock()) do out[i] = item.key and item.price or nil end
+  return out
+end
 function ns.shopNote()
   local out, real, n = "S|", "", stacks()
   for i, item in ipairs(stock()) do
@@ -267,6 +272,7 @@ local function post(kind)
     send(text, "CHANNEL", nil, id)
   end
   shop().at[kind], shop().stopped = time(), nil
+  ns.shiftStart()
   tell(where)
   ns.chat("posted")
   paint()
