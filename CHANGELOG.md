@@ -1,5 +1,13 @@
 # Ear Licker Services - Changelog
 
+## v1.5.8
+
+- Mage shop: water and food now go by stacks, from 1 to 6, just like the customer side. Pick a number from "Stacks" and the going price for it fills in by itself.
+- The going price is the same one customers see under Normal for that level of water or food. You can still change it with - and +, and each number of stacks remembers your change.
+- Your posts now say how many stacks the price is for, such as "level 25 water 4 stacks for 25s".
+- "Selling near you" shows how many stacks each price is for, and compares mages by the price per stack.
+- Removed the "Buy instead" button. If you need a summon or portal yourself, click a place on the map.
+
 ## v1.5.7
 
 - New: a shop page for mages. On a mage, the book now opens on what you can sell instead of what you can buy.

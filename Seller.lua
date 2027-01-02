@@ -5,7 +5,7 @@ local _, ns = ...
 if select(2, UnitClass("player")) ~= "MAGE" then return end
 
 local book, core = ns.book, ns.core
-local AMOUNT = 4 -- stacks of 20 the price is for
+local MOST = 6 -- stacks of 20 that fit in the trade window
 local WAIT = { chat = 120, yell = 60 } -- seconds between two posts, so nobody gets flooded
 
 -- the spells for each rank, lowest first; the customer level for each is 1, 5, 15, 25, 35, 45, 55
@@ -31,9 +31,12 @@ local function shop() -- my own prices and what I left out, for this character
   EarLickerCharDB.shop = EarLickerCharDB.shop or { price = {}, off = {}, at = {} }
   return EarLickerCharDB.shop
 end
+local function stacks() return math.max(1, math.min(MOST, shop().stacks or 4)) end -- how many my price is for
+local function stacksText(n) return n .. (n == 1 and " stack" or " stacks") end
 
 -- everything on sale: { key, name, price } or { key, why } when I can't do it yet
-local function stock()
+local function stock(n)
+  n = n or stacks()
   local out = {}
   for i, d in ipairs(DRINK) do
     local use
@@ -41,8 +44,8 @@ local function stock()
       if has(d.spells[rank]) then use = USE[rank] break end
     end
     if use then
-      local key = d.name .. use -- a better rank starts again from its own fair price
-      out[i] = { key = key, off = d.name, use = use, name = "Level " .. use .. " " .. d.name, fair = ns.fairPrice(use, AMOUNT, i) }
+      local key = d.name .. use .. (n == 4 and "" or "x" .. n) -- each rank and number of stacks has its own price
+      out[i] = { key = key, off = d.name, use = use, name = "Level " .. use .. " " .. d.name, fair = ns.fairPrice(use, n, i) }
     else
       out[i] = { name = d.name:gsub("^%l", string.upper), why = (UnitLevel("player") or 0) < d.from and "You learn this at level " .. d.from or "Visit your mage trainer" }
     end
@@ -72,7 +75,7 @@ function ns.shopAd()
     local list = table.concat(portal.cities, ", "):gsub(", ([^,]+)$", " and %1")
     parts[1] = "portals to " .. (portal.all and #portal.cities > 1 and "every " .. UnitFactionGroup("player") .. " city" or list) .. " " .. ns.coins(portal.price)
   end
-  local function drink(name, item) return ("level %d %s %d for %s"):format(item.use, name, AMOUNT * 20, ns.coins(item.price)) end
+  local function drink(name, item) return ("level %d %s %s for %s"):format(item.use, name, stacksText(stacks()), ns.coins(item.price)) end
   if on(water) and on(food) and water.use == food.use and water.price == food.price then
     parts[#parts + 1] = drink("water or food", water)
   else
@@ -83,12 +86,18 @@ function ns.shopAd()
   return ("WTS from a level %d mage in %s: %s. Whisper me!"):format(UnitLevel("player"), GetRealZoneText(), table.concat(parts, ", "))
 end
 
-function ns.shopNote() -- the same for Ear Licker users near me, as an unseen message: service=silver
-  local out = "S|"
+-- the same for Ear Licker users near me, as an unseen message: service=silver. Water (1) and food (2) go out as the price
+-- for 4 stacks, which is what older versions read; then 4=how many stacks I sell, 5 and 6=my real water and food price
+function ns.shopNote()
+  local out, real, n = "S|", "", stacks()
   for i, item in ipairs(stock()) do
-    if item.key and not shop().off[item.off] then out = out .. i .. "=" .. item.price .. ";" end
+    if item.key and not shop().off[item.off] then
+      local drink = i <= 2 and n ~= 4
+      out = out .. i .. "=" .. (drink and math.min(9999, math.ceil(item.price * 4 / n)) or item.price) .. ";"
+      if drink then real = real .. (i + 4) .. "=" .. item.price .. ";" end
+    end
   end
-  return out
+  return out .. (real ~= "" and "4=" .. n .. ";" .. real or "")
 end
 
 local function channel(word) -- the number of Trade or General, if I'm in it and it works here
@@ -163,11 +172,45 @@ for i, icon in ipairs({ "med_water", "med_food", "med_port" }) do
   rows[i] = row
 end
 
+-- how many stacks my price is for, like the customer's side: picking a number fills in the going price for it
+local list = CreateFrame("Frame", nil, page)
+list:SetSize(240, MOST * 30 + 12)
+list:SetPoint("TOPRIGHT", page, "TOPRIGHT", -14, -48)
+list:SetFrameLevel(page:GetFrameLevel() + 30)
+list:EnableMouse(true)
+ns.nine(list, "panel", 12)
+list:Hide()
+page:HookScript("OnHide", function() list:Hide() end)
+local picks = {}
+for n = 1, MOST do
+  picks[n] = ns.button(list, "", 228, 28, 6, -6 - (n - 1) * 30, function()
+    shop().stacks = n
+    list:Hide()
+    paint()
+  end, "lite", 14)
+end
+local stackButton = ns.button(page, "", 130, 30, 286, -12, function()
+  if list:IsShown() then list:Hide() return end
+  for n, b in ipairs(picks) do
+    local items = stock(n)
+    local water, food = items[1].key and items[1], items[2].key and items[2]
+    local price = ""
+    if water and food and water.price ~= food.price then
+      price = "   " .. ns.coins(water.price) .. " / " .. ns.coins(food.price)
+    elseif water or food then
+      price = "   " .. ns.coins((water or food).price)
+    end
+    b:SetText(stacksText(n) .. price)
+    ns.choose(b, n == stacks())
+  end
+  list:Show()
+end, "lite", 15)
+
 words(13, ns.BROWN, 18, -262, 394):SetText("What you'll post:")
 local draft = words(14, ns.INK, 18, -280, 394)
 draft:SetHeight(70)
 draft:SetJustifyV("TOP")
-local note = words(13, ns.BROWN, 18, -400, 250)
+local note = words(13, ns.BROWN, 18, -404, 394)
 
 local function left(kind)
   local ago = time() - (shop().at[kind] or 0)
@@ -199,7 +242,7 @@ end
 local chatButton = ns.button(page, "", 222, 42, 16, -352, function() post("chat") end, "btn", 17)
 local yellButton = ns.button(page, "", 168, 42, 246, -352, function() post("yell") end, "btn", 17)
 
--- buying is still there, for a summon or something I can't make myself
+-- buying is still there for a summon or a portal: picking a place on the map opens it
 local buying = false
 local back
 local function show()
@@ -207,7 +250,6 @@ local function show()
   back:SetShown(buying)
   if not buying then paint() end
 end
-ns.button(page, "Buy instead", 130, 30, 284, -404, function() buying = true; show() end, "lite", 14)
 back = ns.button(book, "Back to my shop", 150, 28, 564, -42, function() buying = false; show(); ns.chat("shop") end, "lite", 14)
 function ns.shopAway() buying = true; show() end -- picking a place on the map means I want to go there
 ns.win:HookScript("OnHide", function() buying = false; said = nil end)
@@ -216,7 +258,10 @@ function paint()
   local place, count = ns.myRank()
   sub:SetText(("Level %d mage in %s. "):format(UnitLevel("player") or 0, GetRealZoneText() or "")
     .. (count > 1 and ("By stars, you're %d of %d mages selling here."):format(place, count) or "No other mages selling here yet."))
-  for i, item in ipairs(stock()) do
+  local items = stock()
+  stackButton:SetShown(items[1].key ~= nil or items[2].key ~= nil)
+  stackButton:SetText("Stacks: " .. stacks() .. "  |TInterface\\Buttons\\Arrow-Down-Up:16:16:0:-3|t")
+  for i, item in ipairs(items) do
     local row = rows[i]
     row.item = item
     local can = item.key ~= nil
@@ -224,7 +269,7 @@ function paint()
     row.tick:SetAlpha(can and 1 or 0.5)
     row.name:SetText(item.name)
     row.note:SetText(item.why or item.cities and table.concat(item.cities, ", "):gsub("Thunder Bluff", "TB")
-      or (AMOUNT * 20) .. " for " .. ns.coins(item.price) .. (item.price ~= item.fair and " (fair: " .. ns.coins(item.fair) .. ")" or ""))
+      or stacksText(stacks()) .. (item.price == item.fair and ", going price" or ", usually " .. ns.coins(item.fair)))
     row.price:SetText(can and ns.coins(item.price) or "")
     row.less:SetShown(can)
     row.more:SetShown(can)
@@ -240,7 +285,7 @@ function paint()
   note:SetText(said and GetTime() < saidUntil and said
     or not id and "You're not in " .. name .. " chat here. Type /join " .. name
     or EarLickerDB and EarLickerDB.outOfService and "Service is off in Settings, so request cards won't show."
-    or "")
+    or "Need a summon or portal yourself? Click a place on the map.")
 end
 
 book:HookScript("OnShow", show)

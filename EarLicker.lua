@@ -1999,7 +1999,10 @@ do
     if g and sv and not low:find("%d%s*g%a*%s*%d+%s*s") then return end -- two things, two prices: leave it to their post
     if g or sv then
       local out = (g and g .. "g" or "") .. (g and sv and " " or "") .. (sv and sv .. "s" or "")
-      if low:find("stack", 1, true) then out = out .. " a stack" end
+      local n = tonumber(low:match("(%d+)%s*stacks?%s+for%s")) -- "4 stacks for 10s"
+      if n and n > 0 then
+        if not low:find("portal", 1, true) then out = out .. " for " .. n .. (n == 1 and " stack" or " stacks") end
+      elseif low:find("stack", 1, true) then out = out .. " a stack" end
       return "asks " .. out
     end
     if low:find("%f[%a]free%f[%A]") then return "free" end
@@ -2024,19 +2027,30 @@ do
   function ns.netShop(name, text)
     local ad = ads[who(name)]
     if not ad or ad.class ~= "MAGE" then return end
-    ad.shop = {}
+    ad.shop, ad.pack = {}, nil
     for service, price in text:gmatch("([1-3])=(%d+);") do
       price = tonumber(price)
       if price >= 1 and price <= 9999 then ad.shop[tonumber(service)] = price end
     end
+    local n = tonumber(text:match("[|;]4=([1-6]);")) -- they sell another number than 4 stacks: their real prices for it
+    if n then ad.pack = { n = n, tonumber(text:match(";5=(%d+);")), tonumber(text:match(";6=(%d+);")) } end
     stocked(ad)
     if ad.near == GetRealZoneText() and quick then quick() end
   end
-  local function asks(ad, service) -- silver, and how it reads in the list
+  local function asks(ad, service) -- silver (water and food: for 4 stacks, so it compares), and how it reads in the list
     local price = ad.shop and ad.shop[service]
-    if price then return price, "asks " .. ns.coins(price) .. (service <= 2 and " for 80" or "") end
+    if price then
+      local pack = service <= 2 and ad.pack
+      if pack and pack[service] then
+        return pack[service] * 4 / pack.n, "asks " .. ns.coins(pack[service]) .. " for " .. pack.n .. (pack.n == 1 and " stack" or " stacks")
+      end
+      return price, "asks " .. ns.coins(price) .. (service <= 2 and " for 4 stacks" or "")
+    end
+    local per = tonumber((ad.price or ""):match(" for (%d+) stacks?$"))
     local g, sv = (ad.price or ""):match("(%d+)g"), (ad.price or ""):match("(%d+)s")
-    if (g or sv) and not ad.price:find("stack", 1, true) then return (tonumber(g) or 0) * 100 + (tonumber(sv) or 0), ad.price end
+    if (g or sv) and (per or not ad.price:find("stack", 1, true)) then
+      return ((tonumber(g) or 0) * 100 + (tonumber(sv) or 0)) * (per and 4 / per or 1), ad.price
+    end
     return 99999, ad.price -- not known: after those who say
   end
   -- one order for everyone, with the add-on or without: most stars, then the lowest price, then the newest
@@ -2082,7 +2096,7 @@ do
     if told then ns.levels[short] = told end
     local old = ads[short]
     ads[short] = stocked({ at = GetTime(), name = sender, class = class, offers = found, near = near, where = where or "Chat",
-      text = clean(text), price = ns.price(clean(text)), shop = old and GetTime() - old.at < 600 and old.shop or nil })
+      text = clean(text), price = ns.price(clean(text)), shop = old and GetTime() - old.at < 600 and old.shop or nil, pack = old and old.pack })
     if near and quick then quick() end
   end
   local ear = CreateFrame("Frame")
@@ -2171,7 +2185,7 @@ do
     ns.levels[short] = level
     local offers = class == "MAGE" and { true, true, level >= 40 or nil } or { [4] = level >= 20 or nil }
     ads[short] = stocked({ at = GetTime(), name = name, class = class, offers = offers, near = zone, where = "Ear Licker", net = true,
-      text = old and old.text or "Open for business in " .. zone, price = old and old.price, shop = old and old.shop })
+      text = old and old.text or "Open for business in " .. zone, price = old and old.price, shop = old and old.shop, pack = old and old.pack })
     db.users[short] = true
     if zone == GetRealZoneText() and quick then quick() end
   end
