@@ -1,5 +1,13 @@
 # Ear Licker Services - Changelog
 
+## v1.6.2
+
+- New: a path on the minimap. Once you're grouped, light blue dots lead you to your mage, enchanter or rogue, or to your customer.
+- It follows known walking ground around walls and hills when you also have Long Overdue, Pack Rat or Shortest Path Forever. Without them it points straight there.
+- Long Overdue, Pack Rat and Pay Dirt step aside for it. Their own minimap path hides while this one shows, and comes back afterwards. They need their newest versions for this.
+- You can turn it off with the "Path" button beside Tracker in Settings.
+- Restart WoW after updating, since there are new files.
+
 ## v1.6.1
 
 - New: a summon shop for warlocks. Press "My summon shop" in the book, pick where you're summoning to on the map or use your own spot, and set your price. It starts at 2g.

@@ -3139,7 +3139,7 @@ local serviceButton = ns.check(settings, "Taking requests", "Off means nobody ca
   self:Tick(not db.outOfService)
   tellState()
 end)
-local trackButton = ns.check(settings, "Tracker", "Points to your helper or customer, once grouped.", 18, -96, function(self)
+local trackButton = ns.check(settings, "Tracker", "An arrow to who you're meeting.", 18, -96, function(self)
   db.noTracker = not db.noTracker or nil
   self:Tick(not db.noTracker)
 end)
@@ -3147,8 +3147,12 @@ ns.tradeButton = ns.check(settings, "Open trade for me", "When you reach the mag
   db.noTrade = not db.noTrade or nil
   self:Tick(not db.noTrade)
 end)
+ns.pathButton = ns.button(settings, "", 128, 28, 300, -102, function(self)
+  db.noPath = not db.noPath or nil
+  self:SetText(db.noPath and "Path: OFF" or "Path: ON")
+end, "btn", 14)
 ns.tradeButton:SetWidth(370)
-serviceButton:SetWidth(410); trackButton:SetWidth(410) -- stop short of the right-hand column
+serviceButton:SetWidth(410); trackButton:SetWidth(275) -- stop short of the right-hand column
 local dungeonButton = ns.check(settings, "Dungeon pop-ups", "Food, water, portals and summons from your group.", 450, -100, function(self)
   db.noDungeon = not db.noDungeon or nil
   self:Tick(not db.noDungeon)
@@ -3213,6 +3217,7 @@ function fillStats()
   serviceButton:Tick(not db.outOfService)
   trackButton:Tick(not db.noTracker)
   ns.tradeButton:Tick(not db.noTrade)
+  ns.pathButton:SetText(db.noPath and "Path: OFF" or "Path: ON")
   local _, class = UnitClass("player")
   local helper = class == "MAGE" or class == "WARLOCK"
   serviceButton:SetShown(helper)

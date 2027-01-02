@@ -278,7 +278,7 @@ local function wearHalo(name, yards)
   halo:SetPoint("BOTTOM", frame, "TOP", 0, 6)
   halo:Show()
 end
-local function stopAll() clearPin() haloOff() end
+local function stopAll() clearPin() haloOff() ns.guideUnit = nil end -- guideUnit: who the minimap path leads to
 
 local turn, wanted -- the arrow glides to where it should point
 local followed, start = nil, 0
@@ -361,6 +361,7 @@ local function refresh()
   local main = found[1]
   for _, f in ipairs(found) do if f.unit == target then main = f end end
   target = main.unit
+  ns.guideUnit = main.unit
   paint(main.unit, main.name, main.job, main.look)
   local room = showMark(main.unit, main.job, main.look) and 27 or 0 -- the button sits above the other names
   local n = 0
