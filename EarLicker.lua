@@ -511,7 +511,8 @@ local currentTier
 -- then what a vendor asks for one stack of 20 at that level: every offer stays under the vendor
 local drinkPrices = { { 55, 100, 300, 500, 160 }, { 45, 75, 150, 300, 160 }, { 35, 50, 100, 200, 80 }, { 25, 25, 50, 100, 40 }, { 15, 10, 25, 50, 20 }, { 5, 3, 6, 12, 5 }, { 0, 1, 2, 3, 1 } }
 -- silver for that many stacks of the best water (1) or food (2) for a level; i: Normal, High or Urgent
-function ns.fairPrice(level, stacks, service, i)
+-- made: a mage's shop prices by their own level, but never over a vendor for the level of water or food they really make
+function ns.fairPrice(level, stacks, service, i, made)
   local price, vendor = 100, nil
   for _, row in ipairs(drinkPrices) do
     if level >= row[1] then price, vendor = row[(i or 1) + 1], row[5] break end
@@ -519,6 +520,13 @@ function ns.fairPrice(level, stacks, service, i)
   price = math.floor(price * stacks / 4 + 0.5)
   if ns.perFive then vendor = ns.perFive(level, service) * 4 end -- a price seen at a vendor counts
   if vendor then price = math.min(price, math.ceil(vendor * stacks) - 1) end
+  if made and made < level then
+    for _, row in ipairs(drinkPrices) do
+      if made >= row[1] then vendor = row[5] break end
+    end
+    if ns.perFive then vendor = ns.perFive(made, service) * 4 end
+    price = math.min(price, math.ceil(vendor * stacks))
+  end
   return math.max(1, price)
 end
 ns.portalPrice = tiers3[1][3] * 100

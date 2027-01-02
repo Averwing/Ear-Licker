@@ -45,7 +45,7 @@ local function stock(n)
     end
     if use then
       local key = d.name .. use .. (n == 4 and "" or "x" .. n) -- each rank and number of stacks has its own price
-      out[i] = { key = key, off = d.name, use = use, name = "Level " .. use .. " " .. d.name, fair = ns.fairPrice(use, n, i) }
+      out[i] = { key = key, off = d.name, use = use, name = "Level " .. use .. " " .. d.name, fair = ns.fairPrice(UnitLevel("player") or 0, n, i, 1, use) }
     else
       out[i] = { name = d.name:gsub("^%l", string.upper), why = (UnitLevel("player") or 0) < d.from and "You learn this at level " .. d.from or "Visit your mage trainer" }
     end

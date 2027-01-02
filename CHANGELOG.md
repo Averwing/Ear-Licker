@@ -1,5 +1,10 @@
 # Ear Licker Services - Changelog
 
+## v1.5.9
+
+- Fixed the mage shop's preset prices being too low. They now go by your own level, the same as the Normal price customers see. At level 9, 4 stacks of water or food is 3s instead of 1s.
+- The preset price never goes over what a vendor charges for the water or food you make.
+
 ## v1.5.8
 
 - Mage shop: water and food now go by stacks, from 1 to 6, just like the customer side. Pick a number from "Stacks" and the going price for it fills in by itself.
