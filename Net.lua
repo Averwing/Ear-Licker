@@ -7,7 +7,7 @@ local AGAIN, BATCH = 300, 20 -- seconds before asking the same player again, and
 C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
 
 local members, asked, answered, queue, gathering = {}, {}, {}, {}, {}
-local listedAt, sellers = -600, {}
+local listedAt, sellers, curious = -600, {}, {} -- curious: who asked me lately, free or not
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
 local function short(name) return Ambiguate(name, "none") end
@@ -91,6 +91,21 @@ local function myAnswer()
   return table.concat({ "O", class, UnitLevel("player"), GetRealZoneText() or "" }, "|")
 end
 
+function ns.netTell() -- my summon shop changed: tell those who were looking in the last few minutes
+  local n, answer = 0, myAnswer()
+  for name, c in pairs(curious) do
+    if GetTime() - c.at > 420 then curious[name] = nil
+    elseif n < BATCH then
+      n = n + 1
+      for i = #queue, 1, -1 do -- an older note still waiting to go out is out of date
+        if queue[i].to == c.to and queue[i].text:sub(1, 2) == "M|" then table.remove(queue, i) end
+      end
+      if answer then queue[#queue + 1] = { to = c.to, text = answer } end
+      queue[#queue + 1] = { to = c.to, text = ns.summonNote() }
+    end
+  end
+end
+
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("CHAT_MSG_ADDON")
@@ -111,16 +126,26 @@ frame:SetScript("OnEvent", function(_, event, ...)
     local from = short(sender)
     if from == UnitName("player") then return end
     if text == "?" then
+      curious[from] = { at = GetTime(), to = sender }
       local answer = myAnswer()
       if answer and GetTime() - (answered[from] or -60) >= 30 then
         answered[from] = GetTime()
         queue[#queue + 1] = { to = sender, text = answer }
         if ns.shopNote then queue[#queue + 1] = { to = sender, text = ns.shopNote() } end -- what I sell and my prices
+        if ns.summonOpen and ns.summonOpen() then queue[#queue + 1] = { to = sender, text = ns.summonNote() } end
       end
       return
     end
     if text:match("^S|[%d=;]*$") and sellers[from] then
       if ns.netShop then ns.netShop(sender, text) end
+      return
+    end
+    local price, size, place = text:match("^M|(%d+)|(%d)|([^|]+)$")
+    if price then
+      price = tonumber(price)
+      if sellers[from] and price <= 9999 and #place <= 60 and not place:find("[^%w\128-\255 ',:%-]") and ns.netSummon then
+        ns.netSummon(sender, price, tonumber(size), place)
+      end
       return
     end
     local class, level, zone = text:match("^O|(%u+)|(%d+)|([^|]*)$")

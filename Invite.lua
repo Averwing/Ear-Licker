@@ -281,8 +281,7 @@ local function build()
   end)
   line(panel, 12, { 0.85, 0.75, 0.56 }, 20, -324, 440,
     "Everyone else still gets the normal request card. Customers without ratings count as fine.")
-  panel.word = ns.check(panel, 'Invite people who whisper "invite"', myClass() == "MAGE"
-    and "For 10 minutes after each shop post, or any time with Auto Invite on." or "Any time Auto Invite is on.", 20, -368, function(self)
+  panel.word = ns.check(panel, 'Invite people who whisper "invite"', "For 10 minutes after each shop post, or any time with Auto Invite on.", 20, -368, function(self)
     DB().noInviteWord = not DB().noInviteWord or nil
     self:Tick(not DB().noInviteWord)
   end)

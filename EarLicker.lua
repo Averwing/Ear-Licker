@@ -105,7 +105,7 @@ local function setDest(name, zone)
   destName, destZone = name, destCity or zone or name
   if portButton then
     portButton:Allow(destCity ~= nil)
-    summonButton:Allow(name ~= nil)
+    summonButton:Allow(true) -- without a place it still lists the summons that are ready
   end
   if portButton and name then
     if selected == 3 and not destCity then summonButton:Click() end
@@ -118,7 +118,7 @@ local function setDest(name, zone)
   clearRows()
   paintDots()
   if portButton and name then portButton.auto() end
-  if name and ns.shopAway then ns.shopAway() end
+  if name and ns.shopAway then ns.shopAway(name, destZone) end
   if name and ns.chat then ns.chat(destCity and "city" or "place", shown) end
 end
 
@@ -529,7 +529,7 @@ function ns.fairPrice(level, stacks, service, i, made)
   end
   return math.max(1, price)
 end
-ns.portalPrice = tiers3[1][3] * 100
+ns.portalPrice, ns.summonPrice = tiers3[1][3] * 100, tiers3[1][5] * 100
 local function tierPrice(i) -- gold, silver, and how it reads on the button
   local price = tiers3[i][selected == 4 and 5 or 3] * 100
   if selected <= 2 then
@@ -1432,7 +1432,7 @@ end
 local function myState()
   if db.outOfService then return "out" end
   if UnitOnTaxi("player") then return "taxi" end
-  if IsInGroup() then return "group" end
+  if IsInGroup() and not (ns.summonOpen and ns.summonOpen()) then return "group" end -- a warlock needs helpers to summon
   return "on"
 end
 
@@ -2057,6 +2057,7 @@ do
     if ad.near == GetRealZoneText() and quick then quick() end
   end
   local function asks(ad, service) -- silver (water and food: for 4 stacks, so it compares), and how it reads in the list
+    if service == 4 and ad.summon then return ad.summon.price, "asks " .. ns.coins(ad.summon.price) end
     local price = ad.shop and ad.shop[service]
     if price then
       local pack = service <= 2 and ad.pack
@@ -2170,12 +2171,13 @@ do
   end
 
   -- What I'm looking for: set when I click Whisper, kept for 10 minutes or until it's settled.
-  -- Only water, food and portals: a warlock near me isn't where I want to be summoned to.
+  -- Water, food and portals from someone near me. With Summon picked on the book: warlocks who are ready, wherever they are.
   local function wants()
     local lane = lanes.MAGE
     local w = lane.want
     if w and not (GetTime() < w.untilAt and w.service <= 3) then lane.want, w = nil, nil end
-    if win:IsShown() and selected <= 3 then -- what's picked on the book, even before Whisper
+    if win:IsShown() and selected == 4 then return { { lane = lanes.WARLOCK, want = { service = 4, dest = destName } } } end
+    if win:IsShown() then -- what's picked on the book, even before Whisper
       w = { service = selected, dest = destName, offer = offerText(), stacks = selected <= 2 and ns.stacks() or nil }
     end
     return w and { { lane = lane, want = w } } or {}
@@ -2185,7 +2187,13 @@ do
     local list, zone = {}, GetRealZoneText()
     for _, l in ipairs(wants()) do
       local w = l.want
-      for short, ad in pairs(ads) do
+      for short, ad in pairs(w.service == 4 and ads or {}) do -- one warlock can take several people, so others asking them is fine
+        if ad.summon and ad.near and GetTime() - ad.summon.at < 420 and score(short) >= 2.5
+          and not blockedReason(ad.name) and not l.lane.asked[ad.name] then
+          list[#list + 1] = { ad = ad, short = short, lane = l.lane, want = w }
+        end
+      end
+      for short, ad in pairs(w.service <= 3 and ads or {}) do
         if GetTime() - ad.at > 600 then ads[short] = nil
         elseif ad.near == zone and ad.offers[w.service] and score(short) >= 2.5 and timesAsked(ad.name) < LIMIT
           and not blockedReason(ad.name) and not l.lane.asked[ad.name]
@@ -2194,7 +2202,13 @@ do
         end
       end
     end
-    table.sort(list, function(a, b) return before(a.ad, b.ad, a.want.service) end)
+    table.sort(list, function(a, b)
+      if a.want.service == 4 then -- the place I picked first
+        local pa, pb = a.ad.near == destZone, b.ad.near == destZone
+        if pa ~= pb then return pa end
+      end
+      return before(a.ad, b.ad, a.want.service)
+    end)
     return list
   end
 
@@ -2205,9 +2219,16 @@ do
     ns.levels[short] = level
     local offers = class == "MAGE" and { true, true, level >= 40 or nil } or { [4] = level >= 20 or nil }
     ads[short] = stocked({ at = GetTime(), name = name, class = class, offers = offers, near = zone, where = "Ear Licker", net = true,
-      text = old and old.text or "Open for business in " .. zone, price = old and old.price, shop = old and old.shop, pack = old and old.pack })
+      text = old and old.text or "Open for business in " .. zone, price = old and old.price, shop = old and old.shop, pack = old and old.pack, summon = old and old.summon })
     db.users[short] = true
     if zone == GetRealZoneText() and quick then quick() end
+  end
+  function ns.netSummon(name, price, size, place) -- a warlock's open summon shop; a price of 0 means it closed
+    local ad = ads[who(name)]
+    if not ad or ad.class ~= "WARLOCK" then return end
+    if price > 0 then busy[who(name)], db.off[who(name)] = nil, nil end -- open, whatever they said before
+    ad.summon = price > 0 and { at = GetTime(), price = price, size = size, place = place } or nil
+    if quick then quick() end
   end
   function ns.free() return db ~= nil and myState() == "on" end
   function ns.looking() return db ~= nil and (win:IsShown() or #wants() > 0) end
@@ -2259,6 +2280,7 @@ do
   end
   -- one click checks every mage on the list; those no longer in my zone drop off
   local function sweep()
+    if selected == 4 then return end -- they're all over the world: each one is checked when I whisper
     local zone, at = GetRealZoneText(), GetTime()
     if #nearby() == 0 then return end
     ns.whoIsIn("MAGE", zone, function(here, complete)
@@ -2272,17 +2294,22 @@ do
     local now = wants()[1]
     local w = now and now.want or e.want -- the offer as it reads now
     local name = ad.name
+    local summon = e.want.service == 4
+    if summon then -- their place and their price
+      if not ad.summon then status:SetText(who(name) .. " just closed their summon shop.") fill() return end
+      w = { service = 4, dest = ad.summon.place, offer = ns.coins(ad.summon.price) }
+    end
     if w.service == 3 and not w.dest then status:SetText("Click a place on the map first.") return end
     if InCombatLockdown() then status:SetText("Can't send during combat. Try again after.") return end
-    if timesAsked(name) >= LIMIT then status:SetText(who(name) .. " was just whispered. Try again in a few minutes.") fill() return end
+    if not summon and timesAsked(name) >= LIMIT then status:SetText(who(name) .. " was just whispered. Try again in a few minutes.") fill() return end
     local why = blockedReason(name)
     if why then status:SetText(who(name) .. " " .. why .. ".") fill() return end
     local tier = w.service <= 2 and bestTier(w.service, ns.levels[who(name)] or 60) or nil
     if w.service <= 2 and not tier then return end
     if not e.checked then -- are they still here? then whisper
-      ns.ifThere(name, GetRealZoneText(), function() e.checked = true; side.held = nil; ask(e, btn); e.checked = nil end, function()
+      ns.ifThere(name, summon and ad.near or GetRealZoneText(), function() e.checked = true; side.held = nil; ask(e, btn); e.checked = nil end, function()
         if ads[e.short] then ads[e.short].near = nil end
-        status:SetText(who(name) .. " isn't here any more, so I didn't whisper them.")
+        status:SetText(who(name) .. " isn't " .. (summon and "there" or "here") .. " any more, so I didn't whisper them.")
         side.held = nil
         fill()
       end, btn)
@@ -2307,9 +2334,9 @@ do
     ns.askInvite(name, w.service, w.dest, w.offer)
     send(message(w, tier, name, ad.where == "Trade"), "WHISPER", nil, name)
     noteAsked(name, "me", 300)
-    db.helpers[who(name)] = time()
+    db.helpers[who(name)] = not summon and time() or nil
     db.served[who(name)] = { at = time(), kind = kinds[w.service], met = false, tip = w.offer ~= "" and w.offer or nil }
-    tellPeers(name, true)
+    if not summon then tellPeers(name, true) end
     tried[name], lane.asked[name], lane.last, db.last = true, true, name, name
     db.jobDone = nil
     setRate(nil)
@@ -2323,7 +2350,7 @@ do
       if lane.ticker then lane.ticker:Cancel() end
       lane.ticker = C_Timer.NewTimer(120, function() offerNext(lane) end)
     end
-    status:SetText("Whispered " .. who(name) .. ", who is selling near you.")
+    status:SetText("Whispered " .. who(name) .. (summon and ", who has a summon ready." or ", who is selling near you."))
     ns.chat("sent")
     if btn then -- the row stays a moment, so "Sent!" is seen
       ns.sent(btn)
@@ -2382,11 +2409,14 @@ do
         local mins = math.floor((GetTime() - e.ad.at) / 60)
         row.name:SetText(e.short:match("^[^%-]+") or e.short)
         local seenNow = ns.spotText(e.ad.name)
-        row.where:SetText(e.ad.where .. ", " .. (seenNow or (mins < 1 and "just now" or mins .. " min ago")))
+        row.where:SetText(e.want.service == 4 and e.ad.summon.place or e.ad.where .. ", " .. (seenNow or (mins < 1 and "just now" or mins .. " min ago")))
         local level, avg, n = ns.levels[e.short], score(e.short)
         local _, asked = asks(e.ad, e.want.service)
         row.info:SetText((level and "Level " .. level or "Level not seen") .. ", "
           .. (n > 0 and ("%.1f stars"):format(avg) or "no rating yet") .. (asked and ", " .. asked or ""))
+        if e.want.service == 4 then
+          row.info:SetText("Asks " .. ns.coins(e.ad.summon.price) .. ", " .. e.ad.summon.size .. " in group, " .. (n > 0 and ("%.1f stars"):format(avg) or "no rating yet"))
+        end
         row:Show()
       else
         row:Hide()
@@ -2395,6 +2425,10 @@ do
     local n = math.min(#list, #rows)
     sub:SetText(n > 1 and "Hey, I found these people near you." or n == 1 and "Hey, I found this person near you."
       or "Pick water, food or a portal and press Whisper.")
+    local summons = selected == 4
+    head:SetText(summons and "Summons ready now" or "Selling near you")
+    if summons then sub:SetText(n > 0 and "These warlocks are open, whatever zone you're in." or "Pick a place and press Whisper.") end
+    empty:SetText(summons and "No warlock has a summon open right now." or "Nobody near you is offering what you're looking for right now.")
     empty:SetShown(n == 0)
     side:SetHeight(n == 0 and 140 or 94 + n * ROW_H)
     side.count = n
@@ -3098,6 +3132,7 @@ local function tellState() -- so the next ping to anyone carries the new status
     if GetTime() - seen < WINDOW then ping(peer) end
   end
 end
+ns.tellState = tellState
 -- one switch: off means no requests and no whispers from Ear Licker users
 local serviceButton = ns.check(settings, "Taking requests", "Off means nobody can whisper you through the addon.", 18, -46, function(self)
   db.outOfService = not db.outOfService or nil

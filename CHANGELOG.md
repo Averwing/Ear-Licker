@@ -1,5 +1,14 @@
 # Ear Licker Services - Changelog
 
+## v1.6.1
+
+- New: a summon shop for warlocks. Press "My summon shop" in the book, pick where you're summoning to on the map or use your own spot, and set your price. It starts at 2g.
+- Press "Open for summons" and Ear Licker users in every zone can see it, even from a city. You're listed once you're at the spot, and until your group is full or you close it.
+- Warlocks with an open shop no longer count as busy while they're grouped with the people helping them summon.
+- New for customers: pick Summon to see "Summons ready now", with the place, price and group size. One click whispers the warlock.
+- Warlocks can also post in Trade from a city, or in General or a yell anywhere else. People who whisper "invite" are invited for 10 minutes after each post.
+- Restart WoW after updating, since there is a new file.
+
 ## v1.6.0
 
 - Mage shop posts are shorter. They now just say what you're selling, how many stacks and the price, such as "WTS [Conjured Water] or [Conjured Muffin] 4 stacks for 3s. Whisper me "invite"!"

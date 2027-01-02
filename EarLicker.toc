@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Ear Licker Services
 ## Notes: Find a mage or warlock in your zone and whisper them for water, food, a port or a summon.
-## Version: 1.6.0
+## Version: 1.6.1
 ## X-Curse-Project-ID: 1891064
 ## SavedVariables: EarLickerDB
 ## SavedVariablesPerCharacter: EarLickerCharDB
@@ -19,3 +19,4 @@ Buyers.lua
 Enchant.lua
 Lockpick.lua
 Seller.lua
+Summon.lua
